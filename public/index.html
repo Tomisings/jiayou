@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JiaYou — Chinese Practice</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+<link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+<div class="shell">
+
+  <!-- ============ SIDEBAR (desktop) ============ -->
+  <aside class="side">
+    <div class="brand">
+      <div class="mark han">加油</div>
+      <div class="wm">JiaYou<small>Chinese practice</small></div>
+    </div>
+    <nav class="menu" id="menuD"></nav>
+    <div class="sp"></div>
+    <div class="side-cred">Created with love by your fellow course mate <b>Tomisin Odukoya</b><br>
+      <a href="https://www.linkedin.com/in/tomisin-odukoya" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></div>
+  </aside>
+
+  <!-- ============ MAIN ============ -->
+  <main class="content">
+    <div class="topbar">
+      <span class="tb-note" id="tbNote"><b>0</b>&nbsp;day streak <span class="dotsep"></span> Level 1</span>
+      <div class="sp"></div>
+      <button class="iconbtn" id="themeBtn" title="Toggle theme"></button>
+      <button class="btn black" id="tbAuth" onclick="authClick()">Sign in</button>
+      <button class="tb-av" id="tbAv" onclick="go('profile')">🙂</button>
+    </div>
+
+    <div class="mob-top">
+      <div class="brand" style="padding:0">
+        <div class="mark han">加油</div>
+        <div class="wm">JiaYou</div>
+      </div>
+      <div class="sp"></div>
+      <button class="iconbtn" id="themeBtnM" title="Toggle theme"></button>
+      <button class="tb-av" id="tbAvM" onclick="go('profile')">🙂</button>
+    </div>
+
+    <div class="page">
+
+      <!-- DASHBOARD -->
+      <section class="view on" id="v-home">
+        <h1 class="h">Dashboard</h1>
+        <p class="h-sub" id="greetSub">Good to see you here</p>
+
+        <div class="grid g3" style="margin-bottom:14px">
+          <div class="card kpi"><div class="lab">Day streak <span class="ic" data-ic="flame"></span></div><div class="val" id="kStreak">0 <small>days</small></div></div>
+          <div class="card kpi"><div class="lab">Words practiced <span class="ic" data-ic="book"></span></div><div class="val" id="kWords">0</div></div>
+          <div class="card kpi"><div class="donut-row">
+            <div class="donut"><svg width="74" height="74"><circle cx="37" cy="37" r="30" fill="none" stroke="var(--line)" stroke-width="7"/><circle id="donutArc" cx="37" cy="37" r="30" fill="none" stroke="var(--ink)" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 188.5"/></svg><div class="tx" id="donutTx">0/3</div></div>
+            <div><div style="font-size:13.5px;color:var(--mut);font-weight:500">Daily goal</div><div style="font-weight:700;font-size:15px" id="goalLbl">activities today</div></div>
+          </div></div>
+        </div>
+
+        <div class="dash-grid">
+          <div class="hero">
+            <div class="lab">Weekly activity <span class="ic" data-ic="chart"></span></div>
+            <div class="big" id="weekTotal">0 <small>activities this week</small></div>
+            <div class="bars" id="weekBars"></div>
+          </div>
+          <div class="card pad plan" id="todayPlan"></div>
+        </div>
+
+        <div class="rowh"><h2 class="s">Continue learning</h2><button class="lnk" onclick="go('lessons')">All lessons →</button></div>
+        <div class="sc-grid" id="dashLessons"></div>
+
+        <div class="rowh"><h2 class="s">Bonus scenarios</h2><button class="lnk" onclick="go('practice')">View all →</button></div>
+        <div class="sc-grid" id="dashScen"></div>
+      </section>
+
+      <!-- LESSONS -->
+      <section class="view" id="v-lessons">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap">
+          <div><h1 class="h">Lessons</h1><p class="h-sub" id="lessonsSub">Follow the textbook, chapter by chapter.</p></div>
+          <div class="seg" id="levelSeg">
+            <button data-lv="1" onclick="setLevel(1)">Level 1</button>
+            <button data-lv="2" onclick="setLevel(2)">Level 2</button>
+          </div>
+        </div>
+        <div class="sc-grid" id="lessonGrid"></div>
+      </section>
+
+      <!-- PRACTICE -->
+      <section class="view" id="v-practice">
+        <h1 class="h">Practice</h1>
+        <p class="h-sub">Bonus everyday scenarios — Level 1–2 vocabulary only.</p>
+        <div id="catList"></div>
+      </section>
+
+      <!-- TASK -->
+      <section class="view" id="v-task"><div class="task-wrap" id="taskRoot"></div></section>
+
+      <!-- WORDS -->
+      <section class="view" id="v-words">
+        <h1 class="h" id="wordsTitle">Words</h1>
+        <p class="h-sub" id="revSub">Spaced review of your level's word list.</p>
+        <div class="fcwrap" id="revRoot"></div>
+        <div id="dictRoot" style="display:none;max-width:560px">
+          <input class="dict-in" id="dictIn" placeholder="Search 汉字, pinyin or English…" autocomplete="off">
+          <div id="dictMeta" style="font-size:12.5px;color:var(--mut);font-weight:600;padding:10px 2px"></div>
+          <div id="dictRes"></div>
+        </div>
+      </section>
+
+      <!-- WRITE -->
+      <section class="view" id="v-write">
+        <h1 class="h">Writing</h1>
+        <p class="h-sub">Draw each character — strokes are checked as you go.</p>
+        <div class="card pad" style="max-width:560px;margin:0 auto">
+          <div class="hzwrap">
+            <div class="hzmeta"><div class="p" id="hzPy">—</div><div class="e" id="hzEn">—</div></div>
+            <div id="hzTarget"></div>
+            <div class="hzbtns">
+              <button class="btn ghost sm" onclick="HZ.hint()">Hint</button>
+              <button class="btn ghost sm" onclick="HZ.animate()">Show strokes</button>
+              <button class="btn ghost sm" onclick="HZ.speak()">Hear it</button>
+              <button class="btn black sm" onclick="HZ.next()">Next →</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- COMPLETE THE CHARACTER (game) -->
+      <section class="view" id="v-game">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap">
+          <div><h1 class="h">Complete the character</h1><p class="h-sub">Part of the character is drawn in black — write the missing strokes to finish it. The missing part varies, so you practise every side.</p></div>
+          <div class="seg" id="gLevelSeg"><button data-lv="1" onclick="GAME.setLevel(1)">Level 1</button><button data-lv="2" onclick="GAME.setLevel(2)">Level 2</button></div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px">
+          <select id="gLessonSel" class="dict-in" style="max-width:320px" onchange="GAME.setLesson(+this.value)"></select>
+        </div>
+        <div class="card pad" style="max-width:560px">
+          <div class="hzwrap">
+            <div class="hzmeta"><div class="p" id="gPy">—</div><div class="e" id="gEn">—</div></div>
+            <div class="gstage" id="gStage"><div id="gGiven"></div><div id="gQuiz"></div></div>
+            <div class="glegend"><span><i style="background:var(--ink)"></i>given</span><span><i style="background:var(--accent)"></i>you write</span></div>
+            <div class="hzbtns">
+              <button class="btn ghost sm" onclick="GAME.outline()">Show outline</button>
+              <button class="btn ghost sm" onclick="GAME.reveal()">Reveal answer</button>
+              <button class="btn ghost sm" onclick="GAME.speak()">Hear it</button>
+              <button class="btn ghost sm" onclick="GAME.shuffle()">🔀 Shuffle</button>
+              <button class="btn black sm" onclick="GAME.skip()">Skip →</button>
+            </div>
+            <div class="note" id="gProgress"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PROFILE -->
+      <section class="view" id="v-profile">
+        <h1 class="h">Profile</h1>
+        <p class="h-sub" id="profMail">Progress is saved on this device</p>
+
+        <div class="grid g3" style="margin-bottom:14px">
+          <div class="card kpi"><div class="lab">Streak</div><div class="val" id="pStreak">0</div></div>
+          <div class="card kpi"><div class="lab">Total activities</div><div class="val" id="pActs">0</div></div>
+          <div class="card kpi"><div class="lab">Words</div><div class="val" id="pWords">0</div></div>
+        </div>
+
+        <div class="card pad" id="authBox" style="margin-bottom:14px"></div>
+
+        <h2 class="s">Settings</h2>
+        <div class="card pad">
+          <div class="prow"><div><div class="k">Level</div><div class="d">Caps lessons, dialogues and reviews</div></div>
+            <select id="setLevel"><option value="1">Level 1</option><option value="2">Level 2</option></select></div>
+          <div class="prow"><div><div class="k">Sounds</div><div class="d">Clicks, success chimes, completion</div></div>
+            <label class="switch"><input type="checkbox" id="setSfx" checked><i></i></label></div>
+          <div class="prow"><div><div class="k">Vibration</div><div class="d">Haptic taps on mobile</div></div>
+            <label class="switch"><input type="checkbox" id="setVib" checked><i></i></label></div>
+          <div class="prow"><div><div class="k">Show pinyin</div><div class="d">Under Chinese text</div></div>
+            <label class="switch"><input type="checkbox" id="setPy" checked><i></i></label></div>
+          <div class="prow"><div><div class="k">Show English</div><div class="d">Translations in dialogues</div></div>
+            <label class="switch"><input type="checkbox" id="setEn" checked><i></i></label></div>
+          <div class="prow"><div><div class="k">Voice speed</div><div class="d">Playback speed for all dialogue & word audio</div></div>
+            <select id="setSpeed"><option value="0.8">Slower</option><option value="0.9">Slow</option><option value="1">Normal</option><option value="1.1">Fast</option></select></div>
+          <div class="prow"><div><div class="k">Speech voice</div><div class="d">Browser voice for words without studio audio</div></div>
+            <select id="setVoice"><option value="">Auto (best Chinese)</option></select></div>
+        </div>
+
+        <div class="side-cred" style="text-align:center;padding:22px 0 0">Created with love by <b>Tomisin Odukoya</b> · <a href="https://www.linkedin.com/in/tomisin-odukoya" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><br>Dialogue audio: Gemini studio voices · strokes: HanziWriter · data: open HSK sets</div>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<nav class="mobnav" id="menuM"></nav>
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()"><div class="modal" id="modal"></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="js/data.js"></script>
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

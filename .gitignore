@@ -1,0 +1,36 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+
+# production
+/build
+
+# env files (keep .env.example committed)
+.env
+.env.*
+!.env.example
+
+# generated at build time from env (Step 6 — recommended option)
+/public/js/config.js
+
+# local pre-migration safety backup (kept on disk, not in the repo)
+/_spa_backup/
+
+# misc
+.DS_Store
+*.pem
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# vercel
+.vercel
+
+# typescript
+*.tsbuildinfo

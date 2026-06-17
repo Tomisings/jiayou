@@ -40,7 +40,8 @@ const I={
  dict:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.6C10.4 5.1 7.9 4.6 4 5.1v13c3.9-.5 6.4 0 8 1.5 1.6-1.5 4.1-2 8-1.5v-13c-3.9-.5-6.4 0-8 1.5z"/><path d="M12 6.6V20"/></svg>',
  chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V9M10 20V4M16 20v-8M21 20H3.5"/></svg>',
  ear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 1 1 12 0c0 3-2 3.5-3.2 5.3-.8 1.2-.8 2.7-2.3 3.5A3.2 3.2 0 0 1 8 17"/><path d="M9.5 10a2.5 2.5 0 0 1 5 0"/></svg>',
- doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>'
+ doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>',
+ talk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a7 7 0 0 1 7 7c0 2.4-1.3 4-3 5v2a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2c-1.7-1-3-2.6-3-5a7 7 0 0 1 7-7z"/><path d="M9.5 21h5"/></svg>'
 };
 function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
@@ -130,14 +131,15 @@ function paintTopNote(){ const el=$('#tbNote'); if(!el)return; const nx=nextLess
   el.innerHTML='<b>'+streak()+'</b>&nbsp;day streak <span class="dotsep"></span> Level '+curLevel()+' · Lesson '+(nx?nx.lesson:1); }
 
 /* ---------- nav ---------- */
-const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['practice','Practice','chat'],['words','Words','cards'],['dict','Dictionary','dict'],['write','Writing','pen'],['game','Complete','puzzle'],['profile','Profile','user']];
+const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['practice','Practice','chat'],['aitalk','AI Talk','talk'],['words','Words','cards'],['dict','Dictionary','dict'],['write','Writing','pen'],['game','Complete','puzzle'],['profile','Profile','user']];
 function buildNav(){ const mk=NAV.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
   $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mk; }
 let RET='home';
-function go(v){ if(v!=='task')RET=v; const view=(v==='dict')?'words':v;
+function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; const view=(v==='dict')?'words':v;
+  if(v!=='aitalk' && window.AITalk) AITalk.close();
   $$('.view').forEach(x=>x.classList.remove('on')); $('#v-'+view).classList.add('on');
   $$('#menuD button,#menuM button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  if(view==='home')paintHome(); if(view==='lessons')paintLessons(); if(view==='practice')paintLib(); if(view==='words')paintReviewHome(); if(view==='write')HZ.ensure(); if(view==='game')GAME.ensure(); if(view==='profile')paintProfile();
+  if(view==='home')paintHome(); if(view==='lessons')paintLessons(); if(view==='practice')paintLib(); if(view==='words')paintReviewHome(); if(view==='write')HZ.ensure(); if(view==='game')GAME.ensure(); if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
   if(v==='dict')wTab('dict'); else if(v==='words')wTab('rev');
   window.scrollTo({top:0}); }
 
@@ -370,7 +372,7 @@ function startFree(id){ const s=findUnit(id);
 function ftUser(t){ t=(t||'').trim(); if(!t||FT.busy)return; $('#rpIn').value=''; rpMsg('B',{zh:t}); ftAI(t); }
 async function ftAI(userText){ FT.busy=true; rpSys('<i>thinking…</i>');
   FT.hist.push({role:'user',parts:[{text:userText}]});
-  const sys=`You are 小李, a warm Mandarin tutor for an HSK 1-2 beginner. Scenario: ${FT.s.title.en}. RULES: reply with ONE short simplified-Chinese sentence (max ~12 characters) using ONLY HSK1-2 vocabulary, then pinyin, then a short English gloss. If the learner errs, first show the corrected sentence. Always end with a simple question. Format exactly:\nZH: ...\nPY: ...\nEN: ...`;
+  const sys=`You are 小李, a warm Mandarin tutor for an HSK 1-2 beginner. Scenario: ${FT.s.title.en}. RULES: reply with ONE short simplified-Chinese sentence (max ~12 characters) using ONLY HSK1-2 vocabulary, then pinyin, then a short English gloss. If the learner errs, first show the corrected sentence. Always end with a simple question. Format exactly (do NOT use markdown bolding like **ZH**):\nZH: ...\nPY: ...\nEN: ...`;
   // All AI calls go through our server proxy (/api/chat) — the Gemini key
   // lives only on the server and is never exposed to the browser.
   let out=null;
@@ -385,13 +387,14 @@ async function ftAI(userText){ FT.busy=true; rpSys('<i>thinking…</i>');
   $$('#rpChat .sysline').forEach(x=>{if(x.innerHTML.includes('thinking'))x.remove();});
   if(!out){ rpSys('AI call failed — check the key or quota. Scripted roleplay always works.'); FT.busy=false; return; }
   FT.hist.push({role:'model',parts:[{text:out}]});
-  const zh=((out.match(/ZH[:：]\s*(.+)/i)||[])[1]||out.split('\n')[0]).trim();
-  const py=((out.match(/PY[:：]\s*(.+)/i)||[])[1]||'').trim();
-  const en=((out.match(/EN[:：]\s*(.+)/i)||[])[1]||'').trim();
+  const cleanOut = out.replace(/\*\*/g, '').replace(/\*/g, '').trim();
+  const zh=((cleanOut.match(/ZH[:：]\s*(.+)/i)||[])[1]||cleanOut.split('\n')[0]).trim();
+  const py=((cleanOut.match(/PY[:：]\s*(.+)/i)||[])[1]||'').trim();
+  const en=((cleanOut.match(/EN[:：]\s*(.+)/i)||[])[1]||'').trim();
   rpMsg('A',{zh,py,en}); TTS.speak(zh); FT.busy=false; }
 
 /* ---------- dictionary (built-in words + public CC-CEDICT) ---------- */
-let CEDICT=null,CEDICT_LOADING=false;
+let lastDictQuery='',dictSearchTimeout=null;
 function wTab(m){
   $('#revRoot').style.display=m==='rev'?'':'none'; $('#dictRoot').style.display=m==='dict'?'':'none';
   const t=$('#wordsTitle'), sub=$('#revSub');
@@ -404,24 +407,48 @@ function pyMarks(s){ const M={a:'āáǎà',e:'ēéěè',i:'īíǐì',o:'ōóǒò
     const iu=b.lastIndexOf('iu'); if(iu>=0) return b.slice(0,iu+1)+M.u[n-1]+b.slice(iu+2);
     for(const v of ['i','u','ü']) if(b.includes(v)) return b.replace(v,M[v][n-1]);
     return b; }).join(' '); }
-function dictPaint(q){ q=(q||'').trim(); const res=$('#dictRes'),meta=$('#dictMeta');
-  if(!q){ res.innerHTML=''; meta.innerHTML=CEDICT?`Full CC-CEDICT loaded — ${CEDICT.length.toLocaleString()} entries`:`Searching the built-in ${ALLWORDS.length}-word course list. <button class="btn ghost sm" onclick="loadCedict()" ${CEDICT_LOADING?'disabled':''}>${CEDICT_LOADING?'Loading…':'Load full dictionary (CC-CEDICT, ~16 MB)'}</button>`; return; }
+async function dictPaint(q){
+  q=(q||'').trim(); const res=$('#dictRes'),meta=$('#dictMeta');
+  if(!q){ res.innerHTML=''; meta.innerHTML=`Searching the built-in ${ALLWORDS.length}-word course list + database CC-CEDICT.`; return; }
+  lastDictQuery=q;
   const ql=q.toLowerCase();
   let rows=ALLWORDS.filter(w=>w.w.includes(q)||(w.p||'').toLowerCase().replace(/[āáǎà]/g,'a').replace(/[ēéěè]/g,'e').replace(/[īíǐì]/g,'i').replace(/[ōóǒò]/g,'o').replace(/[ūúǔù]/g,'u').includes(ql)||(w.m||'').toLowerCase().includes(ql))
     .slice(0,8).map(w=>({z:w.w,p:w.p,e:w.m,local:true}));
-  if(CEDICT){ const seen=new Set(rows.map(r=>r.z));
-    for(const e of CEDICT){ if(rows.length>=30)break;
-      if(e.simplified.includes(q)||e.pinyin.toLowerCase().replace(/[0-9]/g,'').includes(ql)||e.english.some(x=>x.toLowerCase().includes(ql))){
-        if(seen.has(e.simplified))continue; seen.add(e.simplified);
-        rows.push({z:e.simplified,p:pyMarks(e.pinyin),e:e.english.slice(0,2).join('; ')}); } } }
-  meta.textContent=rows.length?`${rows.length} result${rows.length>1?'s':''}${CEDICT?'':' · built-in list'+(CEDICT_LOADING?' · loading full dictionary…':'')}`:'No results'+(CEDICT?'':' in the course list — load the full dictionary below');
-  if(!rows.length&&!CEDICT) meta.innerHTML+=` <button class="btn ghost sm" onclick="loadCedict()">Load CC-CEDICT</button>`;
-  res.innerHTML=rows.map(r=>`<div class="dict-r" onclick="TTS.speak('${esc(r.z)}')"><span class="z">${esc(r.z)}</span><span class="p">${esc(r.p||'')}</span><span class="e">${esc(r.e||'')}</span><span class="spk-btn" style="width:26px;height:26px">${I.spk}</span></div>`).join(''); }
-async function loadCedict(){ if(CEDICT||CEDICT_LOADING)return; CEDICT_LOADING=true; dictPaint($('#dictIn').value);
-  try{ const r=await fetch('https://cdn.jsdelivr.net/npm/cedict-json@1.3.20251213/cedict.json');
-    CEDICT=await r.json(); toast(`Dictionary loaded — ${CEDICT.length.toLocaleString()} entries 📖`); }
-  catch(e){ toast('Could not load the dictionary — check connection'); }
-  CEDICT_LOADING=false; dictPaint($('#dictIn').value); }
+  
+  const render=(isLoading)=>{
+    meta.textContent=rows.length?`${rows.length} result${rows.length>1?'s':''}${isLoading?' · searching...':''}`:(isLoading?'Searching...':'No results found');
+    res.innerHTML=rows.map(r=>`<div class="dict-r" onclick="TTS.speak('${esc(r.z)}')"><span class="z">${esc(r.z)}</span><span class="p">${esc(r.p||'')}</span><span class="e">${esc(r.e||'')}</span><span class="spk-btn" style="width:26px;height:26px">${I.spk}</span></div>`).join('');
+  };
+  
+  render(Cloud.sb?true:false);
+  if(!Cloud.sb)return;
+  
+  clearTimeout(dictSearchTimeout);
+  dictSearchTimeout=setTimeout(async()=>{
+    try{
+      if(lastDictQuery!==q)return;
+      const {data,error}=await Cloud.sb.from('dictionary')
+        .select('simplified,pinyin,english')
+        .or(`simplified.ilike.%${q}%,pinyin.ilike.%${q}%,english.ilike.%${q}%`)
+        .limit(30);
+      if(error)throw error;
+      if(lastDictQuery!==q)return;
+      const seen=new Set(rows.map(r=>r.z));
+      if(data){
+        for(const e of data){
+          if(rows.length>=30)break;
+          if(seen.has(e.simplified))continue;
+          seen.add(e.simplified);
+          rows.push({z:e.simplified,p:pyMarks(e.pinyin),e:e.english});
+        }
+      }
+      render(false);
+    }catch(err){
+      console.error(err);
+      if(lastDictQuery===q)meta.textContent=rows.length?`${rows.length} result${rows.length>1?'s':''} (error loading full dict)`:'Error searching dictionary';
+    }
+  },150);
+}
 document.addEventListener('input',e=>{ if(e.target.id==='dictIn') dictPaint(e.target.value); });
 
 /* ---------- words / SRS ---------- */
@@ -539,13 +566,13 @@ const GAME={lv:1,lesson:1,chars:[],i:0,given:0,wG:null,wQ:null,started:false,bus
   next(){ this.i++; this.load(); } };
 
 /* ---------- supabase ---------- */
-const Cloud={ sb:null,user:null,t:null,
+const Cloud={ sb:null,user:null,t:null,authResolved:false,
   cfg(){ const u=store.getItem('jy_sb_url')||BAKED_SB.url,k=store.getItem('jy_sb_key')||BAKED_SB.anon; return (u&&k)?{u,k}:null; },
   init(){ const c=this.cfg(); if(!c||!window.supabase)return;
     try{ this.sb=window.supabase.createClient(c.u,c.k);
       this.sb.auth.onAuthStateChange((_e,s)=>{this.user=(s&&s.user)||null;this.onAuth();});
     }catch(e){} },
-  async onAuth(){ if(this.user){ S.name=(this.user.user_metadata&&this.user.user_metadata.full_name)||this.user.email||''; await this.pull(); this.ensureProfile(); }
+  async onAuth(){ this.authResolved=true; if(this.user){ S.name=(this.user.user_metadata&&this.user.user_metadata.full_name)||this.user.email||''; await this.pull(); this.ensureProfile(); }
     save(); paintTop(); paintProfile(); paintHome(); },
   async ensureProfile(){ try{ await this.sb.from('profiles').upsert({id:this.user.id,display_name:S.name,avatar_url:(this.user.user_metadata||{}).avatar_url||null},{onConflict:'id'});}catch(e){} },
   async pull(){ try{ const {data}=await this.sb.from('progress').select('data').eq('user_id',this.user.id).maybeSingle();
@@ -559,13 +586,29 @@ const Cloud={ sb:null,user:null,t:null,
     const em=prompt('Email for a magic sign-in link:'); if(!em)return;
     const {error}=await this.sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.href.split('#')[0]}});
     toast(error?('Error: '+error.message):'Magic link sent — check your inbox'); },
-  async out(){ if(this.sb)await this.sb.auth.signOut(); this.user=null; paintTop(); paintProfile(); } };
+  async out(){ if(this.sb)await this.sb.auth.signOut(); this.user=null; this.authResolved=true; paintTop(); paintProfile(); } };
 function authClick(){ Cloud.user?go('profile'):Cloud.google(); }
 function paintTop(){ const u=Cloud.user;
-  $('#tbAuth').textContent=u?(S.name?S.name.split(' ')[0]:'Account'):'Sign in';
+  const tbAuth=$('#tbAuth');
+  const tbAv=$('#tbAv');
+  
+  const hasLocalSession = Object.keys(localStorage).some(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
+  const isLoggingIn = hasLocalSession && !Cloud.authResolved;
+
+  if(u){
+    tbAuth.style.display='none';
+    tbAv.style.display='flex';
+  }else if(isLoggingIn){
+    tbAuth.style.display='none';
+    tbAv.style.display='none';
+  }else{
+    tbAuth.style.display='';
+    tbAuth.textContent='Sign in';
+    tbAv.style.display='none';
+  }
   const av=(u&&u.user_metadata&&u.user_metadata.avatar_url)||null;
   const html=av?`<img src="${esc(av)}">`:(S.name?esc(S.name[0].toUpperCase()):'🙂');
-  $('#tbAv').innerHTML=html; $('#tbAvM').innerHTML=html; }
+  tbAv.innerHTML=html; $('#tbAvM').innerHTML=html; }
 function paintProfile(){ $('#pStreak').textContent=streak();
   $('#pActs').textContent=Object.values(S.activity).reduce((a,d)=>a+d.n,0);
   $('#pWords').textContent=wordsPracticed();
@@ -592,6 +635,108 @@ document.addEventListener('change',e=>{
   if(e.target.id==='setEn'){S.settings.en=e.target.checked;save();}
   if(e.target.id==='setVoice'){S.settings.voice=e.target.value;save();}
   if(e.target.id==='setSpeed'){S.settings.speed=+e.target.value;Player.rate=S.settings.speed;save();toast('Voice speed: '+(e.target.selectedOptions[0].textContent));} });
+/* ---------- AI Talk Controller (immersive voice tutor) ---------- */
+async function askTutor(system,contents){
+  try{ const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system,contents})});
+    if(r.ok){ const j=await r.json(); if(j&&j.text) return j.text; } }catch(e){}
+  const key=store.getItem('jy_gem');
+  if(key){ for(const m of ['gemini-2.5-flash-lite','gemini-2.5-flash','gemini-flash-latest']){
+    try{ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({system_instruction:{parts:[{text:system}]},contents:contents.slice(-12),generationConfig:{maxOutputTokens:200,temperature:0.7}})});
+      if(!r.ok){ if(r.status===404)continue; throw 0; }
+      const j=await r.json(); return (j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text).join(''))||''; }catch(e){} } }
+  return null;
+}
+
+const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
+  TOPICS:[['free','✨ Free chat'],['greet','👋 Greetings'],['family','👨‍👩‍👧 Family'],['food','🍏 Food & drink'],['shop','🛍️ Shopping'],['way','📍 Directions']],
+  open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
+    this._wire(); this._showChooser(true); this._color('idle');
+    $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; $('#atNote').textContent=''; this._startWave(); },
+  _wire(){ if(this._wired)return; this._wired=true;
+    $('#atBack').onclick=()=>this.close(); $('#atEnd').onclick=()=>this.close();
+    $('#atCapToggle').onclick=()=>$('#v-aitalk').classList.toggle('nocaps');
+    $('#atMic').onclick=()=>this.toggleMute(); $('#atInterrupt').onclick=()=>this.interrupt();
+    $('#atStart').onclick=()=>this.start();
+    $('#atSend').onclick=()=>{ const v=$('#atType').value.trim(); if(v){$('#atType').value='';this.userTurn(v);} };
+    $('#atType').addEventListener('keydown',e=>{ if(e.key==='Enter'){const v=e.target.value.trim();if(v){e.target.value='';this.userTurn(v);}} });
+    $('#atTopics').innerHTML=this.TOPICS.map((t,i)=>`<button class="at-topic ${i===0?'on':''}" data-t="${t[0]}">${esc(t[1])}</button>`).join('');
+    $$('#atTopics .at-topic').forEach(b=>b.onclick=()=>{ this.topic=b.dataset.t; $$('#atTopics .at-topic').forEach(x=>x.classList.toggle('on',x===b)); });
+    $$('#atLevelSeg button').forEach(b=>b.onclick=()=>{ this.level=+b.dataset.lv; $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',x===b)); }); },
+  _showChooser(b){ $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.lv===this.level));
+    $('#atChooser').style.display=b?'':'none'; $('#atLive').style.display=b?'none':'flex'; },
+  _color(s){ const c={idle:'#3a4a6a',connecting:'#3a4a6a',listening:'#3766b8',thinking:'#7a5bd0',speaking:'#2f8f5e'}[s]||'#3a4a6a';
+    const v=$('#v-aitalk'); v.style.setProperty('--at-c',c); const g=v.querySelector('.at-glow'); if(g)g.style.opacity=(s==='idle')?'.3':'.5';
+    $('#atStatus').textContent={idle:'',connecting:'Connecting',listening:'Listening',thinking:'Thinking',speaking:'Speaking'}[s]||'';
+    $('#atInterrupt').hidden=(s!=='speaking'); },
+  _a(hex,al){ const n=parseInt(hex.slice(1),16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${al})`; },
+  _startWave(){ const c=$('#atWave'); if(!c)return; const x=c.getContext('2d'); const DPR=Math.min(2,window.devicePixelRatio||1);
+    const resize=()=>{ c.width=Math.max(1,Math.floor(c.clientWidth*DPR)); c.height=Math.max(1,Math.floor(c.clientHeight*DPR)); };
+    resize(); if(!this._waveBound){ this._waveBound=true; addEventListener('resize',()=>{ if(!this.ended)resize(); }); }
+    const self=this,t0=performance.now(); if(this._sm==null)this._sm=0;
+    const layers=[{f:1.1,s:0.5,col:'#1e3a8f',a:.55,base:.46},{f:1.7,s:-0.8,col:'#2f6fe0',a:.5,base:.58},
+                  {f:2.5,s:1.2,col:'#38bdf8',a:.42,base:.68},{f:3.5,s:-1.6,col:'#7dd3fc',a:.3,base:.78}];
+    cancelAnimationFrame(this.raf);
+    (function draw(now){ if(self.ended)return; const t=(now-t0)/1000;
+      const target = self.speaking ? (0.6+0.34*Math.abs(Math.sin(t*5))) : self.listening ? (0.26+0.06*Math.sin(t*2)) : self.busy ? 0.34 : 0.12;
+      self._sm += (target-self._sm)*0.09; const lv=self._sm;
+      const w=c.width,h=c.height;
+      x.clearRect(0,0,w,h); x.globalCompositeOperation='screen';
+      for(let i=0;i<layers.length;i++){
+        const L=layers[i]; const amp = (0.04+0.16*lv)*h * (0.6+0.4*Math.sin(t*0.5+i));
+        const yb = h*(L.base - 0.08*lv);
+        x.beginPath(); x.moveTo(0,h);
+        for(let px=0;px<=w;px+=Math.max(6,8*DPR)){ const k=px/w*Math.PI*2*L.f;
+          const y=yb - Math.sin(k+t*L.s+i)*amp - Math.sin(k*0.5 - t*L.s*0.7 + i)*amp*0.4; x.lineTo(px,y); }
+        x.lineTo(w,h); x.closePath();
+        let g=x.createLinearGradient(0,yb-amp*2.2,0,h); g.addColorStop(0,self._a(L.col,0)); g.addColorStop(1,self._a(L.col,L.a*(0.45+lv*0.6)));
+        x.fillStyle=g; x.fill(); }
+      x.globalCompositeOperation='source-over';
+      self.raf=requestAnimationFrame(draw); })(t0); },
+  start(){ this._showChooser(false); this.hist=[]; this.busy=false; this.muted=false; this.speaking=false; this.listening=false; this.empties=0;
+    $('#atMic').classList.remove('muted'); $('#atUser').hidden=true; $('#atAi').innerHTML=''; $('#atNote').textContent='';
+    $('#atTypeRow').style.display = SR ? 'none' : 'flex';
+    this.sys=this._sys(); this._color('thinking'); this.greet(); },
+  _sys(){ const tp=((this.TOPICS.find(t=>t[0]===this.topic)||[])[1]||'free chat').replace(/^[^ ]+ /,''); const lv=this.level;
+    return `You are 小李 (Xiǎo Lǐ), a warm, patient Mandarin tutor for an English speaker at HSK ${lv===1?'1':'1—2'} level. Topic: ${tp}.\nRULES: Reply with ONE short simplified-Chinese sentence (${lv===1?'max ~8 characters, ONLY HSK1 words':'max ~12 characters, ONLY HSK1—2 words'}), then its pinyin, then a short English gloss. Speak slowly and simply. If the learner makes a mistake, give the corrected sentence first, kindly. Always end with a simple question. If the learner writes English, still answer in easy Chinese. Format EXACTLY:\nZH: ...\nPY: ...\nEN: ...`; },
+  _parse(out){ const zh=((out.match(/ZH[:：]\s*(.+)/i)||[])[1]||(out||'').split('\n')[0]||'').trim();
+    const py=((out.match(/PY[:：]\s*(.+)/i)||[])[1]||'').trim(); const en=((out.match(/EN[:：]\s*(.+)/i)||[])[1]||'').trim(); return {zh,py,en}; },
+  async greet(){ this.busy=true; this._color('thinking');
+    const out=await askTutor(this.sys,[{role:'user',parts:[{text:'(start) Greet me warmly and ask one simple opening question about the topic.'}]}]);
+    if(this.ended)return;
+    if(out){ this.hist.push({role:'model',parts:[{text:out}]}); this.aiSay(this._parse(out)); }
+    else { const d=this.level===1?{zh:'你好！你叫什么名字？',py:'Nǐ hǎo! Nǐ jiào shénme míngzi?',en:"Hello! What's your name?"}:{zh:'你好！今天怎么样？',py:'Nǐ hǎo! Jīntiān zěnmeyàng?',en:'Hello! How are you today?'};
+      this.aiSay(d,true); } },
+  aiSay(d,demo){ this.busy=false; this.speaking=true; this.listening=false; this._color('speaking');
+    $('#atAi').innerHTML=`<span class="ai-zh han">${esc(d.zh)}</span>${d.py?`<span class="ai-py">${esc(d.py)}</span>`:''}${d.en?`<span class="ai-en">${esc(d.en)}</span>`:''}`;
+    const after=()=>{ this.speaking=false; if(this.ended)return; if(demo&&!store.getItem('jy_gem')) this._needAI(); else this.listen(); };
+    this._speak(d.zh, after); },
+  _speak(zh,after){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(zh); u.lang='zh-CN'; u.rate=(this.level===1?0.78:0.86)*(S.settings.speed||1);
+      const v=TTS.voices.find(v=>v.name===S.settings.voice)||TTS.voices.find(v=>/Xiaoxiao|Google.*中文|Tingting|Mandarin/i.test(v.name))||TTS.voices[0]; if(v)u.voice=v;
+      let done=false; const fin=()=>{ if(done)return; done=true; after&&after(); }; u.onend=fin; u.onerror=fin;
+      speechSynthesis.speak(u); setTimeout(fin, 1400+zh.length*430); }catch(e){ after&&after(); } },
+  _needAI(){ this.busy=false; this._color('idle');
+    $('#atNote') && ($('#atNote').textContent='');
+    $('#atUser').hidden=false; $('#atUser').innerHTML='Demo greeting played. Connect AI to chat back — add a Gemini key in Profile, or deploy with a server key (see CLAUDE.md). Voice input still works once AI is connected.'; },
+  listen(){ if(this.ended||this.muted)return; this.speaking=false; this.busy=false; this.listening=true; this._color('listening');
+    if(!SR){ this.listening=false; this._color('idle'); $('#atTypeRow').style.display='flex'; $('#atStatus').textContent='Type your reply'; return; }
+    listenOnce(t=>{ if(t){ this.empties=0; this.userTurn(t); } },
+      ()=>{ if(this.ended||this.muted||this.busy||this.speaking||!this.listening)return;
+        if(++this.empties<=3){ setTimeout(()=>{ if(this.listening&&!this.busy&&!this.speaking&&!this.muted&&!this.ended) this.listen(); },350); }
+        else { this.listening=false; this._color('idle'); $('#atStatus').textContent='Tap mic to talk'; } }); },
+  userTurn(text){ if(this.ended)return; this.listening=false; this.busy=true; this._color('thinking');
+    $('#atUser').hidden=false; $('#atUser').textContent=text; this.hist.push({role:'user',parts:[{text}]});
+    askTutor(this.sys,this.hist).then(out=>{ if(this.ended)return;
+      if(out){ this.hist.push({role:'model',parts:[{text:out}]}); this.aiSay(this._parse(out)); }
+      else { this.busy=false; this._color('idle');
+        $('#atAi').innerHTML='<span class="ai-zh">连接 AI 失败</span><span class="ai-en">Connect a Gemini key (Profile) or deploy with a server key to continue — see CLAUDE.md.</span>'; } }); },
+  toggleMute(){ this.muted=!this.muted; $('#atMic').classList.toggle('muted',this.muted);
+    if(this.muted){ this.listening=false; this.empties=0; try{speechSynthesis.cancel();}catch(e){} this._color('idle'); $('#atStatus').textContent='Paused'; }
+    else { this.empties=0; this.listen(); } },
+  interrupt(){ try{speechSynthesis.cancel();}catch(e){} this.speaking=false; this.empties=0; this.listen(); },
+  _halt(){ this.listening=false; this.speaking=false; this.busy=false; try{speechSynthesis.cancel();}catch(e){} },
+  close(){ this.ended=true; this._halt(); cancelAnimationFrame(this.raf); this.raf=null; if(typeof go==='function')go('home'); }
+};;
 
 /* ---------- boot ---------- */
 buildNav(); applyTheme(); TTS.load(); Cloud.init(); paintTop(); paintHome(); paintLessons(); paintLib(); paintProfile();

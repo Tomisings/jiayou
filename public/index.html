@@ -32,8 +32,8 @@
       <span class="tb-note" id="tbNote"><b>0</b>&nbsp;day streak <span class="dotsep"></span> Level 1</span>
       <div class="sp"></div>
       <button class="iconbtn" id="themeBtn" title="Toggle theme"></button>
-      <button class="btn black" id="tbAuth" onclick="authClick()">Sign in</button>
-      <button class="tb-av" id="tbAv" onclick="go('profile')">🙂</button>
+      <button class="btn black" id="tbAuth" onclick="authClick()" style="display:none">Sign in</button>
+      <div class="tb-av" id="tbAv" onclick="go('profile')" style="display:none">🙂</div>
     </div>
 
     <div class="mob-top">
@@ -43,7 +43,7 @@
       </div>
       <div class="sp"></div>
       <button class="iconbtn" id="themeBtnM" title="Toggle theme"></button>
-      <button class="tb-av" id="tbAvM" onclick="go('profile')">🙂</button>
+      <div class="tb-av" id="tbAvM" onclick="go('profile')">🙂</div>
     </div>
 
     <div class="page">
@@ -61,6 +61,12 @@
             <div><div style="font-size:13.5px;color:var(--mut);font-weight:500">Daily goal</div><div style="font-weight:700;font-size:15px" id="goalLbl">activities today</div></div>
           </div></div>
         </div>
+
+        <button class="aitalk-cta" onclick="go('aitalk')">
+          <span class="aitalk-cta-dot"></span>
+          <span class="aitalk-cta-txt"><b>AI Talk</b><small>Live voice chat with your Mandarin tutor — speak, get corrected, keep going.</small></span>
+          <span class="aitalk-cta-go">Start →</span>
+        </button>
 
         <div class="dash-grid">
           <div class="hero">
@@ -188,6 +194,39 @@
         </div>
 
         <div class="side-cred" style="text-align:center;padding:22px 0 0">Created with love by <b>Tomisin Odukoya</b> · <a href="https://www.linkedin.com/in/tomisin-odukoya" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><br>Dialogue audio: Gemini studio voices · strokes: HanziWriter · data: open HSK sets</div>
+      </section>
+
+      <!-- AI TALK (live voice) -->
+      <section class="view aitalk" id="v-aitalk">
+        <div class="at-glow"></div>
+        <canvas class="at-wave" id="atWave"></canvas>
+        <div class="at-top">
+          <button class="at-icbtn" id="atBack" aria-label="Back"><span class="ic" data-ic="arrowL"></span></button>
+          <div class="at-status" id="atStatus"></div>
+          <button class="at-icbtn" id="atCapToggle" aria-label="Toggle captions"><span class="ic" data-ic="doc"></span></button>
+        </div>
+        <div class="at-chooser" id="atChooser">
+          <h2 class="at-title">AI Talk</h2>
+          <p class="at-sub">Have a live spoken conversation with your tutor 小李. Pick your level and a topic, then just talk — it replies aloud and gently corrects you.</p>
+          <div class="at-pick">
+            <div class="at-pick-row"><span>LEVEL</span><div class="seg" id="atLevelSeg"><button data-lv="1">Level 1</button><button data-lv="2">Level 2</button></div></div>
+            <div class="at-topics" id="atTopics"></div>
+          </div>
+          <button class="btn black lg" id="atStart"><span class="ic" data-ic="mic" style="margin-right:8px;display:inline-block;vertical-align:middle"></span> Start talking</button>
+          <div class="at-note" id="atNote"></div>
+        </div>
+        <div class="at-live" id="atLive" style="display:none">
+          <div class="at-ai" id="atAi"></div>
+          <div class="at-user" id="atUser" hidden></div>
+          <div class="at-bottom">
+            <button class="at-interrupt" id="atInterrupt" hidden>Tap to interrupt</button>
+            <div class="at-controls">
+              <button class="at-ctrl" id="atMic" aria-label="Mute mic"><span class="ic" data-ic="mic"></span></button>
+              <button class="at-ctrl at-end" id="atEnd" aria-label="End"><span class="ic" data-ic="x"></span></button>
+            </div>
+            <div class="at-typerow" id="atTypeRow" style="display:none"><input id="atType" placeholder="Type in Chinese or English…" autocomplete="off"><button id="atSend">Send</button></div>
+          </div>
+        </div>
       </section>
 
     </div>

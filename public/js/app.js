@@ -427,10 +427,10 @@ async function dictPaint(q){
   dictSearchTimeout=setTimeout(async()=>{
     try{
       if(lastDictQuery!==q)return;
-      const {data,error}=await Cloud.sb.from('dictionary')
-        .select('simplified,pinyin,english')
-        .or(`simplified.ilike.%${q}%,pinyin.ilike.%${q}%,english.ilike.%${q}%`)
-        .limit(30);
+      const {data,error}=await Cloud.sb.rpc('search_dictionary', {
+        query_text: q,
+        max_results: 30
+      });
       if(error)throw error;
       if(lastDictQuery!==q)return;
       const seen=new Set(rows.map(r=>r.z));

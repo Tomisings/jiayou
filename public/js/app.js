@@ -355,6 +355,7 @@ function rpDone(){ setProg(1); SFX.complete(); bumpActivity('roleplay'); S.doneS
 /* ---------- free talk (AI via /api/chat server proxy) ---------- */
 let FT=null;
 function startFree(id){ const s=findUnit(id);
+  if(!Cloud.user){ toast('Sign in first to use AI free talk'); go('profile'); return; }
   FT={s,hist:[],busy:false};
   taskShell(`Free talk — ${s.title.en}`,`
     <div class="sysline">Open AI conversation — powered by your tutor's AI, HSK 1–2 level.</div>
@@ -370,6 +371,12 @@ function startFree(id){ const s=findUnit(id);
     listenOnce(t=>{$('#rpIn').value=t;ftUser(t);},()=>b.classList.remove('rec'));};
   setProg(.5); ftAI(`(start) Greet the learner and open the scenario "${s.title.en}" with one short question.`); }
 function ftUser(t){ t=(t||'').trim(); if(!t||FT.busy)return; $('#rpIn').value=''; rpMsg('B',{zh:t}); ftAI(t); }
+// Build headers for /api/chat. The server requires a logged-in Supabase user,
+// so we attach the current access token as a Bearer credential when available.
+async function aiHeaders(){ const h={'Content-Type':'application/json'};
+  try{ if(Cloud.sb){ const {data}=await Cloud.sb.auth.getSession();
+    const t=data&&data.session&&data.session.access_token; if(t)h['Authorization']='Bearer '+t; } }catch(e){}
+  return h; }
 async function ftAI(userText){ FT.busy=true; rpSys('<i>thinking…</i>');
   FT.hist.push({role:'user',parts:[{text:userText}]});
   const sys=`You are 小李, a warm Mandarin tutor for an HSK 1-2 beginner. Scenario: ${FT.s.title.en}. RULES: reply with ONE short simplified-Chinese sentence (max ~12 characters) using ONLY HSK1-2 vocabulary, then pinyin, then a short English gloss. If the learner errs, first show the corrected sentence. Always end with a simple question. Format exactly (do NOT use markdown bolding like **ZH**):\nZH: ...\nPY: ...\nEN: ...`;
@@ -379,13 +386,13 @@ async function ftAI(userText){ FT.busy=true; rpSys('<i>thinking…</i>');
   try{
     const r=await fetch('/api/chat',{
       method:'POST',
-      headers:{'Content-Type':'application/json'},
+      headers:await aiHeaders(),
       body:JSON.stringify({system:sys,contents:FT.hist.slice(-12)}),
     });
     if(r.ok){ const j=await r.json(); out=j.text||''; }
   }catch(e){ out=null; }
   $$('#rpChat .sysline').forEach(x=>{if(x.innerHTML.includes('thinking'))x.remove();});
-  if(!out){ rpSys('AI call failed — check the key or quota. Scripted roleplay always works.'); FT.busy=false; return; }
+  if(!out){ rpSys('AI is unavailable right now — scripted roleplay always works.'); FT.busy=false; return; }
   FT.hist.push({role:'model',parts:[{text:out}]});
   const cleanOut = out.replace(/\*\*/g, '').replace(/\*/g, '').trim();
   const zh=((cleanOut.match(/ZH[:：]\s*(.+)/i)||[])[1]||cleanOut.split('\n')[0]).trim();
@@ -637,14 +644,8 @@ document.addEventListener('change',e=>{
   if(e.target.id==='setSpeed'){S.settings.speed=+e.target.value;Player.rate=S.settings.speed;save();toast('Voice speed: '+(e.target.selectedOptions[0].textContent));} });
 /* ---------- AI Talk Controller (immersive voice tutor) ---------- */
 async function askTutor(system,contents){
-  try{ const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system,contents})});
+  try{ const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system,contents})});
     if(r.ok){ const j=await r.json(); if(j&&j.text) return j.text; } }catch(e){}
-  const key=store.getItem('jy_gem');
-  if(key){ for(const m of ['gemini-2.5-flash-lite','gemini-2.5-flash','gemini-flash-latest']){
-    try{ const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(key)}`,{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({system_instruction:{parts:[{text:system}]},contents:contents.slice(-12),generationConfig:{maxOutputTokens:200,temperature:0.7}})});
-      if(!r.ok){ if(r.status===404)continue; throw 0; }
-      const j=await r.json(); return (j.candidates&&j.candidates[0]&&j.candidates[0].content.parts.map(p=>p.text).join(''))||''; }catch(e){} } }
   return null;
 }
 
@@ -693,7 +694,8 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
         x.fillStyle=g; x.fill(); }
       x.globalCompositeOperation='source-over';
       self.raf=requestAnimationFrame(draw); })(t0); },
-  start(){ this._showChooser(false); this.hist=[]; this.busy=false; this.muted=false; this.speaking=false; this.listening=false; this.empties=0;
+  start(){ if(!Cloud.user){ toast('Sign in first to talk with your AI tutor'); go('profile'); return; }
+    this._showChooser(false); this.hist=[]; this.busy=false; this.muted=false; this.speaking=false; this.listening=false; this.empties=0;
     $('#atMic').classList.remove('muted'); $('#atUser').hidden=true; $('#atAi').innerHTML=''; $('#atNote').textContent='';
     $('#atTypeRow').style.display = SR ? 'none' : 'flex';
     this.sys=this._sys(); this._color('thinking'); this.greet(); },
@@ -709,15 +711,15 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
       this.aiSay(d,true); } },
   aiSay(d,demo){ this.busy=false; this.speaking=true; this.listening=false; this._color('speaking');
     $('#atAi').innerHTML=`<span class="ai-zh han">${esc(d.zh)}</span>${d.py?`<span class="ai-py">${esc(d.py)}</span>`:''}${d.en?`<span class="ai-en">${esc(d.en)}</span>`:''}`;
-    const after=()=>{ this.speaking=false; if(this.ended)return; if(demo&&!store.getItem('jy_gem')) this._needAI(); else this.listen(); };
+    const after=()=>{ this.speaking=false; if(this.ended)return; if(demo) this._aiDown(); else this.listen(); };
     this._speak(d.zh, after); },
   _speak(zh,after){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(zh); u.lang='zh-CN'; u.rate=(this.level===1?0.78:0.86)*(S.settings.speed||1);
       const v=TTS.voices.find(v=>v.name===S.settings.voice)||TTS.voices.find(v=>/Xiaoxiao|Google.*中文|Tingting|Mandarin/i.test(v.name))||TTS.voices[0]; if(v)u.voice=v;
       let done=false; const fin=()=>{ if(done)return; done=true; after&&after(); }; u.onend=fin; u.onerror=fin;
       speechSynthesis.speak(u); setTimeout(fin, 1400+zh.length*430); }catch(e){ after&&after(); } },
-  _needAI(){ this.busy=false; this._color('idle');
+  _aiDown(){ this.busy=false; this._color('idle');
     $('#atNote') && ($('#atNote').textContent='');
-    $('#atUser').hidden=false; $('#atUser').innerHTML='Demo greeting played. Connect AI to chat back — add a Gemini key in Profile, or deploy with a server key (see CLAUDE.md). Voice input still works once AI is connected.'; },
+    $('#atUser').hidden=false; $('#atUser').innerHTML='AI tutor is unavailable right now. <button class="btn black sm" onclick="AITalk.start()">Retry</button>'; },
   listen(){ if(this.ended||this.muted)return; this.speaking=false; this.busy=false; this.listening=true; this._color('listening');
     if(!SR){ this.listening=false; this._color('idle'); $('#atTypeRow').style.display='flex'; $('#atStatus').textContent='Type your reply'; return; }
     listenOnce(t=>{ if(t){ this.empties=0; this.userTurn(t); } },
@@ -729,7 +731,7 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
     askTutor(this.sys,this.hist).then(out=>{ if(this.ended)return;
       if(out){ this.hist.push({role:'model',parts:[{text:out}]}); this.aiSay(this._parse(out)); }
       else { this.busy=false; this._color('idle');
-        $('#atAi').innerHTML='<span class="ai-zh">连接 AI 失败</span><span class="ai-en">Connect a Gemini key (Profile) or deploy with a server key to continue — see CLAUDE.md.</span>'; } }); },
+        $('#atAi').innerHTML='<span class="ai-zh">连接失败</span><span class="ai-en">AI tutor is unavailable right now — please try again in a moment.</span>'; } }); },
   toggleMute(){ this.muted=!this.muted; $('#atMic').classList.toggle('muted',this.muted);
     if(this.muted){ this.listening=false; this.empties=0; try{speechSynthesis.cancel();}catch(e){} this._color('idle'); $('#atStatus').textContent='Paused'; }
     else { this.empties=0; this.listen(); } },

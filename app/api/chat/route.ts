@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-// import { requireUser } from '@/lib/auth'; // enable to gate behind a Supabase login (Step 9)
+import { requireUser } from '@/lib/auth'; // gate /api/chat behind a valid Supabase login
 
 export const runtime = 'nodejs';          // edge also works; nodejs is simplest
 export const dynamic = 'force-dynamic';
@@ -10,9 +10,10 @@ export async function POST(req: NextRequest) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) return NextResponse.json({ error: 'AI not configured' }, { status: 500 });
 
-  // OPTIONAL but recommended once public: require a valid Supabase login so randoms
-  // can't burn your Gemini quota. See Step 9. For a private group you may skip it.
-  // const user = await requireUser(req); if (!user) return NextResponse.json({ error: 'auth' }, { status: 401 });
+  // Require a valid Supabase login so randoms can't burn the Gemini quota.
+  // The client sends the user's access token as `Authorization: Bearer <token>`.
+  const user = await requireUser(req);
+  if (!user) return NextResponse.json({ error: 'auth' }, { status: 401 });
 
   let body: any;
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'bad request' }, { status: 400 }); }

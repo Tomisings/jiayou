@@ -589,10 +589,6 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
       try{ await this.sb.from('progress').upsert({user_id:this.user.id,data:S,updated_at:new Date().toISOString()},{onConflict:'user_id'});}catch(e){} },1200); },
   async google(){ if(!this.sb){toast('Connect Supabase first — see Profile');go('profile');return;}
     await this.sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0]}}); },
-  async email(){ if(!this.sb){toast('Connect Supabase first — see Profile');go('profile');return;}
-    const em=prompt('Email for a magic sign-in link:'); if(!em)return;
-    const {error}=await this.sb.auth.signInWithOtp({email:em,options:{emailRedirectTo:location.href.split('#')[0]}});
-    toast(error?('Error: '+error.message):'Magic link sent — check your inbox'); },
   async out(){ if(this.sb)await this.sb.auth.signOut(); this.user=null; this.authResolved=true; paintTop(); paintProfile(); } };
 function authClick(){ Cloud.user?go('profile'):Cloud.google(); }
 function paintTop(){ const u=Cloud.user;
@@ -627,7 +623,6 @@ function paintProfile(){ $('#pStreak').textContent=streak();
        <button class="btn ghost sm" onclick="Cloud.out()">Sign out</button></div>`
     :`<div style="display:flex;flex-direction:column;gap:9px">
        <button class="btn black" onclick="Cloud.google()">Continue with Google</button>
-       <button class="btn ghost" onclick="Cloud.email()">Email magic link</button>
        <div class="note" style="text-align:center">Sign in to sync your progress across devices — guest mode needs nothing.</div></div>`;
   $('#setPy').checked=!!S.settings.py; $('#setEn').checked=!!S.settings.en; $('#setSpeed').value=String(S.settings.speed||1);
   $('#setSfx').checked=S.settings.sfx!==false; $('#setVib').checked=S.settings.vib!==false;

@@ -34,3 +34,7 @@ yarn-error.log*
 
 # typescript
 *.tsbuildinfo
+
+# local media / extracted frames
+*.mp4
+/ref_frames/

@@ -779,17 +779,21 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
     const src=ctx.createMediaStreamSource(this.stream); const sp=ctx.createScriptProcessor(4096,1,1); this._sp=sp;
     const sink=ctx.createGain(); sink.gain.value=0; src.connect(sp); sp.connect(sink); sink.connect(ctx.destination);
     const inRate=ctx.sampleRate;
-    // Half-duplex: don't send mic while the tutor is speaking, or its own voice
-    // leaks back through the speakers and the model parrots / mishears.
-    sp.onaudioprocess=(e)=>{ if(this.ended||this.muted||this.speaking||!this.session)return;
+    sp.onaudioprocess=(e)=>{ if(this.ended||this.muted||!this.session)return;
       const inp=e.inputBuffer.getChannelData(0); let sum=0; for(let i=0;i<inp.length;i++)sum+=inp[i]*inp[i];
-      this._micLvl=Math.max(this._micLvl,Math.min(1,Math.sqrt(sum/inp.length)*4));
+      const rms=Math.sqrt(sum/inp.length); this._micLvl=Math.max(this._micLvl,Math.min(1,rms*4));
+      // Soft echo gate (allows barge-in but suppresses the tutor's own voice leaking
+      // back through the speaker): while the tutor speaks, only send clearly-louder speech.
+      if(this.speaking && rms < 0.055) return;
       const pcm=this._down(inp,inRate,16000); if(!pcm.length)return;
       try{ this.session.sendRealtimeInput({audio:{data:this._i16ToB64(pcm),mimeType:'audio/pcm;rate=16000'}}); }catch(e){} };
   }catch(e){} },
   _down(input,inRate,outRate){ if(outRate>=inRate){ const o=new Int16Array(input.length); for(let i=0;i<input.length;i++){ const s=Math.max(-1,Math.min(1,input[i])); o[i]=s<0?s*32768:s*32767; } return o; }
+    // Averaging (anti-alias) downsample — cleaner 16kHz audio than nearest-neighbour,
+    // which the model transcribes more reliably.
     const ratio=inRate/outRate, n=Math.floor(input.length/ratio), o=new Int16Array(n);
-    for(let i=0;i<n;i++){ const s=Math.max(-1,Math.min(1,input[Math.floor(i*ratio)])); o[i]=s<0?s*32768:s*32767; } return o; },
+    for(let i=0;i<n;i++){ const a=Math.floor(i*ratio), b=Math.min(input.length,Math.floor((i+1)*ratio)); let sum=0,c=0;
+      for(let j=a;j<b;j++){ sum+=input[j]; c++; } let s=c?sum/c:(input[a]||0); s=Math.max(-1,Math.min(1,s)); o[i]=s<0?s*32768:s*32767; } return o; },
   _i16ToB64(i16){ const b=new Uint8Array(i16.buffer,i16.byteOffset,i16.byteLength); let s=''; const C=0x8000; for(let i=0;i<b.length;i+=C)s+=String.fromCharCode.apply(null,b.subarray(i,i+C)); return btoa(s); },
   _b64ToI16(b64){ const bin=atob(b64),n=bin.length,by=new Uint8Array(n); for(let i=0;i<n;i++)by[i]=bin.charCodeAt(i); return new Int16Array(by.buffer,0,n>>1); },
   _teardownAudio(){ try{ this._sp&&(this._sp.onaudioprocess=null,this._sp.disconnect()); }catch(e){}

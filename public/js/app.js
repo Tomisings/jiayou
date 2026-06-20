@@ -661,7 +661,7 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
     $$('#atLevelSeg button').forEach(b=>b.onclick=()=>{ this.level=+b.dataset.lv; $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',x===b)); }); },
   _showChooser(b){ $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.lv===this.level));
     $('#atChooser').style.display=b?'':'none'; $('#atLive').style.display=b?'none':'flex'; },
-  _color(s){ const c={idle:'#3a4a6a',connecting:'#3a4a6a',listening:'#3766b8',thinking:'#7a5bd0',speaking:'#2f8f5e'}[s]||'#3a4a6a';
+  _color(s){ this.state=s; const c={idle:'#3a4a6a',connecting:'#3a4a6a',listening:'#3766b8',thinking:'#7a5bd0',speaking:'#2f8f5e'}[s]||'#3a4a6a';
     const v=$('#v-aitalk'); v.style.setProperty('--at-c',c); const g=v.querySelector('.at-glow'); if(g)g.style.opacity=(s==='idle')?'.3':'.5';
     $('#atStatus').textContent={idle:'',connecting:'Connecting',listening:'Listening',thinking:'Thinking',speaking:'Speaking'}[s]||'';
     $('#atInterrupt').hidden=(s!=='speaking'); },
@@ -674,7 +674,12 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
                   {f:2.5,s:1.2,col:'#38bdf8',a:.42,base:.68},{f:3.5,s:-1.6,col:'#7dd3fc',a:.3,base:.78}];
     cancelAnimationFrame(this.raf);
     (function draw(now){ if(self.ended)return; const t=(now-t0)/1000;
-      const target = self.speaking ? (0.6+0.34*Math.abs(Math.sin(t*5))) : self.listening ? (0.26+0.06*Math.sin(t*2)) : self.busy ? 0.34 : 0.12;
+      // real audio levels (set by the Live engine) decay each frame for a reactive orb
+      self._outLvl=(self._outLvl||0)*0.9; self._micLvl=(self._micLvl||0)*0.9;
+      const real = self.speaking ? (self._outLvl||0) : self.listening ? (self._micLvl||0) : 0;
+      const target = self.speaking ? Math.min(0.96, 0.5+real*0.55+0.22*Math.abs(Math.sin(t*5)))
+                   : self.listening ? Math.min(0.85, 0.24+real*0.6+0.05*Math.sin(t*2))
+                   : self.busy ? 0.34 : 0.12;
       self._sm += (target-self._sm)*0.09; const lv=self._sm;
       const w=c.width,h=c.height;
       x.clearRect(0,0,w,h); x.globalCompositeOperation='screen';
@@ -691,9 +696,93 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
       self.raf=requestAnimationFrame(draw); })(t0); },
   start(){ if(!Cloud.user){ toast('Sign in first to talk with your AI tutor'); go('profile'); return; }
     this._showChooser(false); this.hist=[]; this.busy=false; this.muted=false; this.speaking=false; this.listening=false; this.empties=0;
+    this._failed=false; this.mode=null; this._aiText=''; this._userText=''; this._micLvl=0; this._outLvl=0; this._turnPending=false;
     $('#atMic').classList.remove('muted'); $('#atUser').hidden=true; $('#atAi').innerHTML=''; $('#atNote').textContent='';
-    $('#atTypeRow').style.display = SR ? 'none' : 'flex';
-    this.sys=this._sys(); this._color('thinking'); this.greet(); },
+    $('#atTypeRow').style.display='none';
+    this.sys=this._sys(); this._color('connecting'); this.startLive(); },
+
+  /* ===== Real-time Gemini Live engine (native audio over WebSocket) ===== */
+  async startLive(){ this.mode='live';
+    try{
+      // 1) Mic permission first (so a denial fails fast into the fallback).
+      this.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+      if(this.ended)return this._teardownAudio();
+      // 2) Mint a short-lived ephemeral token on our server (key stays server-side).
+      const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level})});
+      if(!r.ok) throw new Error('token '+r.status);
+      const {token,model}=await r.json();
+      if(this.ended)return this._teardownAudio();
+      // 3) Load the Google GenAI SDK in the browser (no bundler — ESM from CDN).
+      const mod=await import('https://esm.sh/@google/genai@2.9.0');
+      const GoogleGenAI=mod.GoogleGenAI, Modality=mod.Modality;
+      const ai=new GoogleGenAI({apiKey:token, httpOptions:{apiVersion:'v1alpha'}});
+      this._initPlayback();
+      // 4) Open the Live session (model + tutor config are locked into the token).
+      this.session=await ai.live.connect({ model,
+        callbacks:{
+          onopen:()=>{},
+          onmessage:(m)=>this._onLive(m),
+          onerror:()=>this._liveFail('connection error'),
+          onclose:()=>{ if(!this.ended&&this.mode==='live'&&!this._failed) this._liveFail('connection closed'); },
+        },
+        config:{ responseModalities:[Modality.AUDIO] },
+      });
+      if(this.ended)return this.close();
+      this._startCapture();
+      // Kick off: ask the tutor to greet first.
+      try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:'(Begin the lesson) Greet me warmly in simple Mandarin and ask one short opening question about the topic.'}]}], turnComplete:true}); }catch(e){}
+      this.listening=true; this._color('thinking');
+    }catch(e){ this._liveFail(e); }
+  },
+  _onLive(m){ if(this.ended)return; const sc=m.serverContent;
+    if(sc){
+      if(sc.outputTranscription&&sc.outputTranscription.text){ this._aiText+=sc.outputTranscription.text; this._renderAI(); }
+      if(sc.inputTranscription&&sc.inputTranscription.text){ this._userText+=sc.inputTranscription.text; const el=$('#atUser'); el.hidden=false; el.textContent=this._userText; }
+    }
+    let audio=m.data;
+    if(!audio&&sc&&sc.modelTurn&&sc.modelTurn.parts){ for(const p of sc.modelTurn.parts){ if(p.inlineData&&p.inlineData.data){ audio=p.inlineData.data; break; } } }
+    if(audio){ if(!this.speaking){ this.speaking=true; this.listening=false; this._color('speaking'); } this._enqueue(audio); }
+    if(sc&&sc.interrupted){ this._stopPlayback(); this.speaking=false; this.listening=true; this._color('listening'); }
+    if(sc&&sc.turnComplete){ this._turnPending=true; this._userText=''; if(this._srcs&&this._srcs.size===0) this._toListening(); }
+  },
+  _renderAI(){ $('#atAi').innerHTML=`<span class="ai-zh han">${esc(this._aiText)}</span>`; },
+  _toListening(){ this._turnPending=false; this._aiText=''; if(this.ended)return; this.speaking=false; this.listening=true; this._color('listening'); },
+  // ---- playback: base64 PCM16 @24kHz mono, gapless scheduler ----
+  _initPlayback(){ try{ this._pctx=new (window.AudioContext||window.webkitAudioContext)(); this._playHead=0; this._srcs=new Set(); }catch(e){} },
+  _enqueue(b64){ const ctx=this._pctx; if(!ctx)return; const i16=this._b64ToI16(b64); if(!i16.length)return;
+    const f=new Float32Array(i16.length); let sum=0; for(let i=0;i<i16.length;i++){ const v=i16[i]/32768; f[i]=v; sum+=v*v; }
+    this._outLvl=Math.max(this._outLvl,Math.min(1,Math.sqrt(sum/i16.length)*3.5));
+    const ab=ctx.createBuffer(1,f.length,24000); ab.getChannelData(0).set(f);
+    const src=ctx.createBufferSource(); src.buffer=ab; src.connect(ctx.destination);
+    const now=ctx.currentTime; const at=Math.max(now,this._playHead); try{ src.start(at); }catch(e){} this._playHead=at+ab.duration;
+    this._srcs.add(src); src.onended=()=>{ this._srcs.delete(src); if(this._srcs.size===0&&!this.ended){ if(this._turnPending)this._toListening(); } }; },
+  _stopPlayback(){ if(this._srcs){ this._srcs.forEach(s=>{try{s.stop();}catch(e){}}); this._srcs.clear(); } if(this._pctx)this._playHead=this._pctx.currentTime; this._turnPending=false; },
+  // ---- mic capture: downsample to 16kHz PCM16, base64, stream ----
+  _startCapture(){ try{
+    const ctx=new (window.AudioContext||window.webkitAudioContext)(); this._cctx=ctx;
+    const src=ctx.createMediaStreamSource(this.stream); const sp=ctx.createScriptProcessor(4096,1,1); this._sp=sp;
+    const sink=ctx.createGain(); sink.gain.value=0; src.connect(sp); sp.connect(sink); sink.connect(ctx.destination);
+    const inRate=ctx.sampleRate;
+    sp.onaudioprocess=(e)=>{ if(this.ended||this.muted||!this.session)return;
+      const inp=e.inputBuffer.getChannelData(0); let sum=0; for(let i=0;i<inp.length;i++)sum+=inp[i]*inp[i];
+      this._micLvl=Math.max(this._micLvl,Math.min(1,Math.sqrt(sum/inp.length)*4));
+      const pcm=this._down(inp,inRate,16000); if(!pcm.length)return;
+      try{ this.session.sendRealtimeInput({audio:{data:this._i16ToB64(pcm),mimeType:'audio/pcm;rate=16000'}}); }catch(e){} };
+  }catch(e){} },
+  _down(input,inRate,outRate){ if(outRate>=inRate){ const o=new Int16Array(input.length); for(let i=0;i<input.length;i++){ const s=Math.max(-1,Math.min(1,input[i])); o[i]=s<0?s*32768:s*32767; } return o; }
+    const ratio=inRate/outRate, n=Math.floor(input.length/ratio), o=new Int16Array(n);
+    for(let i=0;i<n;i++){ const s=Math.max(-1,Math.min(1,input[Math.floor(i*ratio)])); o[i]=s<0?s*32768:s*32767; } return o; },
+  _i16ToB64(i16){ const b=new Uint8Array(i16.buffer,i16.byteOffset,i16.byteLength); let s=''; const C=0x8000; for(let i=0;i<b.length;i+=C)s+=String.fromCharCode.apply(null,b.subarray(i,i+C)); return btoa(s); },
+  _b64ToI16(b64){ const bin=atob(b64),n=bin.length,by=new Uint8Array(n); for(let i=0;i<n;i++)by[i]=bin.charCodeAt(i); return new Int16Array(by.buffer,0,n>>1); },
+  _teardownAudio(){ try{ this._sp&&(this._sp.onaudioprocess=null,this._sp.disconnect()); }catch(e){} try{ this._cctx&&this._cctx.close(); }catch(e){}
+    try{ this._stopPlayback(); }catch(e){} try{ this._pctx&&this._pctx.close(); }catch(e){}
+    try{ this.stream&&this.stream.getTracks().forEach(t=>t.stop()); }catch(e){}
+    this._sp=null; this._cctx=null; this._pctx=null; this.stream=null;
+    try{ this.session&&this.session.close&&this.session.close(); }catch(e){} this.session=null; },
+  _liveFail(why){ if(this._failed||this.ended||this.mode!=='live')return; this._failed=true;
+    this._teardownAudio(); this.mode='fallback'; this.speaking=false; this.listening=false;
+    $('#atTypeRow').style.display = SR ? 'none' : 'flex'; this._aiText=''; this._userText='';
+    $('#atUser').hidden=true; this._color('thinking'); this.greet(); },
   _sys(){ const tp=((this.TOPICS.find(t=>t[0]===this.topic)||[])[1]||'free chat').replace(/^[^ ]+ /,''); const lv=this.level;
     return `You are 小李 (Xiǎo Lǐ), a fun, patient Mandarin tutor for an English speaker at HSK ${lv===1?'1':'1—2'} level. Topic: ${tp}.\nRULES: Reply with ONE short simplified-Chinese sentence (${lv===1?'max ~8 characters, ONLY HSK1 words':'max ~12 characters, ONLY HSK1—2 words'}), then its pinyin, then a short English gloss. Speak slowly and simply. If the learner makes a mistake or uses English, kindly correct them and explicitly ask them to repeat the correct Chinese phrase out loud. Teach them by introducing one new simple word related to the topic naturally. Always keep the conversation going by asking a simple question or prompting them to repeat. Format EXACTLY:\nZH: ...\nPY: ...\nEN: ...`; },
   _parse(out){ const zh=((out.match(/ZH[:：]\s*(.+)/i)||[])[1]||(out||'').split('\n')[0]||'').trim();
@@ -728,11 +817,15 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
       else { this.busy=false; this._color('idle');
         $('#atAi').innerHTML='<span class="ai-zh">连接失败</span><span class="ai-en">AI tutor is unavailable right now — please try again in a moment.</span>'; } }); },
   toggleMute(){ this.muted=!this.muted; $('#atMic').classList.toggle('muted',this.muted);
+    if(this.mode==='live'){ $('#atStatus').textContent=this.muted?'Mic muted':({speaking:'Speaking',listening:'Listening'}[this.state]||''); return; }
+    // fallback engine
     if(this.muted){ this.listening=false; this.empties=0; try{speechSynthesis.cancel();}catch(e){} this._color('idle'); $('#atStatus').textContent='Paused'; }
     else { this.empties=0; this.listen(); } },
-  interrupt(){ try{speechSynthesis.cancel();}catch(e){} this.speaking=false; this.empties=0; this.listen(); },
-  _halt(){ this.listening=false; this.speaking=false; this.busy=false; try{speechSynthesis.cancel();}catch(e){} },
-  close(){ this.ended=true; this._halt(); cancelAnimationFrame(this.raf); this.raf=null; if(typeof go==='function')go('home'); }
+  interrupt(){ if(this.mode==='live'){ this._stopPlayback(); this.speaking=false; this.listening=true; this._color('listening'); return; }
+    try{speechSynthesis.cancel();}catch(e){} this.speaking=false; this.empties=0; this.listen(); },
+  _halt(){ this.listening=false; this.speaking=false; this.busy=false; try{speechSynthesis.cancel();}catch(e){}
+    if(this.mode==='live'){ try{this._teardownAudio();}catch(e){} } },
+  close(){ this.ended=true; this.mode=null; this._halt(); cancelAnimationFrame(this.raf); this.raf=null; if(typeof go==='function')go('home'); }
 };;
 
 /* ---------- boot ---------- */

@@ -699,10 +699,15 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
     this._failed=false; this.mode=null; this._aiText=''; this._userText=''; this._micLvl=0; this._outLvl=0; this._turnPending=false;
     $('#atMic').classList.remove('muted'); $('#atUser').hidden=true; $('#atAi').innerHTML=''; $('#atNote').textContent='';
     $('#atTypeRow').style.display='none';
+    // Create + unlock the AudioContext NOW, inside the user-gesture (the Start tap),
+    // so browser autoplay policy lets us play/capture audio after the async setup.
+    try{ this._actx=new (window.AudioContext||window.webkitAudioContext)(); if(this._actx.resume)this._actx.resume(); }catch(e){ this._actx=null; }
     this.sys=this._sys(); this._color('connecting'); this.startLive(); },
 
   /* ===== Real-time Gemini Live engine (native audio over WebSocket) ===== */
   async startLive(){ this.mode='live';
+    // Lazy-load pinyin-pro so we can show pinyin under the tutor's Chinese captions.
+    if(!this._pyFn){ import('https://esm.sh/pinyin-pro@3').then(pp=>{ this._pyFn=pp.pinyin; }).catch(()=>{}); }
     try{
       // 1) Mic permission first (so a denial fails fast into the fallback).
       this.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
@@ -728,6 +733,7 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
         config:{ responseModalities:[Modality.AUDIO] },
       });
       if(this.ended)return this.close();
+      try{ if(this._actx&&this._actx.state==='suspended'&&this._actx.resume)await this._actx.resume(); }catch(e){}
       this._startCapture();
       // Kick off: ask the tutor to greet first.
       try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:'(Begin the lesson) Greet me warmly in simple Mandarin and ask one short opening question about the topic.'}]}], turnComplete:true}); }catch(e){}
@@ -745,21 +751,23 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
     if(sc&&sc.interrupted){ this._stopPlayback(); this.speaking=false; this.listening=true; this._color('listening'); }
     if(sc&&sc.turnComplete){ this._turnPending=true; this._userText=''; if(this._srcs&&this._srcs.size===0) this._toListening(); }
   },
-  _renderAI(){ $('#atAi').innerHTML=`<span class="ai-zh han">${esc(this._aiText)}</span>`; },
+  _renderAI(){ const zh=this._aiText||''; let py='';
+    try{ if(this._pyFn&&zh) py=this._pyFn(zh,{toneType:'symbol',nonZh:'consecutive'}); }catch(e){}
+    $('#atAi').innerHTML=`<span class="ai-zh han">${esc(zh)}</span>${py?`<span class="ai-py">${esc(py)}</span>`:''}`; },
   _toListening(){ this._turnPending=false; this._aiText=''; if(this.ended)return; this.speaking=false; this.listening=true; this._color('listening'); },
   // ---- playback: base64 PCM16 @24kHz mono, gapless scheduler ----
-  _initPlayback(){ try{ this._pctx=new (window.AudioContext||window.webkitAudioContext)(); this._playHead=0; this._srcs=new Set(); }catch(e){} },
-  _enqueue(b64){ const ctx=this._pctx; if(!ctx)return; const i16=this._b64ToI16(b64); if(!i16.length)return;
+  _initPlayback(){ try{ if(!this._actx)this._actx=new (window.AudioContext||window.webkitAudioContext)(); if(this._actx.resume)this._actx.resume(); this._playHead=0; this._srcs=new Set(); }catch(e){} },
+  _enqueue(b64){ const ctx=this._actx; if(!ctx)return; if(ctx.state==='suspended'&&ctx.resume)ctx.resume(); const i16=this._b64ToI16(b64); if(!i16.length)return;
     const f=new Float32Array(i16.length); let sum=0; for(let i=0;i<i16.length;i++){ const v=i16[i]/32768; f[i]=v; sum+=v*v; }
     this._outLvl=Math.max(this._outLvl,Math.min(1,Math.sqrt(sum/i16.length)*3.5));
     const ab=ctx.createBuffer(1,f.length,24000); ab.getChannelData(0).set(f);
     const src=ctx.createBufferSource(); src.buffer=ab; src.connect(ctx.destination);
     const now=ctx.currentTime; const at=Math.max(now,this._playHead); try{ src.start(at); }catch(e){} this._playHead=at+ab.duration;
     this._srcs.add(src); src.onended=()=>{ this._srcs.delete(src); if(this._srcs.size===0&&!this.ended){ if(this._turnPending)this._toListening(); } }; },
-  _stopPlayback(){ if(this._srcs){ this._srcs.forEach(s=>{try{s.stop();}catch(e){}}); this._srcs.clear(); } if(this._pctx)this._playHead=this._pctx.currentTime; this._turnPending=false; },
+  _stopPlayback(){ if(this._srcs){ this._srcs.forEach(s=>{try{s.stop();}catch(e){}}); this._srcs.clear(); } if(this._actx)this._playHead=this._actx.currentTime; this._turnPending=false; },
   // ---- mic capture: downsample to 16kHz PCM16, base64, stream ----
   _startCapture(){ try{
-    const ctx=new (window.AudioContext||window.webkitAudioContext)(); this._cctx=ctx;
+    const ctx=this._actx; if(!ctx)return; if(ctx.state==='suspended'&&ctx.resume)ctx.resume();
     const src=ctx.createMediaStreamSource(this.stream); const sp=ctx.createScriptProcessor(4096,1,1); this._sp=sp;
     const sink=ctx.createGain(); sink.gain.value=0; src.connect(sp); sp.connect(sink); sink.connect(ctx.destination);
     const inRate=ctx.sampleRate;
@@ -774,10 +782,10 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
     for(let i=0;i<n;i++){ const s=Math.max(-1,Math.min(1,input[Math.floor(i*ratio)])); o[i]=s<0?s*32768:s*32767; } return o; },
   _i16ToB64(i16){ const b=new Uint8Array(i16.buffer,i16.byteOffset,i16.byteLength); let s=''; const C=0x8000; for(let i=0;i<b.length;i+=C)s+=String.fromCharCode.apply(null,b.subarray(i,i+C)); return btoa(s); },
   _b64ToI16(b64){ const bin=atob(b64),n=bin.length,by=new Uint8Array(n); for(let i=0;i<n;i++)by[i]=bin.charCodeAt(i); return new Int16Array(by.buffer,0,n>>1); },
-  _teardownAudio(){ try{ this._sp&&(this._sp.onaudioprocess=null,this._sp.disconnect()); }catch(e){} try{ this._cctx&&this._cctx.close(); }catch(e){}
-    try{ this._stopPlayback(); }catch(e){} try{ this._pctx&&this._pctx.close(); }catch(e){}
+  _teardownAudio(){ try{ this._sp&&(this._sp.onaudioprocess=null,this._sp.disconnect()); }catch(e){}
+    try{ this._stopPlayback(); }catch(e){} try{ this._actx&&this._actx.close(); }catch(e){}
     try{ this.stream&&this.stream.getTracks().forEach(t=>t.stop()); }catch(e){}
-    this._sp=null; this._cctx=null; this._pctx=null; this.stream=null;
+    this._sp=null; this._actx=null; this.stream=null;
     try{ this.session&&this.session.close&&this.session.close(); }catch(e){} this.session=null; },
   _liveFail(why){ if(this._failed||this.ended||this.mode!=='live')return; this._failed=true;
     this._teardownAudio(); this.mode='fallback'; this.speaking=false; this.listening=false;

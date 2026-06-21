@@ -665,11 +665,10 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     // Mic button: tap = mute/unmute (hands-free) · press-and-hold = talk (push-to-talk)
     const mic=$('#atMic');
     mic.onclick=()=>{ if(!this.ptt) this.toggleMute(); };
-    const press=(e)=>{ if(!this.ptt||this.mode!=='live')return; e.preventDefault(); this._pttHeld=true; mic.classList.add('hold');
-      try{this._stopPlayback();}catch(_){} this.speaking=false; this.listening=true; this._color('listening'); $('#atStatus').textContent='Listening'; };
-    const release=()=>{ if(!this.ptt)return; this._pttHeld=false; mic.classList.remove('hold'); $('#atStatus').textContent='Hold to talk'; };
-    mic.addEventListener('pointerdown',press); mic.addEventListener('pointerup',release);
-    mic.addEventListener('pointercancel',release); mic.addEventListener('pointerleave',release);
+    const press=(e)=>{ if(!this.ptt||this.mode!=='live')return; e.preventDefault(); try{mic.setPointerCapture(e.pointerId);}catch(_){}
+      this._pttHeld=true; mic.classList.add('hold'); try{this._stopPlayback();}catch(_){} this.speaking=false; this.listening=true; this._color('listening'); $('#atStatus').textContent='Listening…'; };
+    const release=()=>{ if(!this.ptt||!this._pttHeld)return; this._pttHeld=false; mic.classList.remove('hold'); $('#atStatus').textContent='Hold to talk'; };
+    mic.addEventListener('pointerdown',press); mic.addEventListener('pointerup',release); mic.addEventListener('pointercancel',release);
     $('#atSend').onclick=()=>{ const v=$('#atType').value.trim(); if(v){$('#atType').value='';this.userTurn(v);} };
     $('#atType').addEventListener('keydown',e=>{ if(e.key==='Enter'){const v=e.target.value.trim();if(v){e.target.value='';this.userTurn(v);}} });
     $('#atTopics').innerHTML=this.TOPICS.map((t,i)=>`<button class="at-topic ${i===0?'on':''}" data-t="${t[0]}">${esc(t[1])}</button>`).join('');
@@ -730,7 +729,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     $('#atTypeRow').style.display='none';
     // Create + unlock the AudioContext NOW, inside the user-gesture (the Start tap),
     // so browser autoplay policy lets us play/capture audio after the async setup.
-    try{ this._actx=new (window.AudioContext||window.webkitAudioContext)(); if(this._actx.resume)this._actx.resume(); }catch(e){ this._actx=null; }
+    try{ this._actx=new (window.AudioContext||window.webkitAudioContext)(); if(this._actx.resume)this._actx.resume(); this._unlock(); }catch(e){ this._actx=null; }
     this.sys=this._sys(); this._color('connecting'); this.startLive(); },
 
   /* ===== Real-time Gemini Live engine (native audio over WebSocket) ===== */
@@ -745,8 +744,11 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
       // 2) Open the Live session (mints token + connects).
       this.session=await this._openSession(null);
       if(this.ended)return this.close();
-      try{ if(this._actx&&this._actx.state==='suspended'&&this._actx.resume)await this._actx.resume(); }catch(e){}
       this._startCapture();
+      // Make sure the speaker output is truly running BEFORE the greeting audio arrives,
+      // otherwise the first reply gets scheduled into a suspended clock and is never heard.
+      await this._ensureRunning();
+      if(this.ended)return this.close();
       // Kick off: ask the tutor to greet first.
       try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:'(Begin the lesson) Greet me warmly in simple Mandarin and ask one short opening question about the topic.'}]}], turnComplete:true}); }catch(e){}
       this._setBadge('live'); this.listening=true; this._color('thinking');
@@ -825,6 +827,11 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
   _toListening(){ this._turnPending=false; this._aiText=''; this._turnId=(this._turnId||0)+1; if(this.ended)return; this.speaking=false; this.listening=true; this._color('listening'); },
   // ---- playback: base64 PCM16 @24kHz mono, gapless scheduler ----
   _initPlayback(){ try{ if(!this._actx)this._actx=new (window.AudioContext||window.webkitAudioContext)(); if(this._actx.resume)this._actx.resume(); this._playHead=0; this._srcs=new Set(); }catch(e){} },
+  // Play one silent sample to fully unlock audio on mobile (must run inside a gesture).
+  _unlock(){ try{ const ctx=this._actx; if(!ctx)return; const b=ctx.createBuffer(1,1,22050); const s=ctx.createBufferSource(); s.buffer=b; s.connect(ctx.destination); s.start(0); }catch(e){} },
+  // Resume the context and wait (briefly) until it's actually 'running'.
+  async _ensureRunning(){ const ctx=this._actx; if(!ctx)return;
+    for(let i=0;i<25 && ctx.state!=='running' && !this.ended;i++){ try{ await ctx.resume(); }catch(e){} if(ctx.state==='running')break; await new Promise(r=>setTimeout(r,40)); } },
   _enqueue(b64){ const ctx=this._actx; if(!ctx)return; if(ctx.state==='suspended'&&ctx.resume)ctx.resume(); const i16=this._b64ToI16(b64); if(!i16.length)return;
     const f=new Float32Array(i16.length); let sum=0; for(let i=0;i<i16.length;i++){ const v=i16[i]/32768; f[i]=v; sum+=v*v; }
     this._outLvl=Math.max(this._outLvl,Math.min(1,Math.sqrt(sum/i16.length)*3.5));

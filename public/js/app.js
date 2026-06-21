@@ -767,13 +767,16 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
     if(!audio&&sc&&sc.modelTurn&&sc.modelTurn.parts){ for(const p of sc.modelTurn.parts){ if(p.inlineData&&p.inlineData.data){ audio=p.inlineData.data; break; } } }
     if(audio){ if(!this.speaking){ this.speaking=true; this.listening=false; this._color('speaking'); } this._enqueue(audio); }
     if(sc&&sc.interrupted){ this._stopPlayback(); this.speaking=false; this.listening=true; this._color('listening'); }
-    if(sc&&sc.turnComplete){ this._turnPending=true; this._userText=''; this._translate(this._aiText,this._turnId||0); if(this._srcs&&this._srcs.size===0) this._toListening(); }
+    if(sc&&sc.turnComplete){ this._turnPending=true; this._userText=''; this._translate(this._cleanZh(this._aiText),this._turnId||0); if(this._srcs&&this._srcs.size===0) this._toListening(); }
   },
-  _renderAI(){ const zh=this._aiText||''; let py='';
-    try{ if(this._pyFn&&zh) py=this._pyFn(zh,{toneType:'symbol',nonZh:'consecutive'}); }catch(e){}
+  // Strip any inline "(English)" gloss so the top line stays pure Chinese.
+  _cleanZh(raw){ return String(raw||'').replace(/[\(（][^\)）]*[\)）]/g,'').replace(/\s{2,}/g,' ').trim(); },
+  _hasHan(s){ return /[一-鿿]/.test(s||''); },
+  _renderAI(){ const zh=this._cleanZh(this._aiText); const han=this._hasHan(zh); let py='';
+    try{ if(this._pyFn&&han) py=this._pyFn(zh,{toneType:'symbol'}); }catch(e){}
     const el=$('#atAi'); el.innerHTML=`<span class="ai-zh han">${esc(zh)}</span>${py?`<span class="ai-py">${esc(py)}</span>`:''}`; el.dataset.turn=String(this._turnId||0); },
-  // Live transcription is Chinese-only — translate each finished line to English and append.
-  async _translate(zh,id){ if(!zh||!zh.trim())return;
+  // Translate each finished Chinese line to English (only if it actually contains Chinese).
+  async _translate(zh,id){ if(!zh||!zh.trim()||!this._hasHan(zh))return;
     try{ const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),
         body:JSON.stringify({system:'You translate Mandarin Chinese into short, natural English. Reply with ONLY the English translation — no quotes, no pinyin, no notes.',contents:[{role:'user',parts:[{text:zh}]}]})});
       if(!r.ok)return; const j=await r.json(); const en=((j&&j.text)||'').trim().replace(/^["']|["']$/g,'');

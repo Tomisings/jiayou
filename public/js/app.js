@@ -652,28 +652,46 @@ const Hist={ KEY:'jy_ait_sessions', MEM:'jy_ait_memory',
   memory(){ return store.getItem(this.MEM)||''; },
   setMemory(m){ if(m) store.setItem(this.MEM,String(m).slice(0,600)); } };
 
-const AITalk={ topic:'free', level:2, englishHelp:true, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
+const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
   TOPICS:[['free','✨ Free chat'],['greet','👋 Greetings'],['family','👨‍👩‍👧 Family'],['food','🍏 Food & drink'],['shop','🛍️ Shopping'],['way','📍 Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
     this._wire(); this._showChooser(true); this._color('idle');
-    $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; $('#atNote').textContent=''; this._startWave(); this._renderHistory(); },
+    $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; $('#atNote').textContent=''; this._setBadge(null); this._startWave(); this._renderHistory(); },
   _wire(){ if(this._wired)return; this._wired=true;
     $('#atBack').onclick=()=>this.close(); $('#atEnd').onclick=()=>this.close();
     $('#atCapToggle').onclick=()=>$('#v-aitalk').classList.toggle('nocaps');
-    $('#atMic').onclick=()=>this.toggleMute(); $('#atInterrupt').onclick=()=>this.interrupt();
+    $('#atInterrupt').onclick=()=>this.interrupt();
     $('#atStart').onclick=()=>this.start();
+    // Mic button: tap = mute/unmute (hands-free) · press-and-hold = talk (push-to-talk)
+    const mic=$('#atMic');
+    mic.onclick=()=>{ if(!this.ptt) this.toggleMute(); };
+    const press=(e)=>{ if(!this.ptt||this.mode!=='live')return; e.preventDefault(); this._pttHeld=true; mic.classList.add('hold');
+      try{this._stopPlayback();}catch(_){} this.speaking=false; this.listening=true; this._color('listening'); $('#atStatus').textContent='Listening'; };
+    const release=()=>{ if(!this.ptt)return; this._pttHeld=false; mic.classList.remove('hold'); $('#atStatus').textContent='Hold to talk'; };
+    mic.addEventListener('pointerdown',press); mic.addEventListener('pointerup',release);
+    mic.addEventListener('pointercancel',release); mic.addEventListener('pointerleave',release);
     $('#atSend').onclick=()=>{ const v=$('#atType').value.trim(); if(v){$('#atType').value='';this.userTurn(v);} };
     $('#atType').addEventListener('keydown',e=>{ if(e.key==='Enter'){const v=e.target.value.trim();if(v){e.target.value='';this.userTurn(v);}} });
     $('#atTopics').innerHTML=this.TOPICS.map((t,i)=>`<button class="at-topic ${i===0?'on':''}" data-t="${t[0]}">${esc(t[1])}</button>`).join('');
     $$('#atTopics .at-topic').forEach(b=>b.onclick=()=>{ this.topic=b.dataset.t; $$('#atTopics .at-topic').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atLevelSeg button').forEach(b=>b.onclick=()=>{ this.level=+b.dataset.lv; $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
-    $$('#atEngSeg button').forEach(b=>b.onclick=()=>{ this.englishHelp=b.dataset.en==='1'; $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',x===b)); }); },
+    $$('#atEngSeg button').forEach(b=>b.onclick=()=>{ this.englishHelp=b.dataset.en==='1'; $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
+    $$('#atMicSeg button').forEach(b=>b.onclick=()=>{ this.ptt=b.dataset.ptt==='1'; $$('#atMicSeg button').forEach(x=>x.classList.toggle('on',x===b)); }); },
   _showChooser(b){ $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.lv===this.level));
     $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',(x.dataset.en==='1')===this.englishHelp));
+    $$('#atMicSeg button').forEach(x=>x.classList.toggle('on',(x.dataset.ptt==='1')===this.ptt));
     $('#atChooser').style.display=b?'':'none'; $('#atLive').style.display=b?'none':'flex'; },
+  _setBadge(mode){ const el=$('#atBadge'); if(!el)return;
+    if(mode==='live'){ el.hidden=false; el.className='at-badge live'; el.textContent='● Live'; }
+    else if(mode==='text'){ el.hidden=false; el.className='at-badge text'; el.textContent='Text mode'; }
+    else { el.hidden=true; } },
+  // Word-segment the Chinese (spaces between words) for readability, like the reference UI.
+  _segZh(zh){ try{ if(window.Intl&&Intl.Segmenter){ const s=this._zhSeg||(this._zhSeg=new Intl.Segmenter('zh',{granularity:'word'}));
+    return [...s.segment(zh)].map(x=>x.segment).join(' ').replace(/\s+([，。！？、；：「」『』…—）])/g,'$1').replace(/（\s+/g,'（').trim(); } }catch(e){} return zh; },
   _color(s){ this.state=s; const c={idle:'#3a4a6a',connecting:'#3a4a6a',listening:'#3766b8',thinking:'#7a5bd0',speaking:'#2f8f5e'}[s]||'#3a4a6a';
     const v=$('#v-aitalk'); v.style.setProperty('--at-c',c); const g=v.querySelector('.at-glow'); if(g)g.style.opacity=(s==='idle')?'.3':'.5';
     $('#atStatus').textContent={idle:'',connecting:'Connecting',listening:'Listening',thinking:'Thinking',speaking:'Speaking'}[s]||'';
+    if(this.ptt && this.mode==='live' && s==='listening' && !this._pttHeld) $('#atStatus').textContent='Hold to talk';
     $('#atInterrupt').hidden=(s!=='speaking'); },
   _a(hex,al){ const n=parseInt(hex.slice(1),16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${al})`; },
   _startWave(){ const c=$('#atWave'); if(!c)return; const x=c.getContext('2d'); const DPR=Math.min(2,window.devicePixelRatio||1);
@@ -731,7 +749,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, hist:[], _log:[], speaki
       this._startCapture();
       // Kick off: ask the tutor to greet first.
       try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:'(Begin the lesson) Greet me warmly in simple Mandarin and ask one short opening question about the topic.'}]}], turnComplete:true}); }catch(e){}
-      this.listening=true; this._color('thinking');
+      this._setBadge('live'); this.listening=true; this._color('thinking');
     }catch(e){ this._liveFail(e); }
   },
   // The HSK words the learner is studying — sent so the tutor grounds in their vocab.
@@ -793,8 +811,8 @@ const AITalk={ topic:'free', level:2, englishHelp:true, hist:[], _log:[], speaki
     return {zh,en}; },
   _renderAI(){ const {zh,en}=this._splitZhEn(this._aiText); const han=this._hasHan(zh); let py='';
     try{ if(this._pyFn&&han) py=this._pyFn(zh,{toneType:'symbol'}); }catch(e){}
-    const el=$('#atAi');
-    el.innerHTML=`<span class="ai-zh han">${esc(zh)}</span>${py?`<span class="ai-py">${esc(py)}</span>`:''}${en?`<span class="ai-en">${esc(en)}</span>`:''}`;
+    const el=$('#atAi'); const zhDisp=han?this._segZh(zh):zh;
+    el.innerHTML=`<span class="ai-zh han">${esc(zhDisp)}</span>${py?`<span class="ai-py">${esc(py)}</span>`:''}${en?`<span class="ai-en">${esc(en)}</span>`:''}`;
     el.dataset.turn=String(this._turnId||0); el.dataset.en=en?'1':''; },
   // Translate each finished Chinese line to English (only if it actually contains Chinese).
   async _translate(zh,id){ if(!zh||!zh.trim()||!this._hasHan(zh))return;
@@ -821,12 +839,14 @@ const AITalk={ topic:'free', level:2, englishHelp:true, hist:[], _log:[], speaki
     const src=ctx.createMediaStreamSource(this.stream); const sp=ctx.createScriptProcessor(2048,1,1); this._sp=sp;
     const sink=ctx.createGain(); sink.gain.value=0; src.connect(sp); sp.connect(sink); sink.connect(ctx.destination);
     const inRate=ctx.sampleRate;
-    sp.onaudioprocess=(e)=>{ if(this.ended||this.muted||!this.session)return;
+    sp.onaudioprocess=(e)=>{ if(this.ended||!this.session)return;
+      // Push-to-talk: only send while the mic button is held. Hands-free: send unless muted.
+      if(this.ptt){ if(!this._pttHeld)return; } else if(this.muted){ return; }
       const inp=e.inputBuffer.getChannelData(0); let sum=0; for(let i=0;i<inp.length;i++)sum+=inp[i]*inp[i];
       const rms=Math.sqrt(sum/inp.length); this._micLvl=Math.max(this._micLvl,Math.min(1,rms*4));
-      // Soft echo gate (allows barge-in but suppresses the tutor's own voice leaking
-      // back through the speaker): while the tutor speaks, only send clearly-louder speech.
-      if(this.speaking && rms < 0.055) return;
+      // Hands-free soft echo gate (suppresses the tutor's own voice leaking back through
+      // the speaker): while the tutor speaks, only send clearly-louder speech. PTT skips this.
+      if(!this.ptt && this.speaking && rms < 0.055) return;
       const pcm=this._down(inp,inRate,16000); if(!pcm.length)return;
       try{ this.session.sendRealtimeInput({audio:{data:this._i16ToB64(pcm),mimeType:'audio/pcm;rate=16000'}}); }catch(e){} };
   }catch(e){} },
@@ -845,7 +865,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, hist:[], _log:[], speaki
     try{ this.session&&this.session.close&&this.session.close(); }catch(e){} this.session=null; },
   _liveFail(why){ if(this._failed||this.ended||this.mode!=='live')return; this._failed=true;
     this._teardownAudio(); this.mode='fallback'; this.speaking=false; this.listening=false;
-    $('#atTypeRow').style.display = SR ? 'none' : 'flex'; this._aiText=''; this._userText='';
+    this._setBadge('text'); $('#atTypeRow').style.display = SR ? 'none' : 'flex'; this._aiText=''; this._userText='';
     $('#atUser').hidden=true; this._color('thinking'); this.greet(); },
   _sys(){ const tp=((this.TOPICS.find(t=>t[0]===this.topic)||[])[1]||'free chat').replace(/^[^ ]+ /,''); const lv=this.level;
     return `You are 小李 (Xiǎo Lǐ), a fun, patient Mandarin tutor for an English speaker at HSK ${lv===1?'1':'1—2'} level. Topic: ${tp}.\nRULES: Reply with ONE short simplified-Chinese sentence (${lv===1?'max ~8 characters, ONLY HSK1 words':'max ~12 characters, ONLY HSK1—2 words'}), then its pinyin, then a short English gloss. Speak slowly and simply. If the learner makes a mistake or uses English, kindly correct them and explicitly ask them to repeat the correct Chinese phrase out loud. Teach them by introducing one new simple word related to the topic naturally. Always keep the conversation going by asking a simple question or prompting them to repeat. Format EXACTLY:\nZH: ...\nPY: ...\nEN: ...`; },

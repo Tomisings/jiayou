@@ -376,6 +376,10 @@ nav.mobnav{display:none}
 .at-hist-item .hl{font-weight:600;font-size:14px}
 .at-hist-item .hd{color:#8b93a1;font-size:11.5px;white-space:nowrap}
 .mclose{position:absolute;top:10px;right:10px;width:34px;height:34px;border:0;border-radius:50%;background:var(--line);color:var(--ink);font-size:15px;cursor:pointer}
+.at-badge{position:absolute;top:62px;left:50%;transform:translateX(-50%);z-index:3;font-size:11px;font-weight:700;letter-spacing:.05em;padding:4px 11px;border-radius:999px;backdrop-filter:blur(8px)}
+.at-badge.live{background:rgba(47,143,94,.22);color:#74e3a6;border:1px solid rgba(116,227,166,.35)}
+.at-badge.text{background:rgba(255,255,255,.1);color:#aeb6c2;border:1px solid rgba(255,255,255,.15)}
+.at-ctrl.hold{background:#2f8f5e;box-shadow:0 0 0 6px rgba(47,143,94,.25);transform:scale(1.06)}
 .at-live{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:14px 22px 26px;width:100%}
 .at-ai{font-size:26px;line-height:1.32;font-weight:700;text-align:center;max-width:680px;min-height:34px}
 .at-ai .ai-zh{display:block}

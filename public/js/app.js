@@ -656,7 +656,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
   TOPICS:[['free','✨ Free chat'],['greet','👋 Greetings'],['family','👨‍👩‍👧 Family'],['food','🍏 Food & drink'],['shop','🛍️ Shopping'],['way','📍 Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
     this._wire(); this._showChooser(true); this._color('idle');
-    $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; $('#atNote').textContent=''; this._setBadge(null); this._startWave(); this._renderHistory(); },
+    $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; $('#atNote').textContent=''; this._setBadge(null); this._startMist(); this._renderHistory(); },
   _wire(){ if(this._wired)return; this._wired=true;
     $('#atBack').onclick=()=>this.close(); $('#atEnd').onclick=()=>this.close();
     $('#atCapToggle').onclick=()=>$('#v-aitalk').classList.toggle('nocaps');
@@ -687,12 +687,39 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
   // Word-segment the Chinese (spaces between words) for readability, like the reference UI.
   _segZh(zh){ try{ if(window.Intl&&Intl.Segmenter){ const s=this._zhSeg||(this._zhSeg=new Intl.Segmenter('zh',{granularity:'word'}));
     return [...s.segment(zh)].map(x=>x.segment).join(' ').replace(/\s+([，。！？、；：「」『』…—）])/g,'$1').replace(/（\s+/g,'（').trim(); } }catch(e){} return zh; },
-  _color(s){ this.state=s; const c={idle:'#3a4a6a',connecting:'#3a4a6a',listening:'#3766b8',thinking:'#7a5bd0',speaking:'#2f8f5e'}[s]||'#3a4a6a';
+  _color(s){ this.state=s; const c={idle:'#3a4a6a',connecting:'#3a4a6a',listening:'#3766b8',thinking:'#7a5bd0',speaking:'#2f8f5e'}[s]||'#3a4a6a'; this._stateCol=c;
     const v=$('#v-aitalk'); v.style.setProperty('--at-c',c); const g=v.querySelector('.at-glow'); if(g)g.style.opacity=(s==='idle')?'.3':'.5';
     $('#atStatus').textContent={idle:'',connecting:'Connecting',listening:'Listening',thinking:'Thinking',speaking:'Speaking'}[s]||'';
     if(this.ptt && this.mode==='live' && s==='listening' && !this._pttHeld) $('#atStatus').textContent='Hold to talk';
     $('#atInterrupt').hidden=(s!=='speaking'); },
   _a(hex,al){ const n=parseInt(hex.slice(1),16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${al})`; },
+  // Soft drifting colour mist/smoke that swells and brightens while the tutor speaks.
+  _startMist(){ const c=$('#atWave'); if(!c)return; const x=c.getContext('2d'); const DPR=Math.min(1.5,window.devicePixelRatio||1);
+    const resize=()=>{ c.width=Math.max(1,Math.floor(c.clientWidth*DPR)); c.height=Math.max(1,Math.floor(c.clientHeight*DPR)); };
+    resize(); if(!this._waveBound){ this._waveBound=true; addEventListener('resize',()=>{ if(!this.ended)resize(); }); }
+    const self=this, t0=performance.now(); if(this._sm==null)this._sm=0;
+    const accents=['#6aa8ff','#9b8cff','#7dd3fc','#5eead4','#a78bfa'];
+    const P=[]; for(let i=0;i<7;i++) P.push({x:0.18+Math.random()*0.64, y:0.55+Math.random()*0.55, r:0.24+Math.random()*0.26,
+      fx:0.10+Math.random()*0.20, fy:0.07+Math.random()*0.16, px:Math.random()*6.283, py:Math.random()*6.283, acc:accents[i%accents.length]});
+    cancelAnimationFrame(this.raf);
+    (function draw(now){ if(self.ended)return; const t=(now-t0)/1000;
+      self._outLvl=(self._outLvl||0)*0.9; self._micLvl=(self._micLvl||0)*0.9;
+      const real=self.speaking?(self._outLvl||0):self.listening?(self._micLvl||0):0;
+      const target=self.speaking?Math.min(1,0.5+real*0.6):self.listening?Math.min(0.82,0.26+real*0.6):self.busy?0.36:0.13;
+      self._sm += (target-self._sm)*0.08; const lv=self._sm;
+      const w=c.width,h=c.height; x.clearRect(0,0,w,h); x.globalCompositeOperation='lighter';
+      const base=self._stateCol||'#3a4a6a';
+      for(let i=0;i<P.length;i++){ const p=P[i], sp=0.4+lv*1.8;
+        const cx=(p.x + Math.sin(t*p.fx*sp + p.px)*0.15)*w;
+        const cy=(p.y + Math.cos(t*p.fy*sp + p.py)*0.11 - lv*0.10)*h;
+        const rad=p.r*(0.6+lv*0.95)*Math.max(w,h)*0.62;
+        const a=(0.035+0.13*lv)*(0.6+0.4*Math.sin(t*0.5+i));
+        const col=(i%2)?base:p.acc;
+        const g=x.createRadialGradient(cx,cy,0,cx,cy,rad);
+        g.addColorStop(0,self._a(col,a)); g.addColorStop(0.45,self._a(col,a*0.4)); g.addColorStop(1,'rgba(0,0,0,0)');
+        x.fillStyle=g; x.beginPath(); x.arc(cx,cy,rad,0,7); x.fill(); }
+      x.globalCompositeOperation='source-over';
+      self.raf=requestAnimationFrame(draw); })(t0); },
   _startWave(){ const c=$('#atWave'); if(!c)return; const x=c.getContext('2d'); const DPR=Math.min(2,window.devicePixelRatio||1);
     const resize=()=>{ c.width=Math.max(1,Math.floor(c.clientWidth*DPR)); c.height=Math.max(1,Math.floor(c.clientHeight*DPR)); };
     resize(); if(!this._waveBound){ this._waveBound=true; addEventListener('resize',()=>{ if(!this.ended)resize(); }); }

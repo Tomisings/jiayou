@@ -776,7 +776,7 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
   // ---- mic capture: downsample to 16kHz PCM16, base64, stream ----
   _startCapture(){ try{
     const ctx=this._actx; if(!ctx)return; if(ctx.state==='suspended'&&ctx.resume)ctx.resume();
-    const src=ctx.createMediaStreamSource(this.stream); const sp=ctx.createScriptProcessor(4096,1,1); this._sp=sp;
+    const src=ctx.createMediaStreamSource(this.stream); const sp=ctx.createScriptProcessor(2048,1,1); this._sp=sp;
     const sink=ctx.createGain(); sink.gain.value=0; src.connect(sp); sp.connect(sink); sink.connect(ctx.destination);
     const inRate=ctx.sampleRate;
     sp.onaudioprocess=(e)=>{ if(this.ended||this.muted||!this.session)return;

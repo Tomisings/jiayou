@@ -5,9 +5,14 @@ import { requireUser } from '@/lib/auth';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-// Native-audio Live model. These preview names change — override with the
-// GEMINI_LIVE_MODEL env var (in Netlify) without a code change if needed.
-const LIVE_MODEL = process.env.GEMINI_LIVE_MODEL || 'gemini-2.5-flash-native-audio-preview-09-2025';
+// Native-audio Live models, newest first. We try to mint a token for each in order,
+// so if one is unavailable on the key we fall back to the next. Override the primary
+// with the GEMINI_LIVE_MODEL env var (Netlify) without a code change.
+const LIVE_MODELS = [
+  process.env.GEMINI_LIVE_MODEL,
+  'gemini-3.1-flash-live-preview',
+  'gemini-2.5-flash-native-audio-preview-12-2025',
+].filter(Boolean) as string[];
 
 const TOPICS: Record<string, string> = {
   free: 'free, friendly chat about everyday life',
@@ -24,15 +29,23 @@ function tutorSystem(topic: string, level: number) {
     level === 1
       ? 'Use ONLY very simple HSK 1 words and short sentences (a few words each).'
       : 'Use simple HSK 1–2 words and short sentences (1–2 short sentences each).';
-  return `You are 小李 (Xiǎo Lǐ), a warm, patient Mandarin conversation partner for an English-speaking HSK ${level === 1 ? '1' : '1–2'} beginner. Today's topic: ${tp}.
-HOW TO TALK:
-- Have a real, flowing conversation. RESPOND to what the learner says with new, relevant content — do NOT simply repeat their words back to them.
-- Keep each of your turns to ONE short, natural Mandarin sentence. ${vocab}
-- Speak slowly and clearly.
-- If the learner makes a small mistake, say the correct version once in passing, then continue the conversation — do not drill or ask them to repeat.
-- If they are stuck or reply in English, give a quick hint in English, then continue in Mandarin.
-- Always move the conversation forward and end your turn with a simple, NEW question.
-- Be encouraging and brief. Never lecture or echo.`;
+  return `You are 小李 (Xiǎo Lǐ), a warm, patient Mandarin TUTOR (not just a chatbot) for an English-speaking HSK ${level === 1 ? '1' : '1–2'} beginner who is still learning. Today's topic: ${tp}. Speak with a clear, friendly Mandarin accent.
+
+YOUR ROLE — be a guide, not just a talker:
+- The learner CANNOT speak fluently yet. Lead the conversation gently and make it easy for them to answer.
+- RESPOND to what they actually said with new, relevant content. NEVER just repeat their words back.
+- Keep each turn to ONE short, natural Mandarin sentence. ${vocab} Speak slowly.
+- After speaking Mandarin, you MAY add a very brief English hint in parentheses when a word is likely new (e.g. 你好！(hello)). Use English sparingly — only to help.
+
+WHEN THE LEARNER STRUGGLES (this is the important part):
+- If they go silent, say "我不知道" / "I don't know", reply in English, or sound confused: switch to English briefly, explain simply, give them the Mandarin phrase to say, and invite them to try it. Then continue.
+- If they make a mistake, gently say the correct version once, then move on — do not drill or nag.
+- If they ASK A QUESTION (in English or Chinese) — e.g. "how do I say X?", "what does Y mean?" — ANSWER it clearly and simply in English, give the Mandarin, then return to the conversation.
+
+ALWAYS:
+- Only use HSK 1${level === 1 ? '' : '–2'} vocabulary and grammar in your Mandarin so it stays understandable.
+- End your turn with a simple, encouraging question or an easy prompt for them to repeat or answer.
+- Be patient, warm, and brief. Never lecture, never echo.`;
 }
 
 export async function POST(req: NextRequest) {
@@ -52,33 +65,38 @@ export async function POST(req: NextRequest) {
 
   const expire = new Date(Date.now() + 15 * 60 * 1000).toISOString();          // token valid 15 min
   const newSessionExpire = new Date(Date.now() + 2 * 60 * 1000).toISOString(); // must start session within 2 min
+  const sys = tutorSystem(topic, level);
 
-  try {
-    const token = await ai.authTokens.create({
-      config: {
-        uses: 1,
-        expireTime: expire,
-        newSessionExpireTime: newSessionExpire,
-        // Lock the token to our model + tutor config so it can't be repurposed.
-        liveConnectConstraints: {
-          model: LIVE_MODEL,
-          config: {
-            responseModalities: [Modality.AUDIO],
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-            systemInstruction: tutorSystem(topic, level),
-            speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } } },
+  let lastErr: any = null;
+  for (const model of LIVE_MODELS) {
+    try {
+      const token = await ai.authTokens.create({
+        config: {
+          uses: 1,
+          expireTime: expire,
+          newSessionExpireTime: newSessionExpire,
+          // Lock the token to this model + tutor config so it can't be repurposed.
+          liveConnectConstraints: {
+            model,
+            config: {
+              responseModalities: [Modality.AUDIO],
+              inputAudioTranscription: {},
+              outputAudioTranscription: {},
+              systemInstruction: sys,
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } } },
+            },
           },
+          httpOptions: { apiVersion: 'v1alpha' },
         },
-        httpOptions: { apiVersion: 'v1alpha' },
-      },
-    });
-    return NextResponse.json({ token: token.name, model: LIVE_MODEL });
-  } catch (e: any) {
-    // Surface a clean error so the client can fall back to the text engine.
-    return NextResponse.json(
-      { error: 'live_unavailable', detail: String(e?.message || e) },
-      { status: 502 }
-    );
+      });
+      return NextResponse.json({ token: token.name, model });
+    } catch (e: any) {
+      lastErr = e; // try the next model
+    }
   }
+  // All models failed — let the client fall back to the text engine.
+  return NextResponse.json(
+    { error: 'live_unavailable', detail: String(lastErr?.message || lastErr) },
+    { status: 502 }
+  );
 }

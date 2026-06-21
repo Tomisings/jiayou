@@ -656,7 +656,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
   TOPICS:[['free','✨ Free chat'],['greet','👋 Greetings'],['family','👨‍👩‍👧 Family'],['food','🍏 Food & drink'],['shop','🛍️ Shopping'],['way','📍 Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
     this._wire(); this._showChooser(true); this._color('idle');
-    $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; $('#atNote').textContent=''; this._setBadge(null); this._startMist(); this._renderHistory(); },
+    $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; $('#atNote').textContent=''; this._setBadge(null); this._startWave(); this._renderHistory(); },
   _wire(){ if(this._wired)return; this._wired=true;
     $('#atBack').onclick=()=>this.close(); $('#atEnd').onclick=()=>this.close();
     $('#atCapToggle').onclick=()=>$('#v-aitalk').classList.toggle('nocaps');

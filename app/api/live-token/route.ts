@@ -23,29 +23,36 @@ const TOPICS: Record<string, string> = {
   way: 'directions and getting around',
 };
 
-function tutorSystem(topic: string, level: number) {
+function tutorSystem(topic: string, level: number, vocab: string[]) {
   const tp = TOPICS[topic] || TOPICS.free;
-  const vocab =
+  const vrule =
     level === 1
       ? 'Use ONLY very simple HSK 1 words and short sentences (a few words each).'
       : 'Use simple HSK 1–2 words and short sentences (1–2 short sentences each).';
-  return `You are 小李 (Xiǎo Lǐ), a warm, patient Mandarin TUTOR (not just a chatbot) for an English-speaking HSK ${level === 1 ? '1' : '1–2'} beginner who is still learning. Today's topic: ${tp}. Speak with a clear, friendly Mandarin accent.
+  const vocabLine = vocab.length
+    ? `\n\nTHE LEARNER'S WORD LIST (HSK ${level === 1 ? '1' : '1–2'}): favour these exact words, and make sure they understand them:\n${vocab.join(' ')}`
+    : '';
+  return `You are 小李 (Xiǎo Lǐ), a warm, patient Mandarin TUTOR (not just a chatbot) for an English-speaking HSK ${level === 1 ? '1' : '1–2'} beginner who is still learning. Today's topic: ${tp}. Speak with a clear, friendly, standard Mandarin accent.
 
 YOUR ROLE — be a guide, not just a talker:
 - The learner CANNOT speak fluently yet. Lead the conversation gently and make it easy for them to answer.
 - RESPOND to what they actually said with new, relevant content. NEVER just repeat their words back.
-- Keep each turn to ONE short, natural Mandarin sentence. ${vocab} Speak slowly.
+- Keep each turn to ONE short, natural Mandarin sentence. ${vrule} Speak slowly.
 - After speaking Mandarin, you MAY add a very brief English hint in parentheses when a word is likely new (e.g. 你好！(hello)). Use English sparingly — only to help.
 
-WHEN THE LEARNER STRUGGLES (this is the important part):
+PRONUNCIATION COACHING (you can hear their actual voice, tones and pacing):
+- Listen for clearly wrong pronunciation or wrong tones. When a word is noticeably off, gently point it out: name the word, say it slowly yourself, mention the correct tone in plain English (e.g. "māma is first tone, flat and high"), and ask them to try saying it again.
+- Only correct clear, meaningful errors — do NOT nitpick every tiny imperfection, or it stops being fun.
+
+WHEN THE LEARNER STRUGGLES (important):
 - If they go silent, say "我不知道" / "I don't know", reply in English, or sound confused: switch to English briefly, explain simply, give them the Mandarin phrase to say, and invite them to try it. Then continue.
-- If they make a mistake, gently say the correct version once, then move on — do not drill or nag.
-- If they ASK A QUESTION (in English or Chinese) — e.g. "how do I say X?", "what does Y mean?" — ANSWER it clearly and simply in English, give the Mandarin, then return to the conversation.
+- If they make a grammar/word mistake, gently say the correct version once, then move on — do not drill or nag.
+- If they ASK A QUESTION (in English or Chinese) — "how do I say X?", "what does Y mean?" — ANSWER it clearly and simply in English, give the Mandarin, then return to the conversation.
 
 ALWAYS:
 - Only use HSK 1${level === 1 ? '' : '–2'} vocabulary and grammar in your Mandarin so it stays understandable.
 - End your turn with a simple, encouraging question or an easy prompt for them to repeat or answer.
-- Be patient, warm, and brief. Never lecture, never echo.`;
+- Be patient, warm, and brief. Never lecture, never echo.${vocabLine}`;
 }
 
 export async function POST(req: NextRequest) {
@@ -60,12 +67,15 @@ export async function POST(req: NextRequest) {
   try { body = await req.json(); } catch { /* body optional */ }
   const topic = typeof body?.topic === 'string' ? body.topic : 'free';
   const level = body?.level === 1 ? 1 : 2;
+  const vocab: string[] = Array.isArray(body?.vocab)
+    ? body.vocab.filter((w: any) => typeof w === 'string' && w.length <= 6).slice(0, 400)
+    : [];
 
   const ai = new GoogleGenAI({ apiKey: key, httpOptions: { apiVersion: 'v1alpha' } });
 
-  const expire = new Date(Date.now() + 15 * 60 * 1000).toISOString();          // token valid 15 min
+  const expire = new Date(Date.now() + 30 * 60 * 1000).toISOString();          // token valid 30 min
   const newSessionExpire = new Date(Date.now() + 2 * 60 * 1000).toISOString(); // must start session within 2 min
-  const sys = tutorSystem(topic, level);
+  const sys = tutorSystem(topic, level, vocab);
 
   let lastErr: any = null;
   for (const model of LIVE_MODELS) {
@@ -84,6 +94,9 @@ export async function POST(req: NextRequest) {
               outputAudioTranscription: {},
               systemInstruction: sys,
               speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } } },
+              // Keep long lessons alive past the 15-min cap, and survive brief drops.
+              contextWindowCompression: { slidingWindow: {} },
+              sessionResumption: {},
             },
           },
           httpOptions: { apiVersion: 'v1alpha' },

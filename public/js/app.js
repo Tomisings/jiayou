@@ -697,6 +697,7 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
   start(){ if(!Cloud.user){ toast('Sign in first to talk with your AI tutor'); go('profile'); return; }
     this._showChooser(false); this.hist=[]; this.busy=false; this.muted=false; this.speaking=false; this.listening=false; this.empties=0;
     this._failed=false; this.mode=null; this._aiText=''; this._userText=''; this._micLvl=0; this._outLvl=0; this._turnPending=false; this._turnId=0;
+    this._resumeHandle=null; this._reconnecting=false; this._reconnects=0;
     $('#atMic').classList.remove('muted'); $('#atUser').hidden=true; $('#atAi').innerHTML=''; $('#atNote').textContent='';
     $('#atTypeRow').style.display='none';
     // Create + unlock the AudioContext NOW, inside the user-gesture (the Start tap),
@@ -712,26 +713,9 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
       // 1) Mic permission first (so a denial fails fast into the fallback).
       this.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
       if(this.ended)return this._teardownAudio();
-      // 2) Mint a short-lived ephemeral token on our server (key stays server-side).
-      const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level})});
-      if(!r.ok) throw new Error('token '+r.status);
-      const {token,model}=await r.json();
-      if(this.ended)return this._teardownAudio();
-      // 3) Load the Google GenAI SDK in the browser (no bundler — ESM from CDN).
-      const mod=await import('https://esm.sh/@google/genai@2.9.0');
-      const GoogleGenAI=mod.GoogleGenAI, Modality=mod.Modality;
-      const ai=new GoogleGenAI({apiKey:token, httpOptions:{apiVersion:'v1alpha'}});
       this._initPlayback();
-      // 4) Open the Live session (model + tutor config are locked into the token).
-      this.session=await ai.live.connect({ model,
-        callbacks:{
-          onopen:()=>{},
-          onmessage:(m)=>this._onLive(m),
-          onerror:()=>this._liveFail('connection error'),
-          onclose:()=>{ if(!this.ended&&this.mode==='live'&&!this._failed) this._liveFail('connection closed'); },
-        },
-        config:{ responseModalities:[Modality.AUDIO] },
-      });
+      // 2) Open the Live session (mints token + connects).
+      this.session=await this._openSession(null);
       if(this.ended)return this.close();
       try{ if(this._actx&&this._actx.state==='suspended'&&this._actx.resume)await this._actx.resume(); }catch(e){}
       this._startCapture();
@@ -740,7 +724,41 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
       this.listening=true; this._color('thinking');
     }catch(e){ this._liveFail(e); }
   },
+  // The HSK words the learner is studying — sent so the tutor grounds in their vocab.
+  _vocab(){ try{ const all=(window.HSK&&HSK.words)?HSK.words:[]; const seen={},out=[];
+    for(const w of all){ if(!w.w)continue; if(this.level===1&&(w.lv||w.h)!==1)continue; if(!seen[w.w]){ seen[w.w]=1; out.push(w.w); } }
+    return out.slice(0,400); }catch(e){ return []; } },
+  // Mint a token + open a Live session. resumeHandle != null reconnects an existing session.
+  async _openSession(resumeHandle){
+    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab()})});
+    if(!r.ok) throw new Error('token '+r.status);
+    const {token,model}=await r.json();
+    const mod=await import('https://esm.sh/@google/genai@2.9.0'); this._Modality=mod.Modality;
+    const ai=new mod.GoogleGenAI({apiKey:token, httpOptions:{apiVersion:'v1alpha'}});
+    const cfg={ responseModalities:[mod.Modality.AUDIO] };
+    if(resumeHandle) cfg.sessionResumption={handle:resumeHandle};
+    return await ai.live.connect({ model,
+      callbacks:{
+        onopen:()=>{},
+        onmessage:(m)=>this._onLive(m),
+        onerror:()=>this._liveFail('connection error'),
+        onclose:()=>{ if(this.ended||this.mode!=='live'||this._failed)return;
+          if(this._resumeHandle&&!this._reconnecting) this._reconnect(); else this._liveFail('connection closed'); },
+      },
+      config:cfg,
+    });
+  },
+  // Seamlessly reconnect a dropped session (network blip or the ~10-min connection cap),
+  // restoring context via the resumption handle. No re-greeting.
+  async _reconnect(){ if(this.ended||this._reconnecting)return; this._reconnecting=true;
+    this._reconnects=(this._reconnects||0)+1; if(this._reconnects>5){ this._reconnecting=false; return this._liveFail('reconnect limit'); }
+    try{ this.session=await this._openSession(this._resumeHandle); this._reconnecting=false; }
+    catch(e){ this._reconnecting=false; this._liveFail('reconnect failed'); }
+  },
   _onLive(m){ if(this.ended)return; const sc=m.serverContent;
+    // Save the latest resumption handle; reconnect proactively before a forced GoAway.
+    if(m.sessionResumptionUpdate){ const u=m.sessionResumptionUpdate; if(u.resumable&&u.newHandle) this._resumeHandle=u.newHandle; }
+    if(m.goAway&&!this._reconnecting&&this._resumeHandle) this._reconnect();
     if(sc){
       if(sc.outputTranscription&&sc.outputTranscription.text){ this._aiText+=sc.outputTranscription.text; this._renderAI(); }
       if(sc.inputTranscription&&sc.inputTranscription.text){ this._userText+=sc.inputTranscription.text; const el=$('#atUser'); el.hidden=false; el.textContent=this._userText; }

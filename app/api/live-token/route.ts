@@ -23,8 +23,11 @@ const TOPICS: Record<string, string> = {
   way: 'directions and getting around',
 };
 
-function tutorSystem(topic: string, level: number, vocab: string[], englishHelp: boolean) {
+function tutorSystem(topic: string, level: number, vocab: string[], englishHelp: boolean, memory: string) {
   const tp = TOPICS[topic] || TOPICS.free;
+  const memoryLine = memory
+    ? `\n\nWHAT YOU REMEMBER about this learner from previous sessions: ${memory}\nIn your FIRST greeting only, briefly and warmly acknowledge this (e.g. welcome them back / pick up a thread), then continue the lesson normally. Do not dwell on it.`
+    : '';
   const vrule =
     level === 1
       ? 'Use ONLY very simple HSK 1 words and short sentences (a few words each).'
@@ -55,7 +58,7 @@ WHEN THE LEARNER STRUGGLES (important):
 ALWAYS:
 - Only use HSK 1${level === 1 ? '' : '–2'} vocabulary and grammar in your Mandarin so it stays understandable.
 - End your turn with a simple, encouraging question or an easy prompt for them to repeat or answer.
-- Be patient, warm, and brief. Never lecture, never echo.${vocabLine}`;
+- Be patient, warm, and brief. Never lecture, never echo.${memoryLine}${vocabLine}`;
 }
 
 export async function POST(req: NextRequest) {
@@ -74,12 +77,13 @@ export async function POST(req: NextRequest) {
     ? body.vocab.filter((w: any) => typeof w === 'string' && w.length <= 6).slice(0, 400)
     : [];
   const englishHelp = body?.englishHelp !== false; // default ON (helps beginners)
+  const memory = typeof body?.memory === 'string' ? body.memory.slice(0, 600) : '';
 
   const ai = new GoogleGenAI({ apiKey: key, httpOptions: { apiVersion: 'v1alpha' } });
 
   const expire = new Date(Date.now() + 30 * 60 * 1000).toISOString();          // token valid 30 min
   const newSessionExpire = new Date(Date.now() + 2 * 60 * 1000).toISOString(); // must start session within 2 min
-  const sys = tutorSystem(topic, level, vocab, englishHelp);
+  const sys = tutorSystem(topic, level, vocab, englishHelp, memory);
 
   let lastErr: any = null;
   for (const model of LIVE_MODELS) {

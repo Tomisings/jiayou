@@ -644,7 +644,7 @@ async function askTutor(system,contents){
   return null;
 }
 
-const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
+const AITalk={ topic:'free', level:2, englishHelp:true, hist:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
   TOPICS:[['free','✨ Free chat'],['greet','👋 Greetings'],['family','👨‍👩‍👧 Family'],['food','🍏 Food & drink'],['shop','🛍️ Shopping'],['way','📍 Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
     this._wire(); this._showChooser(true); this._color('idle');
@@ -658,8 +658,10 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
     $('#atType').addEventListener('keydown',e=>{ if(e.key==='Enter'){const v=e.target.value.trim();if(v){e.target.value='';this.userTurn(v);}} });
     $('#atTopics').innerHTML=this.TOPICS.map((t,i)=>`<button class="at-topic ${i===0?'on':''}" data-t="${t[0]}">${esc(t[1])}</button>`).join('');
     $$('#atTopics .at-topic').forEach(b=>b.onclick=()=>{ this.topic=b.dataset.t; $$('#atTopics .at-topic').forEach(x=>x.classList.toggle('on',x===b)); });
-    $$('#atLevelSeg button').forEach(b=>b.onclick=()=>{ this.level=+b.dataset.lv; $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',x===b)); }); },
+    $$('#atLevelSeg button').forEach(b=>b.onclick=()=>{ this.level=+b.dataset.lv; $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
+    $$('#atEngSeg button').forEach(b=>b.onclick=()=>{ this.englishHelp=b.dataset.en==='1'; $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',x===b)); }); },
   _showChooser(b){ $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.lv===this.level));
+    $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',(x.dataset.en==='1')===this.englishHelp));
     $('#atChooser').style.display=b?'':'none'; $('#atLive').style.display=b?'none':'flex'; },
   _color(s){ this.state=s; const c={idle:'#3a4a6a',connecting:'#3a4a6a',listening:'#3766b8',thinking:'#7a5bd0',speaking:'#2f8f5e'}[s]||'#3a4a6a';
     const v=$('#v-aitalk'); v.style.setProperty('--at-c',c); const g=v.querySelector('.at-glow'); if(g)g.style.opacity=(s==='idle')?'.3':'.5';
@@ -730,7 +732,7 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
     return out.slice(0,400); }catch(e){ return []; } },
   // Mint a token + open a Live session. resumeHandle != null reconnects an existing session.
   async _openSession(resumeHandle){
-    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab()})});
+    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp})});
     if(!r.ok) throw new Error('token '+r.status);
     const {token,model}=await r.json();
     const mod=await import('https://esm.sh/@google/genai@2.9.0'); this._Modality=mod.Modality;
@@ -767,14 +769,21 @@ const AITalk={ topic:'free', level:2, hist:[], speaking:false, listening:false, 
     if(!audio&&sc&&sc.modelTurn&&sc.modelTurn.parts){ for(const p of sc.modelTurn.parts){ if(p.inlineData&&p.inlineData.data){ audio=p.inlineData.data; break; } } }
     if(audio){ if(!this.speaking){ this.speaking=true; this.listening=false; this._color('speaking'); } this._enqueue(audio); }
     if(sc&&sc.interrupted){ this._stopPlayback(); this.speaking=false; this.listening=true; this._color('listening'); }
-    if(sc&&sc.turnComplete){ this._turnPending=true; this._userText=''; this._translate(this._cleanZh(this._aiText),this._turnId||0); if(this._srcs&&this._srcs.size===0) this._toListening(); }
+    if(sc&&sc.turnComplete){ this._turnPending=true; this._userText='';
+      const el=$('#atAi'); if(el&&el.dataset.en!=='1') this._translate(this._splitZhEn(this._aiText).zh,this._turnId||0);
+      if(this._srcs&&this._srcs.size===0) this._toListening(); }
   },
-  // Strip any inline "(English)" gloss so the top line stays pure Chinese.
-  _cleanZh(raw){ return String(raw||'').replace(/[\(（][^\)）]*[\)）]/g,'').replace(/\s{2,}/g,' ').trim(); },
   _hasHan(s){ return /[一-鿿]/.test(s||''); },
-  _renderAI(){ const zh=this._cleanZh(this._aiText); const han=this._hasHan(zh); let py='';
+  // Split the tutor's line into the Chinese part (top + pinyin) and any English it spoke.
+  _splitZhEn(raw){ raw=String(raw||'').replace(/[\(（]|[\)）]/g,' ');
+    const zh=raw.replace(/[A-Za-z][A-Za-z0-9'’.,!?;:\-& ]*/g,' ').replace(/\s{2,}/g,' ').trim();
+    const en=(raw.match(/[A-Za-z][A-Za-z0-9'’.,!?;:\-& ]*/g)||[]).join(' ').replace(/\s{2,}/g,' ').trim();
+    return {zh,en}; },
+  _renderAI(){ const {zh,en}=this._splitZhEn(this._aiText); const han=this._hasHan(zh); let py='';
     try{ if(this._pyFn&&han) py=this._pyFn(zh,{toneType:'symbol'}); }catch(e){}
-    const el=$('#atAi'); el.innerHTML=`<span class="ai-zh han">${esc(zh)}</span>${py?`<span class="ai-py">${esc(py)}</span>`:''}`; el.dataset.turn=String(this._turnId||0); },
+    const el=$('#atAi');
+    el.innerHTML=`<span class="ai-zh han">${esc(zh)}</span>${py?`<span class="ai-py">${esc(py)}</span>`:''}${en?`<span class="ai-en">${esc(en)}</span>`:''}`;
+    el.dataset.turn=String(this._turnId||0); el.dataset.en=en?'1':''; },
   // Translate each finished Chinese line to English (only if it actually contains Chinese).
   async _translate(zh,id){ if(!zh||!zh.trim()||!this._hasHan(zh))return;
     try{ const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),

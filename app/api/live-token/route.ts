@@ -23,12 +23,15 @@ const TOPICS: Record<string, string> = {
   way: 'directions and getting around',
 };
 
-function tutorSystem(topic: string, level: number, vocab: string[]) {
+function tutorSystem(topic: string, level: number, vocab: string[], englishHelp: boolean) {
   const tp = TOPICS[topic] || TOPICS.free;
   const vrule =
     level === 1
       ? 'Use ONLY very simple HSK 1 words and short sentences (a few words each).'
       : 'Use simple HSK 1–2 words and short sentences (1–2 short sentences each).';
+  const englishRule = englishHelp
+    ? '- After each short Mandarin sentence, immediately say its meaning once in brief, natural English, out loud, so the beginner understands. Order: Mandarin first, then the English.'
+    : '- Speak CLEAN Mandarin only. Do NOT translate your own Mandarin sentences into English. Save English for when you must explain a new word, correct a mistake, or answer a direct question.';
   const vocabLine = vocab.length
     ? `\n\nTHE LEARNER'S WORD LIST (HSK ${level === 1 ? '1' : '1–2'}): favour these exact words, and make sure they understand them:\n${vocab.join(' ')}`
     : '';
@@ -38,7 +41,7 @@ YOUR ROLE — be a guide, not just a talker:
 - The learner CANNOT speak fluently yet. Lead the conversation gently and make it easy for them to answer.
 - RESPOND to what they actually said with new, relevant content. NEVER just repeat their words back.
 - Keep each turn to ONE short, natural Mandarin sentence. ${vrule} Speak slowly.
-- Speak CLEAN Mandarin only. Do NOT add English translations in parentheses after your Mandarin sentences. Save English for when you genuinely need to explain a word, correct a mistake, or answer a question.
+${englishRule}
 
 PRONUNCIATION COACHING (you can hear their actual voice, tones and pacing):
 - Listen for clearly wrong pronunciation or wrong tones. When a word is noticeably off, gently point it out: name the word, say it slowly yourself, mention the correct tone in plain English (e.g. "māma is first tone, flat and high"), and ask them to try saying it again.
@@ -70,12 +73,13 @@ export async function POST(req: NextRequest) {
   const vocab: string[] = Array.isArray(body?.vocab)
     ? body.vocab.filter((w: any) => typeof w === 'string' && w.length <= 6).slice(0, 400)
     : [];
+  const englishHelp = body?.englishHelp !== false; // default ON (helps beginners)
 
   const ai = new GoogleGenAI({ apiKey: key, httpOptions: { apiVersion: 'v1alpha' } });
 
   const expire = new Date(Date.now() + 30 * 60 * 1000).toISOString();          // token valid 30 min
   const newSessionExpire = new Date(Date.now() + 2 * 60 * 1000).toISOString(); // must start session within 2 min
-  const sys = tutorSystem(topic, level, vocab);
+  const sys = tutorSystem(topic, level, vocab, englishHelp);
 
   let lastErr: any = null;
   for (const model of LIVE_MODELS) {

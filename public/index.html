@@ -175,6 +175,17 @@
 
         <div class="card pad" id="authBox" style="margin-bottom:14px"></div>
 
+        <h2 class="s">Your AI Tutor</h2>
+        <div class="card pad">
+          <p class="note" style="margin:0 0 12px">Tell 小李 about you so lessons feel personal — used to greet you by name and add context. All optional.</p>
+          <div class="pfields">
+            <label class="pf"><span>Your name (what the tutor calls you)</span><input type="text" id="pfName" placeholder="e.g. 小明 / Tomisin" maxlength="40" autocomplete="off"></label>
+            <label class="pf"><span>Where you live / country</span><input type="text" id="pfCountry" placeholder="e.g. Lagos, Nigeria" maxlength="50" autocomplete="off"></label>
+            <label class="pf"><span>About you (optional)</span><input type="text" id="pfAbout" placeholder="e.g. a student who loves football" maxlength="120" autocomplete="off"></label>
+            <button class="btn black" onclick="saveTutorProfile()">Save</button>
+          </div>
+        </div>
+
         <h2 class="s">Settings</h2>
         <div class="card pad">
           <div class="prow"><div><div class="k">Level</div><div class="d">Caps lessons, dialogues and reviews</div></div>

@@ -23,8 +23,19 @@ const TOPICS: Record<string, string> = {
   way: 'directions and getting around',
 };
 
-function tutorSystem(topic: string, level: number, vocab: string[], englishHelp: boolean, memory: string) {
+function whoLine(p: { cname?: string; country?: string; about?: string }) {
+  const bits: string[] = [];
+  if (p.cname) bits.push(`their name is ${p.cname} — address them by this name naturally`);
+  if (p.country) bits.push(`they are from / live in ${p.country}`);
+  if (p.about) bits.push(`about them: ${p.about}`);
+  return bits.length
+    ? `\n\nABOUT THE LEARNER (use this to personalise, and weave it in warmly): ${bits.join('; ')}. You already know this, so don't interrogate them — but you may still ask friendly follow-up questions.`
+    : '';
+}
+
+function tutorSystem(topic: string, level: number, vocab: string[], englishHelp: boolean, memory: string, profile: { cname?: string; country?: string; about?: string }) {
   const tp = TOPICS[topic] || TOPICS.free;
+  const personLine = whoLine(profile);
   const memoryLine = memory
     ? `\n\nWHAT YOU REMEMBER about this learner from previous sessions: ${memory}\nIn your FIRST greeting only, briefly and warmly acknowledge this (e.g. welcome them back / pick up a thread), then continue the lesson normally. Do not dwell on it.`
     : '';
@@ -58,7 +69,7 @@ WHEN THE LEARNER STRUGGLES (important):
 ALWAYS:
 - Only use HSK 1${level === 1 ? '' : '–2'} vocabulary and grammar in your Mandarin so it stays understandable.
 - End your turn with a simple, encouraging question or an easy prompt for them to repeat or answer.
-- Be patient, warm, and brief. Never lecture, never echo.${memoryLine}${vocabLine}`;
+- Be patient, warm, and brief. Never lecture, never echo.${personLine}${memoryLine}${vocabLine}`;
 }
 
 export async function POST(req: NextRequest) {
@@ -78,12 +89,15 @@ export async function POST(req: NextRequest) {
     : [];
   const englishHelp = body?.englishHelp !== false; // default ON (helps beginners)
   const memory = typeof body?.memory === 'string' ? body.memory.slice(0, 600) : '';
+  const clean = (s: any, n: number) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+  const p = body?.profile && typeof body.profile === 'object' ? body.profile : {};
+  const profile = { cname: clean(p.cname, 40), country: clean(p.country, 50), about: clean(p.about, 120) };
 
   const ai = new GoogleGenAI({ apiKey: key, httpOptions: { apiVersion: 'v1alpha' } });
 
   const expire = new Date(Date.now() + 30 * 60 * 1000).toISOString();          // token valid 30 min
   const newSessionExpire = new Date(Date.now() + 2 * 60 * 1000).toISOString(); // must start session within 2 min
-  const sys = tutorSystem(topic, level, vocab, englishHelp, memory);
+  const sys = tutorSystem(topic, level, vocab, englishHelp, memory, profile);
 
   let lastErr: any = null;
   for (const model of LIVE_MODELS) {

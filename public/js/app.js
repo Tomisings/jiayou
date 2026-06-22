@@ -47,7 +47,7 @@ function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
 
 /* ---------- state ---------- */
-const DEF={activity:{},srs:{},doneScen:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1},name:''};
+const DEF={activity:{},srs:{},doneScen:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1},name:'',profile:{cname:'',country:'',about:''}};
 let S=JSON.parse(store.getItem('jiayou2')||'null')||structuredClone(DEF);
 S.settings=Object.assign(structuredClone(DEF.settings),S.settings||{});
 const save=()=>{store.setItem('jiayou2',JSON.stringify(S));Cloud.push();};
@@ -596,6 +596,8 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
   async out(){ if(this.sb)await this.sb.auth.signOut(); this.user=null; this.authResolved=true; try{store.removeItem('jy_profile');}catch(e){} paintTop(); paintProfile(); } };
 function cachedProfile(){ try{ return JSON.parse(store.getItem('jy_profile')||'null'); }catch(e){ return null; } }
 function hasLocalSession(){ try{ return Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-token')); }catch(e){ return false; } }
+// Avatar markup: photo > initials > a neutral person icon (never an emoji).
+function avHtml(name,avatar){ return avatar?`<img src="${esc(avatar)}">`:(name?esc(String(name).trim()[0].toUpperCase()):I.user); }
 function authClick(){ Cloud.user?go('profile'):Cloud.google(); }
 function paintTop(){ const u=Cloud.user;
   const tbAuth=$('#tbAuth'), tbAv=$('#tbAv');
@@ -608,7 +610,7 @@ function paintTop(){ const u=Cloud.user;
   if(loggedLook){ tbAuth.style.display='none'; tbAv.style.display='flex'; }
   else if(isLoggingIn){ tbAuth.style.display='none'; tbAv.style.display='none'; }
   else { tbAuth.style.display=''; tbAuth.textContent='Sign in'; tbAv.style.display='none'; }
-  const html=avatar?`<img src="${esc(avatar)}">`:(name?esc(name[0].toUpperCase()):'🙂');
+  const html=avHtml(name,avatar);
   tbAv.innerHTML=html; $('#tbAvM').innerHTML=html; }
 function paintProfile(){ $('#pStreak').textContent=streak();
   $('#pActs').textContent=Object.values(S.activity).reduce((a,d)=>a+d.n,0);
@@ -618,18 +620,22 @@ function paintProfile(){ $('#pStreak').textContent=streak();
   const cp = restoring ? cachedProfile() : null;
   $('#profMail').textContent=u?(u.email||'Signed in'):(cp?(cp.email||'Signed in'):'Progress is saved on this device');
   $('#authBox').innerHTML=u
-    ?`<div style="display:flex;align-items:center;gap:12px"><div class="tb-av" style="width:44px;height:44px">${(u.user_metadata&&u.user_metadata.avatar_url)?`<img src="${esc(u.user_metadata.avatar_url)}">`:'🙂'}</div>
+    ?`<div style="display:flex;align-items:center;gap:12px"><div class="tb-av" style="width:44px;height:44px">${avHtml(S.name,(u.user_metadata&&u.user_metadata.avatar_url))}</div>
        <div style="flex:1"><b>${esc(S.name||'Learner')}</b><div class="note">${esc(u.email||'')}</div></div>
        <button class="btn ghost sm" onclick="Cloud.out()">Sign out</button></div>`
     :restoring
-    ?`<div style="display:flex;align-items:center;gap:12px"><div class="tb-av" style="width:44px;height:44px">${cp&&cp.avatar?`<img src="${esc(cp.avatar)}">`:'🙂'}</div>
+    ?`<div style="display:flex;align-items:center;gap:12px"><div class="tb-av" style="width:44px;height:44px">${avHtml(cp&&cp.name,cp&&cp.avatar)}</div>
        <div style="flex:1"><b>${esc((cp&&cp.name)||'Learner')}</b><div class="note">Restoring your account…</div></div></div>`
     :`<div style="display:flex;flex-direction:column;gap:9px">
        <button class="btn black" onclick="Cloud.google()">Continue with Google</button>
        <div class="note" style="text-align:center">Sign in to sync your progress across devices — guest mode needs nothing.</div></div>`;
+  const pf=S.profile||{}; if($('#pfName'))$('#pfName').value=pf.cname||''; if($('#pfCountry'))$('#pfCountry').value=pf.country||''; if($('#pfAbout'))$('#pfAbout').value=pf.about||'';
   $('#setPy').checked=!!S.settings.py; $('#setEn').checked=!!S.settings.en; $('#setSpeed').value=String(S.settings.speed||1);
   $('#setSfx').checked=S.settings.sfx!==false; $('#setVib').checked=S.settings.vib!==false;
   const lv=$('#setLevel'); if(lv)lv.value=String(curLevel()); }
+function saveTutorProfile(){ const cl=(s,n)=>String(s||'').replace(/\s+/g,' ').trim().slice(0,n);
+  S.profile={cname:cl($('#pfName').value,40),country:cl($('#pfCountry').value,50),about:cl($('#pfAbout').value,120)};
+  save(); toast('Saved — your tutor knows you now'); }
 // Note: the old saveSb()/saveGem() key-entry handlers were removed — Supabase config
 // is baked in via js/config.js and the Gemini key lives server-side behind /api/chat.
 document.addEventListener('change',e=>{
@@ -790,7 +796,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     return out.slice(0,400); }catch(e){ return []; } },
   // Mint a token + open a Live session. resumeHandle != null reconnects an existing session.
   async _openSession(resumeHandle){
-    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp,memory:Hist.memory()})});
+    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp,memory:Hist.memory(),profile:(S.profile||{})})});
     if(!r.ok) throw new Error('token '+r.status);
     const {token,model}=await r.json();
     const mod=await import('https://esm.sh/@google/genai@2.9.0'); this._Modality=mod.Modality;

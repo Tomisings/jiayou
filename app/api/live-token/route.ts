@@ -1,6 +1,6 @@
 import { GoogleGenAI, Modality } from '@google/genai';
 import { NextRequest, NextResponse } from 'next/server';
-import { requireUser } from '@/lib/auth';
+import { getAuth, isAdmin, AI_DAILY_LIMIT_SECONDS } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -73,12 +73,24 @@ ALWAYS:
 }
 
 export async function POST(req: NextRequest) {
-  // Gate behind a logged-in Supabase user so randoms can't spend the quota.
-  const user = await requireUser(req);
+  // Gate behind a logged-in Supabase user so only signed-in users can use the tutor.
+  const { user, sb } = await getAuth(req);
   if (!user) return NextResponse.json({ error: 'auth' }, { status: 401 });
 
   const key = process.env.GEMINI_API_KEY;
   if (!key) return NextResponse.json({ error: 'AI not configured' }, { status: 500 });
+
+  // Daily free-time quota (admins are unlimited).
+  const admin = isAdmin(user.email);
+  let remaining: number | null = null;
+  if (!admin) {
+    let used = 0;
+    try { const { data } = await sb.rpc('ai_usage_today'); used = Number(data) || 0; } catch { /* fail open-ish */ }
+    if (used >= AI_DAILY_LIMIT_SECONDS) {
+      return NextResponse.json({ error: 'quota', limit: AI_DAILY_LIMIT_SECONDS }, { status: 403 });
+    }
+    remaining = Math.max(0, AI_DAILY_LIMIT_SECONDS - used);
+  }
 
   let body: any = {};
   try { body = await req.json(); } catch { /* body optional */ }
@@ -124,7 +136,7 @@ export async function POST(req: NextRequest) {
           httpOptions: { apiVersion: 'v1alpha' },
         },
       });
-      return NextResponse.json({ token: token.name, model });
+      return NextResponse.json({ token: token.name, model, remaining, admin });
     } catch (e: any) {
       lastErr = e; // try the next model
     }

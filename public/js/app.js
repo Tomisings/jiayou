@@ -665,7 +665,11 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
   TOPICS:[['free','✨ Free chat'],['greet','👋 Greetings'],['family','👨‍👩‍👧 Family'],['food','🍏 Food & drink'],['shop','🛍️ Shopping'],['way','📍 Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
     this._wire(); this._showChooser(true); this._color('idle');
-    $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; $('#atNote').textContent=''; this._setBadge(null); this._startWave(); this._renderHistory(); },
+    $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; this._setBadge(null); this._startWave(); this._renderHistory();
+    const signedIn=!!Cloud.user;
+    $('#atNote').innerHTML = signedIn ? 'Free voice tutor: 5 minutes a day. Just talk — it listens and replies.'
+      : 'Sign in to use the AI Tutor (free — 5 minutes a day).';
+    const st=$('#atStart'); if(st){ st.disabled=!signedIn; st.style.opacity=signedIn?'':'.5'; } },
   _wire(){ if(this._wired)return; this._wired=true;
     $('#atBack').onclick=()=>this.close(); $('#atEnd').onclick=()=>this.close();
     $('#atCapToggle').onclick=()=>$('#v-aitalk').classList.toggle('nocaps');
@@ -761,6 +765,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     this._showChooser(false); this.hist=[]; this.busy=false; this.muted=false; this.speaking=false; this.listening=false; this.empties=0;
     this._failed=false; this.mode=null; this._aiText=''; this._userText=''; this._micLvl=0; this._outLvl=0; this._turnPending=false; this._turnId=0;
     this._resumeHandle=null; this._reconnecting=false; this._reconnects=0; this._log=[];
+    this._admin=false; this._remaining=null; this._reportedSec=0; this._usedStart=0; clearInterval(this._usageTimer);
     $('#atMic').classList.remove('muted'); $('#atUser').hidden=true; $('#atAi').innerHTML=''; $('#atNote').textContent='';
     $('#atTypeRow').style.display='none';
     // Create + unlock the AudioContext NOW, inside the user-gesture (the Start tap),
@@ -788,8 +793,29 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
       // Kick off: ask the tutor to greet first.
       try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:'(Begin the lesson) Greet me warmly in simple Mandarin and ask one short opening question about the topic.'}]}], turnComplete:true}); }catch(e){}
       this._setBadge('live'); this.listening=true; this._color('thinking');
-    }catch(e){ this._liveFail(e); }
+      this._startUsageTimer();
+    }catch(e){ if(e&&e.quota){ this._teardownAudio(); this._quotaReached(); return; } this._liveFail(e); }
   },
+  /* ---- daily free-time quota (admins unlimited) ---- */
+  _startUsageTimer(){ this._usedStart=Date.now(); this._reportedSec=0; clearInterval(this._usageTimer);
+    this._usageTimer=setInterval(()=>this._tickUsage(),3000); this._tickUsage(); },
+  _tickUsage(){ if(this.ended||this.mode!=='live'){ clearInterval(this._usageTimer); return; }
+    const elapsed=Math.floor((Date.now()-(this._usedStart||Date.now()))/1000);
+    const el=$('#atBadge');
+    if(el){ el.hidden=false; el.className='at-badge live';
+      el.textContent=this._admin?'● Live · ∞':('● Live · '+this._fmt(Math.max(0,(this._remaining||0)-elapsed))+' left'); }
+    if(!this._admin && this._remaining!=null && elapsed>=this._remaining){ this._flushUsage(); this._limitReached(); return; }
+    if(elapsed-(this._reportedSec||0)>=20){ const d=elapsed-this._reportedSec; this._reportedSec=elapsed; this._reportUsage(d); } },
+  async _reportUsage(delta){ if(this._admin||delta<=0)return; try{ await fetch('/api/usage',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({seconds:delta})}); }catch(e){} },
+  _flushUsage(){ clearInterval(this._usageTimer); if(this._admin||!this._usedStart)return;
+    const elapsed=Math.floor((Date.now()-this._usedStart)/1000); const d=elapsed-(this._reportedSec||0); this._reportedSec=elapsed; this._usedStart=0; if(d>0)this._reportUsage(d); },
+  _fmt(s){ s=Math.max(0,s|0); const m=Math.floor(s/60),ss=s%60; return m+':'+(ss<10?'0':'')+ss; },
+  _limitReached(){ this._teardownAudio(); this.mode=null; this.speaking=false; this.listening=false; this._setBadge(null); this._color('idle');
+    $('#atStatus').textContent='Daily limit reached'; $('#atUser').hidden=true;
+    $('#atAi').innerHTML='<span class="ai-zh han">时间到了！</span><span class="ai-py">shíjiān dào le!</span><span class="ai-en">That\'s your 5 free minutes of AI Tutor for today — great work! Come back tomorrow to keep practising.</span>'; },
+  _quotaReached(){ this.mode=null; this.speaking=false; this.listening=false; this._setBadge(null); this._color('idle');
+    $('#atStatus').textContent='Daily limit reached'; $('#atUser').hidden=true;
+    $('#atAi').innerHTML='<span class="ai-zh han">明天见！</span><span class="ai-py">míngtiān jiàn!</span><span class="ai-en">You\'ve used your 5 free minutes of AI Tutor today. It resets tomorrow — see you then!</span>'; },
   // The HSK words the learner is studying — sent so the tutor grounds in their vocab.
   _vocab(){ try{ const all=(window.HSK&&HSK.words)?HSK.words:[]; const seen={},out=[];
     for(const w of all){ if(!w.w)continue; if(this.level===1&&(w.lv||w.h)!==1)continue; if(!seen[w.w]){ seen[w.w]=1; out.push(w.w); } }
@@ -797,8 +823,10 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
   // Mint a token + open a Live session. resumeHandle != null reconnects an existing session.
   async _openSession(resumeHandle){
     const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp,memory:Hist.memory(),profile:(S.profile||{})})});
+    if(r.status===403){ const e=new Error('quota'); e.quota=true; throw e; }
     if(!r.ok) throw new Error('token '+r.status);
-    const {token,model}=await r.json();
+    const j=await r.json(); const token=j.token, model=j.model;
+    this._admin=!!j.admin; if(typeof j.remaining==='number') this._remaining=j.remaining;
     const mod=await import('https://esm.sh/@google/genai@2.9.0'); this._Modality=mod.Modality;
     const ai=new mod.GoogleGenAI({apiKey:token, httpOptions:{apiVersion:'v1alpha'}});
     const cfg={ responseModalities:[mod.Modality.AUDIO] };
@@ -954,7 +982,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     try{speechSynthesis.cancel();}catch(e){} this.speaking=false; this.empties=0; this.listen(); },
   _halt(){ this.listening=false; this.speaking=false; this.busy=false; try{speechSynthesis.cancel();}catch(e){}
     if(this.mode==='live'){ try{this._teardownAudio();}catch(e){} } },
-  close(){ this._persist(); this.ended=true; this.mode=null; this._halt(); cancelAnimationFrame(this.raf); this.raf=null; if(typeof go==='function')go('home'); },
+  close(){ this._flushUsage(); this._persist(); this.ended=true; this.mode=null; this._halt(); cancelAnimationFrame(this.raf); this.raf=null; if(typeof go==='function')go('home'); },
   // ---- on-device history + rolling memory ----
   _persist(){ const log=this._log||[]; this._log=[]; if(log.length<2)return;
     Hist.add({t:Date.now(),topic:this.topic,level:this.level,turns:log}); this._summarize(log); },

@@ -15,3 +15,27 @@ export async function requireUser(req: NextRequest) {
   const { data } = await sb.auth.getUser(token);
   return data.user ?? null;
 }
+
+// Like requireUser, but also returns a Supabase client that carries the user's JWT,
+// so SECURITY DEFINER RPCs (auth.uid()) run as that user — used for usage tracking.
+export async function getAuth(req: NextRequest) {
+  const token = (req.headers.get('authorization') || '').replace('Bearer ', '');
+  if (!token) return { user: null as any, sb: null as any };
+  const sb = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } }
+  );
+  const { data } = await sb.auth.getUser(token);
+  return { user: data.user ?? null, sb };
+}
+
+// Admin emails get unlimited AI Tutor use. Configure ADMIN_EMAILS (comma-separated)
+// in env; defaults to the project owner.
+export function isAdmin(email?: string | null) {
+  const list = (process.env.ADMIN_EMAILS || 'todukoya704@gmail.com')
+    .split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return !!email && list.includes(email.toLowerCase());
+}
+
+export const AI_DAILY_LIMIT_SECONDS = 300; // 5 minutes/day free

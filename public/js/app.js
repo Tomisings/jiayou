@@ -78,7 +78,9 @@ const SFX={ctx:null,
   complete(){ if(!this.on())return; [523,659,784,1047].forEach((f,i)=>this.tone(f,0.14,'sine',0.10,i*0.09)); this.vib([20,40,20,40,40]); },
   pop(){ if(!this.on())return; this.tone(880,0.05,'sine',0.06,0,1100); }
 };
-document.addEventListener('pointerdown',e=>{ const b=e.target.closest('button'); if(b) SFX.click(); },{passive:true});
+// Use 'click' (a real tap), not 'pointerdown' — otherwise touching buttons while
+// scrolling a list fires the click sound on every scroll.
+document.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) SFX.click(); },{passive:true});
 
 /* ---------- audio ---------- */
 const Player={cur:null,rate:(S.settings.speed||1),
@@ -131,7 +133,7 @@ function paintTopNote(){ const el=$('#tbNote'); if(!el)return; const nx=nextLess
   el.innerHTML='<b>'+streak()+'</b>&nbsp;day streak <span class="dotsep"></span> Level '+curLevel()+' · Lesson '+(nx?nx.lesson:1); }
 
 /* ---------- nav ---------- */
-const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['practice','Practice','chat'],['aitalk','AI Talk','talk'],['words','Words','cards'],['dict','Dictionary','dict'],['write','Writing','pen'],['game','Complete','puzzle'],['profile','Profile','user']];
+const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['practice','Practice','chat'],['aitalk','AI Tutor','talk'],['words','Words','cards'],['dict','Dictionary','dict'],['write','Writing','pen'],['game','Complete','puzzle'],['profile','Profile','user']];
 function buildNav(){ const mk=NAV.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
   $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mk; }
 let RET='home';
@@ -579,7 +581,9 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
     try{ this.sb=window.supabase.createClient(c.u,c.k);
       this.sb.auth.onAuthStateChange((_e,s)=>{this.user=(s&&s.user)||null;this.onAuth();});
     }catch(e){} },
-  async onAuth(){ this.authResolved=true; if(this.user){ S.name=(this.user.user_metadata&&this.user.user_metadata.full_name)||this.user.email||''; await this.pull(); this.ensureProfile(); }
+  async onAuth(){ this.authResolved=true; if(this.user){ S.name=(this.user.user_metadata&&this.user.user_metadata.full_name)||this.user.email||'';
+      try{ store.setItem('jy_profile',JSON.stringify({name:S.name,email:this.user.email||'',avatar:(this.user.user_metadata||{}).avatar_url||''})); }catch(e){}
+      await this.pull(); this.ensureProfile(); }
     save(); paintTop(); paintProfile(); paintHome(); },
   async ensureProfile(){ try{ await this.sb.from('profiles').upsert({id:this.user.id,display_name:S.name,avatar_url:(this.user.user_metadata||{}).avatar_url||null},{onConflict:'id'});}catch(e){} },
   async pull(){ try{ const {data}=await this.sb.from('progress').select('data').eq('user_id',this.user.id).maybeSingle();
@@ -589,38 +593,37 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
       try{ await this.sb.from('progress').upsert({user_id:this.user.id,data:S,updated_at:new Date().toISOString()},{onConflict:'user_id'});}catch(e){} },1200); },
   async google(){ if(!this.sb){toast('Connect Supabase first — see Profile');go('profile');return;}
     await this.sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0]}}); },
-  async out(){ if(this.sb)await this.sb.auth.signOut(); this.user=null; this.authResolved=true; paintTop(); paintProfile(); } };
+  async out(){ if(this.sb)await this.sb.auth.signOut(); this.user=null; this.authResolved=true; try{store.removeItem('jy_profile');}catch(e){} paintTop(); paintProfile(); } };
+function cachedProfile(){ try{ return JSON.parse(store.getItem('jy_profile')||'null'); }catch(e){ return null; } }
+function hasLocalSession(){ try{ return Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-token')); }catch(e){ return false; } }
 function authClick(){ Cloud.user?go('profile'):Cloud.google(); }
 function paintTop(){ const u=Cloud.user;
-  const tbAuth=$('#tbAuth');
-  const tbAv=$('#tbAv');
-  
-  const hasLocalSession = Object.keys(localStorage).some(k => k.startsWith('sb-') && k.endsWith('-auth-token'));
-  const isLoggingIn = hasLocalSession && !Cloud.authResolved;
-
-  if(u){
-    tbAuth.style.display='none';
-    tbAv.style.display='flex';
-  }else if(isLoggingIn){
-    tbAuth.style.display='none';
-    tbAv.style.display='none';
-  }else{
-    tbAuth.style.display='';
-    tbAuth.textContent='Sign in';
-    tbAv.style.display='none';
-  }
-  const av=(u&&u.user_metadata&&u.user_metadata.avatar_url)||null;
-  const html=av?`<img src="${esc(av)}">`:(S.name?esc(S.name[0].toUpperCase()):'🙂');
+  const tbAuth=$('#tbAuth'), tbAv=$('#tbAv');
+  const isLoggingIn = hasLocalSession() && !Cloud.authResolved;
+  const cp = (!u && isLoggingIn) ? cachedProfile() : null;
+  // Show the account look for a live user OR while a saved session is restoring.
+  const loggedLook = !!u || (isLoggingIn && !!cp);
+  const name = u ? (S.name||'') : (cp ? (cp.name||'') : '');
+  const avatar = (u && u.user_metadata && u.user_metadata.avatar_url) || (cp && cp.avatar) || '';
+  if(loggedLook){ tbAuth.style.display='none'; tbAv.style.display='flex'; }
+  else if(isLoggingIn){ tbAuth.style.display='none'; tbAv.style.display='none'; }
+  else { tbAuth.style.display=''; tbAuth.textContent='Sign in'; tbAv.style.display='none'; }
+  const html=avatar?`<img src="${esc(avatar)}">`:(name?esc(name[0].toUpperCase()):'🙂');
   tbAv.innerHTML=html; $('#tbAvM').innerHTML=html; }
 function paintProfile(){ $('#pStreak').textContent=streak();
   $('#pActs').textContent=Object.values(S.activity).reduce((a,d)=>a+d.n,0);
   $('#pWords').textContent=wordsPracticed();
   const u=Cloud.user;
-  $('#profMail').textContent=u?(u.email||'Signed in'):'Progress is saved on this device';
+  const restoring = !u && hasLocalSession() && !Cloud.authResolved;
+  const cp = restoring ? cachedProfile() : null;
+  $('#profMail').textContent=u?(u.email||'Signed in'):(cp?(cp.email||'Signed in'):'Progress is saved on this device');
   $('#authBox').innerHTML=u
     ?`<div style="display:flex;align-items:center;gap:12px"><div class="tb-av" style="width:44px;height:44px">${(u.user_metadata&&u.user_metadata.avatar_url)?`<img src="${esc(u.user_metadata.avatar_url)}">`:'🙂'}</div>
        <div style="flex:1"><b>${esc(S.name||'Learner')}</b><div class="note">${esc(u.email||'')}</div></div>
        <button class="btn ghost sm" onclick="Cloud.out()">Sign out</button></div>`
+    :restoring
+    ?`<div style="display:flex;align-items:center;gap:12px"><div class="tb-av" style="width:44px;height:44px">${cp&&cp.avatar?`<img src="${esc(cp.avatar)}">`:'🙂'}</div>
+       <div style="flex:1"><b>${esc((cp&&cp.name)||'Learner')}</b><div class="note">Restoring your account…</div></div></div>`
     :`<div style="display:flex;flex-direction:column;gap:9px">
        <button class="btn black" onclick="Cloud.google()">Continue with Google</button>
        <div class="note" style="text-align:center">Sign in to sync your progress across devices — guest mode needs nothing.</div></div>`;

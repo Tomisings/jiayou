@@ -353,14 +353,14 @@ nav.mobnav{display:none}
 @keyframes atBreathe{0%,100%{transform:scale(.97)}50%{transform:scale(1.05)}}
 @keyframes atRing{0%,100%{opacity:.16;transform:scale(1)}50%{opacity:.32;transform:scale(1.12)}}
 @media (prefers-reduced-motion:reduce){.at-orbwrap,.at-orb-ring{animation:none}}
-.at-chooser{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:6px 22px 30px;overflow:auto}
-.at-title{font-size:30px;font-weight:800;margin:6px 0 0}
-.at-sub{color:#aeb6c2;max-width:440px;font-size:14.5px;margin:0;line-height:1.5}
-.at-pick{width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px;margin:6px 0}
-.at-pick-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.at-pick-row>span{color:#9aa3b2;font-size:13px;font-weight:700;letter-spacing:.04em}
-.aitalk .seg{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:4px}
-.aitalk .seg button{color:#cdd4df;padding:8px 18px;border-radius:999px;font-weight:600;font-size:13.5px;border:0;background:none;cursor:pointer}
+.at-chooser{position:relative;z-index:2;flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:16px;text-align:center;padding:14px 20px 48px;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.at-title{font-size:27px;font-weight:800;margin:6px 0 0}
+.at-sub{color:#aeb6c2;max-width:440px;font-size:14px;margin:0;line-height:1.5}
+.at-pick{width:100%;max-width:460px;display:flex;flex-direction:column;gap:14px;margin:4px 0;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:16px 16px}
+.at-pick-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.at-pick-row>span{color:#9aa3b2;font-size:12.5px;font-weight:700;letter-spacing:.05em;flex:none}
+.aitalk .seg{display:flex;flex:none;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:3px}
+.aitalk .seg button{color:#cdd4df;padding:8px 15px;border-radius:999px;font-weight:600;font-size:13px;border:0;background:none;cursor:pointer;white-space:nowrap}
 .aitalk .seg button.on{background:#fff;color:#0b0d10}
 .at-topics{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .at-topic{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#dbe1ea;border-radius:999px;padding:9px 14px;font-size:13.5px;font-weight:600;cursor:pointer}

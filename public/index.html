@@ -225,12 +225,11 @@
           <div class="at-pick">
             <div class="at-pick-row"><span>LEVEL</span><div class="seg" id="atLevelSeg"><button data-lv="1">Level 1</button><button data-lv="2">Level 2</button></div></div>
             <div class="at-pick-row"><span>ENGLISH</span><div class="seg" id="atEngSeg"><button data-en="1">On</button><button data-en="0">Off</button></div></div>
-            <div class="at-pick-row"><span>MIC</span><div class="seg" id="atMicSeg"><button data-ptt="0">Hands-free</button><button data-ptt="1">Hold</button></div></div>
             <div class="at-topics" id="atTopics"></div>
           </div>
           <button class="btn black lg" id="atStart"><span class="ic" data-ic="mic" style="margin-right:8px;display:inline-block;vertical-align:middle"></span> Start talking</button>
           <div class="at-note" id="atNote"></div>
-          <div class="at-history" id="atHistory"></div>
+          <button class="at-hist-open" id="atHistBtn" hidden onclick="AITalk.openHistory()"><span class="ic" data-ic="cards"></span> Past conversations</button>
         </div>
         <div class="at-live" id="atLive" style="display:none">
           <div class="at-ai" id="atAi"></div>
@@ -243,6 +242,16 @@
             </div>
             <div class="at-typerow" id="atTypeRow" style="display:none"><input id="atType" placeholder="Type in Chinese or English…" autocomplete="off"><button id="atSend">Send</button></div>
           </div>
+        </div>
+
+        <!-- History overlay (slides over the AI Tutor screen) -->
+        <div class="at-sheet" id="atHistSheet" hidden>
+          <div class="at-sheet-top">
+            <button class="at-icbtn" id="atHistBack" aria-label="Back" hidden><span class="ic" data-ic="arrowL"></span></button>
+            <div class="at-sheet-title" id="atHistTitle">Past conversations</div>
+            <button class="at-icbtn" id="atHistClose" aria-label="Close"><span class="ic" data-ic="x"></span></button>
+          </div>
+          <div class="at-sheet-body" id="atHistBody"></div>
         </div>
       </section>
 

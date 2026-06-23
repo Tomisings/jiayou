@@ -667,7 +667,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
   TOPICS:[['free','✨ Free chat'],['greet','👋 Greetings'],['family','👨‍👩‍👧 Family'],['food','🍏 Food & drink'],['shop','🛍️ Shopping'],['way','📍 Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
     this.ptt = S.settings.ptt!==false; // default push-to-talk
-    this._wire(); this._showChooser(true); this._color('idle');
+    this._wire(); this.closeHistory(); this._showChooser(true); this._color('idle');
     $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; this._setBadge(null); this._startWave(); this._renderHistory();
     const signedIn=!!Cloud.user;
     $('#atNote').innerHTML = signedIn ? 'Free voice tutor: 5 minutes a day. Just talk — it listens and replies.'
@@ -695,10 +695,9 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     $$('#atTopics .at-topic').forEach(b=>b.onclick=()=>{ this.topic=b.dataset.t; $$('#atTopics .at-topic').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atLevelSeg button').forEach(b=>b.onclick=()=>{ this.level=+b.dataset.lv; $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atEngSeg button').forEach(b=>b.onclick=()=>{ this.englishHelp=b.dataset.en==='1'; $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
-    $$('#atMicSeg button').forEach(b=>b.onclick=()=>{ this.ptt=b.dataset.ptt==='1'; S.settings.ptt=this.ptt; save(); $$('#atMicSeg button').forEach(x=>x.classList.toggle('on',x===b)); }); },
+    const hb=$('#atHistBack'),hc=$('#atHistClose'); if(hb)hb.onclick=()=>this._renderHistList(); if(hc)hc.onclick=()=>this.closeHistory(); },
   _showChooser(b){ $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.lv===this.level));
     $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',(x.dataset.en==='1')===this.englishHelp));
-    $$('#atMicSeg button').forEach(x=>x.classList.toggle('on',(x.dataset.ptt==='1')===this.ptt));
     $('#atChooser').style.display=b?'':'none'; $('#atLive').style.display=b?'none':'flex'; },
   _setBadge(mode){ const el=$('#atBadge'); if(!el)return;
     if(mode==='live'){ el.hidden=false; el.className='at-badge live'; el.textContent='● Live'; }
@@ -1006,18 +1005,26 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,contents:[{role:'user',parts:[{text:(prev?('Earlier memory: '+prev+'\n\n'):'')+'Latest session:\n'+text}]}]})});
     if(r.ok){ const j=await r.json(); const m=(j.text||'').trim(); if(m) Hist.setMemory(m); }
   }catch(e){} },
-  _renderHistory(){ const el=$('#atHistory'); if(!el)return; const ss=Hist.sessions();
-    if(!ss.length){ el.innerHTML=''; return; }
-    el.innerHTML=`<div class="at-hist-h"><span>Recent conversations</span><button class="at-hist-clear" onclick="AITalk.clearHistory()">Clear</button></div>`+
-      ss.slice(0,6).map((s,i)=>{ const d=new Date(s.t), lbl=((this.TOPICS.find(t=>t[0]===s.topic)||[])[1]||'Chat');
-        return `<button class="at-hist-item" onclick="AITalk.view(${i})"><span class="hl">${esc(lbl)} · L${s.level}</span><span class="hd">${d.toLocaleDateString()} ${d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}</span></button>`; }).join(''); },
-  clearHistory(){ Hist.clear(); this._renderHistory(); toast('History cleared'); },
-  view(i){ const s=Hist.sessions()[i]; if(!s)return; const lbl=((this.TOPICS.find(t=>t[0]===s.topic)||[])[1]||'Conversation');
-    const body=(s.turns||[]).map(x=>x.r==='u'
-      ?`<div class="msg b"><div class="zh">${esc(x.t)}</div></div>`
-      :`<div class="msg a"><div class="zh han">${esc(x.zh||'')}</div>${x.en?`<div class="en">${esc(x.en)}</div>`:''}</div>`).join('');
-    $('#modal').innerHTML=`<button class="mclose" onclick="closeModal()">✕</button><h2 class="s" style="margin:2px 0 10px">${esc(lbl)} · Level ${s.level}</h2><div class="chat" style="max-height:62vh;overflow:auto">${body||'<div class="note">No transcript</div>'}</div>`;
-    $('#modalBg').classList.add('on'); }
+  // The chooser only shows a "Past conversations" button when there's history.
+  _renderHistory(){ const btn=$('#atHistBtn'); if(!btn)return; const n=Hist.sessions().length;
+    btn.hidden=!n; btn.innerHTML=`${I.cards||''} Past conversations${n?(' ('+n+')'):''}`; },
+  _topicLabel(t){ return ((this.TOPICS.find(x=>x[0]===t)||[])[1]||'Conversation'); },
+  openHistory(){ const sh=$('#atHistSheet'); if(!sh)return; sh.hidden=false; this._renderHistList(); },
+  closeHistory(){ const sh=$('#atHistSheet'); if(sh)sh.hidden=true; },
+  _renderHistList(){ $('#atHistBack').hidden=true; $('#atHistTitle').textContent='Past conversations';
+    const ss=Hist.sessions(), body=$('#atHistBody');
+    if(!ss.length){ body.innerHTML='<div class="ath-empty">No conversations yet.<br>Start talking and they\'ll show up here.</div>'; return; }
+    body.innerHTML=ss.map((s,i)=>{ const d=new Date(s.t), turns=(s.turns||[]).length;
+      return `<button class="ath-item" onclick="AITalk.viewSession(${i})"><span><span class="hl">${esc(this._topicLabel(s.topic))} · Level ${s.level}</span><span class="hs">${d.toLocaleDateString()} · ${d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} · ${turns} lines</span></span><span class="hgo">›</span></button>`;
+    }).join('')+`<button class="ath-clear" onclick="AITalk.clearHistory()">Clear all history</button>`; },
+  viewSession(i){ const s=Hist.sessions()[i]; if(!s)return;
+    $('#atHistBack').hidden=false; $('#atHistTitle').textContent=this._topicLabel(s.topic)+' · L'+s.level;
+    const body=$('#atHistBody');
+    body.innerHTML=(s.turns||[]).map(x=>x.r==='u'
+      ? `<div class="ath-msg u"><span class="zh">${esc(x.t)}</span></div>`
+      : `<div class="ath-msg a"><span class="zh han">${esc(x.zh||'')}</span>${x.en?`<span class="en">${esc(x.en)}</span>`:''}</div>`).join('')
+      || '<div class="ath-empty">No transcript saved for this one.</div>'; },
+  clearHistory(){ Hist.clear(); this._renderHistory(); this._renderHistList(); toast('History cleared'); }
 };;
 
 /* ---------- boot ---------- */

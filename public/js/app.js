@@ -1005,11 +1005,16 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,contents:[{role:'user',parts:[{text:(prev?('Earlier memory: '+prev+'\n\n'):'')+'Latest session:\n'+text}]}]})});
     if(r.ok){ const j=await r.json(); const m=(j.text||'').trim(); if(m) Hist.setMemory(m); }
   }catch(e){} },
-  // The chooser only shows a "Past conversations" button when there's history.
-  _renderHistory(){ const btn=$('#atHistBtn'); if(!btn)return; const n=Hist.sessions().length;
-    btn.hidden=!n; btn.innerHTML=`${I.cards||''} Past conversations${n?(' ('+n+')'):''}`; },
   _topicLabel(t){ return ((this.TOPICS.find(x=>x[0]===t)||[])[1]||'Conversation'); },
+  _itemRow(s,i,cls){ const d=new Date(s.t), turns=(s.turns||[]).length;
+    return `<button class="${cls}" onclick="AITalk.openSession(${i})"><span><span class="hl">${esc(this._topicLabel(s.topic))} · Level ${s.level}</span><span class="hs">${d.toLocaleDateString()} · ${d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} · ${turns} lines</span></span><span class="hgo">›</span></button>`; },
+  // Compact recent list on the chooser panel; "See all" opens the full sheet.
+  _renderHistory(){ const el=$('#atHistory'); if(!el)return; const ss=Hist.sessions();
+    if(!ss.length){ el.innerHTML=''; return; }
+    el.innerHTML=`<div class="ath-h"><span>Recent conversations</span>${ss.length>3?'<button class="ath-seeall" onclick="AITalk.openHistory()">See all ('+ss.length+') →</button>':''}</div>`
+      + ss.slice(0,3).map((s,i)=>this._itemRow(s,i,'ath-item')).join(''); },
   openHistory(){ const sh=$('#atHistSheet'); if(!sh)return; sh.hidden=false; this._renderHistList(); },
+  openSession(i){ const sh=$('#atHistSheet'); if(!sh)return; sh.hidden=false; this.viewSession(i); },
   closeHistory(){ const sh=$('#atHistSheet'); if(sh)sh.hidden=true; },
   _renderHistList(){ $('#atHistBack').hidden=true; $('#atHistTitle').textContent='Past conversations';
     const ss=Hist.sessions(), body=$('#atHistBody');

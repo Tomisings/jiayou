@@ -47,7 +47,7 @@ function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
 
 /* ---------- state ---------- */
-const DEF={activity:{},srs:{},doneScen:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1},name:'',profile:{cname:'',country:'',about:''}};
+const DEF={activity:{},srs:{},doneScen:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',profile:{cname:'',country:'',about:''}};
 let S=JSON.parse(store.getItem('jiayou2')||'null')||structuredClone(DEF);
 S.settings=Object.assign(structuredClone(DEF.settings),S.settings||{});
 const save=()=>{store.setItem('jiayou2',JSON.stringify(S));Cloud.push();};
@@ -632,6 +632,7 @@ function paintProfile(){ $('#pStreak').textContent=streak();
   const pf=S.profile||{}; if($('#pfName'))$('#pfName').value=pf.cname||''; if($('#pfCountry'))$('#pfCountry').value=pf.country||''; if($('#pfAbout'))$('#pfAbout').value=pf.about||'';
   $('#setPy').checked=!!S.settings.py; $('#setEn').checked=!!S.settings.en; $('#setSpeed').value=String(S.settings.speed||1);
   $('#setSfx').checked=S.settings.sfx!==false; $('#setVib').checked=S.settings.vib!==false;
+  if($('#setMic'))$('#setMic').value=(S.settings.ptt!==false)?'ptt':'free';
   const lv=$('#setLevel'); if(lv)lv.value=String(curLevel()); }
 function saveTutorProfile(){ const cl=(s,n)=>String(s||'').replace(/\s+/g,' ').trim().slice(0,n);
   S.profile={cname:cl($('#pfName').value,40),country:cl($('#pfCountry').value,50),about:cl($('#pfAbout').value,120)};
@@ -645,6 +646,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='setPy'){S.settings.py=e.target.checked;save();}
   if(e.target.id==='setEn'){S.settings.en=e.target.checked;save();}
   if(e.target.id==='setVoice'){S.settings.voice=e.target.value;save();}
+  if(e.target.id==='setMic'){S.settings.ptt=(e.target.value==='ptt');save();if(window.AITalk){AITalk.ptt=S.settings.ptt;}toast('AI Tutor mic: '+(S.settings.ptt?'Push to talk':'Hands-free'));}
   if(e.target.id==='setSpeed'){S.settings.speed=+e.target.value;Player.rate=S.settings.speed;save();toast('Voice speed: '+(e.target.selectedOptions[0].textContent));} });
 /* ---------- AI Talk Controller (immersive voice tutor) ---------- */
 async function askTutor(system,contents){
@@ -664,6 +666,7 @@ const Hist={ KEY:'jy_ait_sessions', MEM:'jy_ait_memory',
 const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
   TOPICS:[['free','✨ Free chat'],['greet','👋 Greetings'],['family','👨‍👩‍👧 Family'],['food','🍏 Food & drink'],['shop','🛍️ Shopping'],['way','📍 Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
+    this.ptt = S.settings.ptt!==false; // default push-to-talk
     this._wire(); this._showChooser(true); this._color('idle');
     $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; this._setBadge(null); this._startWave(); this._renderHistory();
     const signedIn=!!Cloud.user;
@@ -678,9 +681,13 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     // Mic button: tap = mute/unmute (hands-free) · press-and-hold = talk (push-to-talk)
     const mic=$('#atMic');
     mic.onclick=()=>{ if(!this.ptt) this.toggleMute(); };
-    const press=(e)=>{ if(!this.ptt||this.mode!=='live')return; e.preventDefault(); try{mic.setPointerCapture(e.pointerId);}catch(_){}
-      this._pttHeld=true; mic.classList.add('hold'); try{this._stopPlayback();}catch(_){} this.speaking=false; this.listening=true; this._color('listening'); $('#atStatus').textContent='Listening…'; };
-    const release=()=>{ if(!this.ptt||!this._pttHeld)return; this._pttHeld=false; mic.classList.remove('hold'); $('#atStatus').textContent='Hold to talk'; };
+    const press=(e)=>{ if(!this.ptt||this.mode!=='live'||!this.session)return; e.preventDefault(); try{mic.setPointerCapture(e.pointerId);}catch(_){}
+      try{this._stopPlayback();}catch(_){} this.speaking=false;
+      try{ this.session.sendRealtimeInput({activityStart:{}}); }catch(_){}   // start of my turn
+      this._pttHeld=true; mic.classList.add('hold'); this.listening=true; this._color('listening'); $('#atStatus').textContent='Listening…'; };
+    const release=()=>{ if(!this.ptt||!this._pttHeld)return; this._pttHeld=false; mic.classList.remove('hold');
+      try{ this.session&&this.session.sendRealtimeInput({activityEnd:{}}); }catch(_){} // end of my turn -> respond
+      this.listening=false; this._color('thinking'); $('#atStatus').textContent='Thinking…'; };
     mic.addEventListener('pointerdown',press); mic.addEventListener('pointerup',release); mic.addEventListener('pointercancel',release);
     $('#atSend').onclick=()=>{ const v=$('#atType').value.trim(); if(v){$('#atType').value='';this.userTurn(v);} };
     $('#atType').addEventListener('keydown',e=>{ if(e.key==='Enter'){const v=e.target.value.trim();if(v){e.target.value='';this.userTurn(v);}} });
@@ -688,7 +695,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     $$('#atTopics .at-topic').forEach(b=>b.onclick=()=>{ this.topic=b.dataset.t; $$('#atTopics .at-topic').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atLevelSeg button').forEach(b=>b.onclick=()=>{ this.level=+b.dataset.lv; $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atEngSeg button').forEach(b=>b.onclick=()=>{ this.englishHelp=b.dataset.en==='1'; $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
-    $$('#atMicSeg button').forEach(b=>b.onclick=()=>{ this.ptt=b.dataset.ptt==='1'; $$('#atMicSeg button').forEach(x=>x.classList.toggle('on',x===b)); }); },
+    $$('#atMicSeg button').forEach(b=>b.onclick=()=>{ this.ptt=b.dataset.ptt==='1'; S.settings.ptt=this.ptt; save(); $$('#atMicSeg button').forEach(x=>x.classList.toggle('on',x===b)); }); },
   _showChooser(b){ $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.lv===this.level));
     $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',(x.dataset.en==='1')===this.englishHelp));
     $$('#atMicSeg button').forEach(x=>x.classList.toggle('on',(x.dataset.ptt==='1')===this.ptt));
@@ -822,7 +829,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     return out.slice(0,400); }catch(e){ return []; } },
   // Mint a token + open a Live session. resumeHandle != null reconnects an existing session.
   async _openSession(resumeHandle){
-    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp,memory:Hist.memory(),profile:(S.profile||{})})});
+    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp,memory:Hist.memory(),profile:(S.profile||{}),ptt:this.ptt})});
     if(r.status===403){ const e=new Error('quota'); e.quota=true; throw e; }
     if(!r.ok) throw new Error('token '+r.status);
     const j=await r.json(); const token=j.token, model=j.model;

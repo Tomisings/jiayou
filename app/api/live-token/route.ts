@@ -100,6 +100,7 @@ export async function POST(req: NextRequest) {
     ? body.vocab.filter((w: any) => typeof w === 'string' && w.length <= 6).slice(0, 400)
     : [];
   const englishHelp = body?.englishHelp !== false; // default ON (helps beginners)
+  const ptt = body?.ptt === true; // push-to-talk: disable auto VAD, use manual turn signals
   const memory = typeof body?.memory === 'string' ? body.memory.slice(0, 600) : '';
   const clean = (s: any, n: number) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   const p = body?.profile && typeof body.profile === 'object' ? body.profile : {};
@@ -131,6 +132,9 @@ export async function POST(req: NextRequest) {
               // Keep long lessons alive past the 15-min cap, and survive brief drops.
               contextWindowCompression: { slidingWindow: {} },
               sessionResumption: {},
+              // Push-to-talk: turn off automatic voice-activity detection so the client
+              // controls turns explicitly with activityStart / activityEnd.
+              ...(ptt ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } } : {}),
             },
           },
           httpOptions: { apiVersion: 'v1alpha' },

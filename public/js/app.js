@@ -47,7 +47,7 @@ function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
 
 /* ---------- state ---------- */
-const DEF={activity:{},srs:{},doneScen:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',profile:{cname:'',country:'',about:''}};
+const DEF={activity:{},srs:{},doneScen:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,profile:{cname:'',country:'',about:''}};
 let S=JSON.parse(store.getItem('jiayou2')||'null')||structuredClone(DEF);
 S.settings=Object.assign(structuredClone(DEF.settings),S.settings||{});
 const save=()=>{store.setItem('jiayou2',JSON.stringify(S));Cloud.push();};
@@ -82,6 +82,17 @@ const SFX={ctx:null,
 // scrolling a list fires the click sound on every scroll.
 document.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) SFX.click(); },{passive:true});
 
+/* ---------- analytics (PostHog, optional — no-ops if no key) ---------- */
+const Track={ ph:null, _q:[],
+  async init(){ const c=window.BAKED_PH; if(!c||!c.key)return;
+    try{ const m=await import('https://esm.sh/posthog-js@1');
+      m.default.init(c.key,{api_host:c.host||'https://us.i.posthog.com',capture_pageview:false,capture_pageleave:true,person_profiles:'identified_only'});
+      this.ph=m.default; const q=this._q; this._q=null; q.forEach(([n,p])=>{try{this.ph.capture(n,p);}catch(e){}}); this.ev('app_open');
+    }catch(e){} },
+  ev(name,props){ try{ if(this.ph)this.ph.capture(name,props||{}); else if(this._q&&this._q.length<60)this._q.push([name,props||{}]); }catch(e){} },
+  id(uid,props){ try{ this.ph&&this.ph.identify(uid,props||{}); }catch(e){} },
+  reset(){ try{ this.ph&&this.ph.reset(); }catch(e){} } };
+
 /* ---------- audio ---------- */
 const Player={cur:null,rate:(S.settings.speed||1),
   key(k){ if(window.AUDIO_MAP){const b=window.AUDIO_MAP[k];return b?('data:audio/mp3;base64,'+b):null;}
@@ -109,15 +120,27 @@ function playLine(pre,i,zh){ if(!Player.play(pre+'_d'+i)) TTS.speak(zh); }
 
 /* ---------- speech recognition ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-function listenOnce(onText,onEnd){ if(!SR){toast('Voice input needs Chrome or Edge — type instead');onEnd&&onEnd();return;}
-  const r=new SR();r.lang='zh-CN';r.interimResults=false;r.maxAlternatives=3;
-  r.onresult=e=>onText([...e.results[0]].map(a=>a.transcript)[0]);
-  r.onerror=()=>toast('Didn\'t catch that — try again or type');
-  r.onend=()=>onEnd&&onEnd();
-  r.start(); }
+function listenOnce(onText,onEnd,onInterim){ if(!SR){toast('Voice needs Chrome — just type your reply instead');onEnd&&onEnd();return null;}
+  const r=new SR(); r.lang='zh-CN'; r.interimResults=true; r.maxAlternatives=1; r.continuous=false; let finalT='';
+  r.onresult=e=>{ let interim=''; for(let i=e.resultIndex;i<e.results.length;i++){ const res=e.results[i]; if(res.isFinal)finalT+=res[0].transcript; else interim+=res[0].transcript; }
+    if(onInterim)onInterim((finalT+interim).trim()); };
+  r.onerror=ev=>{ const er=ev&&ev.error; toast(er==='not-allowed'?'Allow microphone access to talk':er==='no-speech'?'Didn\'t hear anything — try again or type':'Mic unavailable — type your reply instead'); };
+  r.onend=()=>{ const t=finalT.trim(); if(t)onText(t); onEnd&&onEnd(); };
+  try{ r.start(); }catch(e){ onEnd&&onEnd(); }
+  return r; }
 
 /* ---------- progress ---------- */
-function bumpActivity(type){const d=todayKey();S.activity[d]=S.activity[d]||{n:0,t:{}};S.activity[d].n++;S.activity[d].t[type]=(S.activity[d].t[type]||0)+1;save();paintHome();}
+const XP_FOR={study:12,lesson:15,dialogue:15,listen:10,roleplay:20,freetalk:20,aitutor:25,review:8,write:10,game:10};
+const DAILY_GOAL=3;
+function xpLevel(xp){ return Math.floor((xp||0)/120)+1; }       // 120 XP per level
+function xpInto(xp){ return (xp||0)%120; }                       // XP progress within current level
+function bumpActivity(type){const d=todayKey();S.activity[d]=S.activity[d]||{n:0,t:{}};S.activity[d].n++;S.activity[d].t[type]=(S.activity[d].t[type]||0)+1;
+  const lvlBefore=xpLevel(S.xp); const gain=XP_FOR[type]||10; S.xp=(S.xp||0)+gain; const lvlAfter=xpLevel(S.xp);
+  Track.ev('activity',{type,xp:S.xp,streak:streak()});
+  save();paintHome();
+  if(lvlAfter>lvlBefore){ SFX.complete(); toast(`🎉 Level ${lvlAfter}! +${gain} XP`); Track.ev('level_up',{level:lvlAfter}); }
+  else if(S.activity[d].n===DAILY_GOAL){ SFX.complete(); toast('🎯 Daily goal complete — 加油!'); Track.ev('daily_goal'); }
+}
 function streak(){let n=0;const day=864e5;let t=new Date();if(!S.activity[todayKey()])t=new Date(Date.now()-day);
   while(true){const k=t.toISOString().slice(0,10);if(S.activity[k]&&S.activity[k].n>0){n++;t=new Date(t-day);}else break;}return n;}
 const wordsPracticed=()=>Object.keys(S.srs).length;
@@ -137,7 +160,7 @@ const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['practice',
 function buildNav(){ const mk=NAV.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
   $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mk; }
 let RET='home';
-function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; const view=(v==='dict')?'words':v;
+function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v}); const view=(v==='dict')?'words':v;
   if(v!=='aitalk' && window.AITalk) AITalk.close();
   $$('.view').forEach(x=>x.classList.remove('on')); $('#v-'+view).classList.add('on');
   $$('#menuD button,#menuM button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
@@ -150,7 +173,7 @@ function paintHome(){
   const h=new Date().getHours(); const nm=S.name?`, ${S.name.split(' ')[0]}`:'';
   $('#greetSub').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+nm+' — 加油, you\'ve got this.';
   $('#kStreak').innerHTML=`${streak()} <small>days</small>`;
-  $('#kWords').textContent=wordsPracticed();
+  $('#kWords').innerHTML=`Lv ${xpLevel(S.xp)} <small>${xpInto(S.xp)}/120 XP</small>`;
   const n=Math.min(3,(S.activity[todayKey()]||{n:0}).n);
   $('#donutTx').textContent=`${n}/3`;
   $('#donutArc').setAttribute('stroke-dasharray',`${188.5*n/3} 188.5`);
@@ -313,9 +336,9 @@ function startRole(id,g){ const s=findUnit(id); const grp=unitGroups(s)[g||0]; R
     </div>`);
   $('#rpSend').onclick=()=>rpUser($('#rpIn').value);
   $('#rpIn').addEventListener('keydown',e=>{if(e.key==='Enter')rpUser($('#rpIn').value);});
-  $('#rpMic').onclick=()=>{const b=$('#rpMic');b.classList.add('rec');
-    listenOnce(t=>{$('#rpIn').value=t;rpUser(t);},()=>b.classList.remove('rec'));};
-  rpAdvance(); }
+  $('#rpMic').onclick=()=>{const b=$('#rpMic'); if(b.classList.contains('rec'))return; b.classList.add('rec'); const inp=$('#rpIn'); inp.placeholder='Listening… (or type)';
+    listenOnce(t=>{inp.value=t;rpUser(t);},()=>{b.classList.remove('rec');inp.placeholder='Say it in Chinese…';},t=>{inp.value=t;});};
+  Track.ev('roleplay_start',{id:s.id}); rpAdvance(); }
 function rpMsg(role,d,sid,idx){ const c=$('#rpChat'),div=document.createElement('div');
   div.className='msg '+(role==='A'?'a':'b');
   div.innerHTML=`<div class="zh">${esc(d.zh)}</div>${S.settings.py&&d.py?`<div class="py">${esc(d.py)}</div>`:''}${S.settings.en&&d.en?`<div class="en">${esc(d.en)}</div>`:''}
@@ -348,7 +371,7 @@ function rpUser(text){ if(RP.wait)return; text=(text||'').trim(); if(!text)retur
       if(RP.tries>=2){ rpSys('Close — here\'s the model answer. Listen and repeat:'); rpMsg('A',t,RP.pre,RP.step);
         if(!Player.play(`${RP.pre}_d${RP.step}`))TTS.speak(t.zh); RP.step++;RP.tries=0;setTimeout(rpAdvance,1100); }
       else rpSys(`Almost — try again. Hint: <b>${esc(t.hint||t.py)}</b>`); } },380); }
-function rpDone(){ setProg(1); SFX.complete(); bumpActivity('roleplay'); S.doneScen[RP.s.id]=true; save();
+function rpDone(){ setProg(1); SFX.complete(); Track.ev('roleplay_done',{id:RP.s.id}); bumpActivity('roleplay'); S.doneScen[RP.s.id]=true; save();
   rpSys('<b>Scenario complete — 加油!</b>');
   const d=document.createElement('div');d.style.cssText='display:flex;gap:9px;justify-content:center;padding:10px 0';
   d.innerHTML=`<button class="btn black" onclick="go(RET)">Done</button><button class="btn ghost" onclick="startListen('${RP.s.id}')">Listening drill</button>`;
@@ -369,9 +392,9 @@ function startFree(id){ const s=findUnit(id);
     </div>`);
   $('#rpSend').onclick=()=>ftUser($('#rpIn').value);
   $('#rpIn').addEventListener('keydown',e=>{if(e.key==='Enter')ftUser($('#rpIn').value);});
-  $('#rpMic').onclick=()=>{const b=$('#rpMic');b.classList.add('rec');
-    listenOnce(t=>{$('#rpIn').value=t;ftUser(t);},()=>b.classList.remove('rec'));};
-  setProg(.5); ftAI(`(start) Greet the learner and open the scenario "${s.title.en}" with one short question.`); }
+  $('#rpMic').onclick=()=>{const b=$('#rpMic'); if(b.classList.contains('rec'))return; b.classList.add('rec'); const inp=$('#rpIn'); inp.placeholder='Listening… (or type)';
+    listenOnce(t=>{inp.value=t;ftUser(t);},()=>{b.classList.remove('rec');inp.placeholder='Say it in Chinese…';},t=>{inp.value=t;});};
+  Track.ev('freetalk_start',{id:s.id}); setProg(.5); ftAI(`(start) Greet the learner and open the scenario "${s.title.en}" with one short question.`); }
 function ftUser(t){ t=(t||'').trim(); if(!t||FT.busy)return; $('#rpIn').value=''; rpMsg('B',{zh:t}); ftAI(t); }
 // Build headers for /api/chat. The server requires a logged-in Supabase user,
 // so we attach the current access token as a Bearer credential when available.
@@ -583,7 +606,7 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
     }catch(e){} },
   async onAuth(){ this.authResolved=true; if(this.user){ S.name=(this.user.user_metadata&&this.user.user_metadata.full_name)||this.user.email||'';
       try{ store.setItem('jy_profile',JSON.stringify({name:S.name,email:this.user.email||'',avatar:(this.user.user_metadata||{}).avatar_url||''})); }catch(e){}
-      await this.pull(); this.ensureProfile(); }
+      await this.pull(); this.ensureProfile(); Track.id(this.user.id,{email:this.user.email}); Track.ev('sign_in'); }
     save(); paintTop(); paintProfile(); paintHome(); },
   async ensureProfile(){ try{ await this.sb.from('profiles').upsert({id:this.user.id,display_name:S.name,avatar_url:(this.user.user_metadata||{}).avatar_url||null},{onConflict:'id'});}catch(e){} },
   async pull(){ try{ const {data}=await this.sb.from('progress').select('data').eq('user_id',this.user.id).maybeSingle();
@@ -593,7 +616,7 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
       try{ await this.sb.from('progress').upsert({user_id:this.user.id,data:S,updated_at:new Date().toISOString()},{onConflict:'user_id'});}catch(e){} },1200); },
   async google(){ if(!this.sb){toast('Connect Supabase first — see Profile');go('profile');return;}
     await this.sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0]}}); },
-  async out(){ if(this.sb)await this.sb.auth.signOut(); this.user=null; this.authResolved=true; try{store.removeItem('jy_profile');}catch(e){} paintTop(); paintProfile(); } };
+  async out(){ if(this.sb)await this.sb.auth.signOut(); this.user=null; this.authResolved=true; try{store.removeItem('jy_profile');}catch(e){} Track.ev('sign_out'); Track.reset(); paintTop(); paintProfile(); } };
 function cachedProfile(){ try{ return JSON.parse(store.getItem('jy_profile')||'null'); }catch(e){ return null; } }
 function hasLocalSession(){ try{ return Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-token')); }catch(e){ return false; } }
 // Avatar markup: photo > initials > a neutral person icon (never an emoji).
@@ -613,7 +636,7 @@ function paintTop(){ const u=Cloud.user;
   const html=avHtml(name,avatar);
   tbAv.innerHTML=html; $('#tbAvM').innerHTML=html; }
 function paintProfile(){ $('#pStreak').textContent=streak();
-  $('#pActs').textContent=Object.values(S.activity).reduce((a,d)=>a+d.n,0);
+  $('#pActs').innerHTML=`${S.xp||0} <small style="font-size:14px;color:var(--mut);font-weight:500">Lv ${xpLevel(S.xp)}</small>`;
   $('#pWords').textContent=wordsPracticed();
   const u=Cloud.user;
   const restoring = !u && hasLocalSession() && !Cloud.authResolved;
@@ -799,6 +822,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
       // Kick off: ask the tutor to greet first.
       try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:'(Begin the lesson) Greet me warmly in simple Mandarin and ask one short opening question about the topic.'}]}], turnComplete:true}); }catch(e){}
       this._setBadge('live'); this.listening=true; this._color('thinking');
+      Track.ev('ai_tutor_start',{topic:this.topic,level:this.level,ptt:this.ptt});
       this._startUsageTimer();
     }catch(e){ if(e&&e.quota){ this._teardownAudio(); this._quotaReached(); return; } this._liveFail(e); }
   },
@@ -997,7 +1021,9 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
   close(){ this._flushUsage(); this._persist(); this.ended=true; this.mode=null; this._halt(); cancelAnimationFrame(this.raf); this.raf=null; if(typeof go==='function')go('home'); },
   // ---- on-device history + rolling memory ----
   _persist(){ const log=this._log||[]; this._log=[]; if(log.length<2)return;
-    Hist.add({t:Date.now(),topic:this.topic,level:this.level,turns:log}); this._summarize(log); },
+    Hist.add({t:Date.now(),topic:this.topic,level:this.level,turns:log}); this._summarize(log);
+    Track.ev('ai_tutor_end',{turns:log.length,topic:this.topic,level:this.level});
+    bumpActivity('aitutor'); /* talking with the tutor keeps your streak + earns XP */ },
   async _summarize(log){ try{
     const text=log.map(x=>x.r==='u'?('Learner said: '+x.t):('Tutor: '+(x.zh||'')+(x.en?(' — '+x.en):''))).join('\n').slice(0,2800);
     const prev=Hist.memory();
@@ -1033,5 +1059,5 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
 };;
 
 /* ---------- boot ---------- */
-buildNav(); applyTheme(); TTS.load(); Cloud.init(); paintTop(); paintHome(); paintLessons(); paintLib(); paintProfile();
+buildNav(); applyTheme(); TTS.load(); Track.init(); Cloud.init(); paintTop(); paintHome(); paintLessons(); paintLib(); paintProfile();
 go('home');

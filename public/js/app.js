@@ -867,7 +867,10 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     let audio=m.data;
     if(!audio&&sc&&sc.modelTurn&&sc.modelTurn.parts){ for(const p of sc.modelTurn.parts){ if(p.inlineData&&p.inlineData.data){ audio=p.inlineData.data; break; } } }
     if(audio){ if(!this.speaking){ this.speaking=true; this.listening=false; this._color('speaking'); } this._enqueue(audio); }
-    if(sc&&sc.interrupted){ this._stopPlayback(); this.speaking=false; this.listening=true; this._color('listening'); }
+    // Honour a barge-in only when it's real: in push-to-talk that means the user is
+    // actually holding the mic. Otherwise it's the model hearing itself — ignore it so
+    // it doesn't cut its own sentence (text shows but audio stops).
+    if(sc&&sc.interrupted && !(this.ptt && !this._pttHeld)){ this._stopPlayback(); this.speaking=false; this.listening=true; this._color('listening'); }
     if(sc&&sc.turnComplete){ this._turnPending=true;
       const sp=this._splitZhEn(this._aiText);
       if(this._userText&&this._userText.trim()) (this._log||(this._log=[])).push({r:'u',t:this._userText.trim()});
@@ -908,7 +911,10 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     this._outLvl=Math.max(this._outLvl,Math.min(1,Math.sqrt(sum/i16.length)*3.5));
     const ab=ctx.createBuffer(1,f.length,24000); ab.getChannelData(0).set(f);
     const src=ctx.createBufferSource(); src.buffer=ab; src.connect(ctx.destination);
-    const now=ctx.currentTime; const at=Math.max(now,this._playHead); try{ src.start(at); }catch(e){} this._playHead=at+ab.duration;
+    // Cushion the first chunk of each reply ~60ms into the future so the audio engine
+    // doesn't clip the start (which dropped words like the user's name); stays gapless
+    // because once playHead is ahead of now, max() keeps the back-to-back scheduling.
+    const now=ctx.currentTime; const at=Math.max(now+0.06,this._playHead); try{ src.start(at); }catch(e){} this._playHead=at+ab.duration;
     this._srcs.add(src); src.onended=()=>{ this._srcs.delete(src); if(this._srcs.size===0&&!this.ended){ if(this._turnPending)this._toListening(); } }; },
   _stopPlayback(){ if(this._srcs){ this._srcs.forEach(s=>{try{s.stop();}catch(e){}}); this._srcs.clear(); } if(this._actx)this._playHead=this._actx.currentTime; this._turnPending=false; },
   // ---- mic capture: downsample to 16kHz PCM16, base64, stream ----
@@ -924,7 +930,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
       const rms=Math.sqrt(sum/inp.length); this._micLvl=Math.max(this._micLvl,Math.min(1,rms*4));
       // Hands-free soft echo gate (suppresses the tutor's own voice leaking back through
       // the speaker): while the tutor speaks, only send clearly-louder speech. PTT skips this.
-      if(!this.ptt && this.speaking && rms < 0.055) return;
+      if(!this.ptt && this.speaking && rms < 0.085) return;
       const pcm=this._down(inp,inRate,16000); if(!pcm.length)return;
       try{ this.session.sendRealtimeInput({audio:{data:this._i16ToB64(pcm),mimeType:'audio/pcm;rate=16000'}}); }catch(e){} };
   }catch(e){} },

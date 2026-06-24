@@ -38,4 +38,22 @@ export function isAdmin(email?: string | null) {
   return !!email && list.includes(email.toLowerCase());
 }
 
-export const AI_DAILY_LIMIT_SECONDS = 300; // 5 minutes/day free
+export const AI_DAILY_LIMIT_SECONDS = Number(process.env.AI_DAILY_LIMIT_SECONDS || 600); // 10 minutes/day free
+
+// All Gemini Live keys (one per Google Cloud project) for rotation + failover.
+// Add GEMINI_API_KEY_2 / _3 / _4 in env to spread load across free-tier projects.
+export function geminiKeys(): string[] {
+  return [
+    process.env.GEMINI_API_KEY,
+    process.env.GEMINI_API_KEY_2,
+    process.env.GEMINI_API_KEY_3,
+    process.env.GEMINI_API_KEY_4,
+  ].filter(Boolean) as string[];
+}
+
+// Stable hash so a given user sticks to the same key (stable sessions, even load).
+export function stickyIndex(id: string, n: number): number {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
+  return n > 0 ? Math.abs(h) % n : 0;
+}

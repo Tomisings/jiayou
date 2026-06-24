@@ -1,6 +1,6 @@
 import { GoogleGenAI, Modality } from '@google/genai';
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuth, isAdmin, AI_DAILY_LIMIT_SECONDS } from '@/lib/auth';
+import { getAuth, isAdmin, AI_DAILY_LIMIT_SECONDS, geminiKeys, stickyIndex } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -77,8 +77,12 @@ export async function POST(req: NextRequest) {
   const { user, sb } = await getAuth(req);
   if (!user) return NextResponse.json({ error: 'auth' }, { status: 401 });
 
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return NextResponse.json({ error: 'AI not configured' }, { status: 500 });
+  const keys = geminiKeys();
+  if (!keys.length) return NextResponse.json({ error: 'AI not configured' }, { status: 500 });
+  // Sticky-assign this user to a key (stable sessions, even load), then fail over
+  // to the others if it errors / is rate-limited.
+  const start = stickyIndex(user.id, keys.length);
+  const orderedKeys = keys.map((_, i) => keys[(start + i) % keys.length]);
 
   // Daily free-time quota (admins are unlimited).
   const admin = isAdmin(user.email);
@@ -106,46 +110,48 @@ export async function POST(req: NextRequest) {
   const p = body?.profile && typeof body.profile === 'object' ? body.profile : {};
   const profile = { cname: clean(p.cname, 40), country: clean(p.country, 50), about: clean(p.about, 120) };
 
-  const ai = new GoogleGenAI({ apiKey: key, httpOptions: { apiVersion: 'v1alpha' } });
-
   const expire = new Date(Date.now() + 30 * 60 * 1000).toISOString();          // token valid 30 min
   const newSessionExpire = new Date(Date.now() + 2 * 60 * 1000).toISOString(); // must start session within 2 min
   const sys = tutorSystem(topic, level, vocab, englishHelp, memory, profile);
 
   let lastErr: any = null;
-  for (const model of LIVE_MODELS) {
-    try {
-      const token = await ai.authTokens.create({
-        config: {
-          uses: 1,
-          expireTime: expire,
-          newSessionExpireTime: newSessionExpire,
-          // Lock the token to this model + tutor config so it can't be repurposed.
-          liveConnectConstraints: {
-            model,
-            config: {
-              responseModalities: [Modality.AUDIO],
-              inputAudioTranscription: {},
-              outputAudioTranscription: {},
-              systemInstruction: sys,
-              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } } },
-              // Keep long lessons alive past the 15-min cap, and survive brief drops.
-              contextWindowCompression: { slidingWindow: {} },
-              sessionResumption: {},
-              // Push-to-talk: turn off automatic voice-activity detection so the client
-              // controls turns explicitly with activityStart / activityEnd.
-              ...(ptt ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } } : {}),
+  // Try each key (sticky-first), and within a key each model, until one mints.
+  for (const key of orderedKeys) {
+    const ai = new GoogleGenAI({ apiKey: key, httpOptions: { apiVersion: 'v1alpha' } });
+    for (const model of LIVE_MODELS) {
+      try {
+        const token = await ai.authTokens.create({
+          config: {
+            uses: 1,
+            expireTime: expire,
+            newSessionExpireTime: newSessionExpire,
+            // Lock the token to this model + tutor config so it can't be repurposed.
+            liveConnectConstraints: {
+              model,
+              config: {
+                responseModalities: [Modality.AUDIO],
+                inputAudioTranscription: {},
+                outputAudioTranscription: {},
+                systemInstruction: sys,
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } } },
+                // Keep long lessons alive past the 15-min cap, and survive brief drops.
+                contextWindowCompression: { slidingWindow: {} },
+                sessionResumption: {},
+                // Push-to-talk: turn off automatic voice-activity detection so the client
+                // controls turns explicitly with activityStart / activityEnd.
+                ...(ptt ? { realtimeInputConfig: { automaticActivityDetection: { disabled: true } } } : {}),
+              },
             },
+            httpOptions: { apiVersion: 'v1alpha' },
           },
-          httpOptions: { apiVersion: 'v1alpha' },
-        },
-      });
-      return NextResponse.json({ token: token.name, model, remaining, admin });
-    } catch (e: any) {
-      lastErr = e; // try the next model
+        });
+        return NextResponse.json({ token: token.name, model, remaining, admin });
+      } catch (e: any) {
+        lastErr = e; // try next model; then next key
+      }
     }
   }
-  // All models failed — let the client fall back to the text engine.
+  // All keys/models failed — let the client fall back to the text engine.
   return NextResponse.json(
     { error: 'live_unavailable', detail: String(lastErr?.message || lastErr) },
     { status: 502 }

@@ -731,8 +731,8 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     this._wire(); this.closeHistory(); this._showChooser(true); this._color('idle');
     $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; this._setBadge(null); this._startWave(); this._renderHistory();
     const signedIn=!!Cloud.user;
-    $('#atNote').innerHTML = signedIn ? 'Free voice tutor: 5 minutes a day. Just talk — it listens and replies.'
-      : 'Sign in to use the AI Tutor (free — 5 minutes a day).';
+    $('#atNote').innerHTML = signedIn ? 'Free voice tutor: 10 minutes a day. Just talk — it listens and replies.'
+      : 'Sign in to use the AI Tutor (free — 10 minutes a day).';
     const st=$('#atStart'); if(st){ st.disabled=!signedIn; st.style.opacity=signedIn?'':'.5'; } },
   _wire(){ if(this._wired)return; this._wired=true;
     $('#atBack').onclick=()=>this.close(); $('#atEnd').onclick=()=>this.close();
@@ -880,10 +880,10 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
   _fmt(s){ s=Math.max(0,s|0); const m=Math.floor(s/60),ss=s%60; return m+':'+(ss<10?'0':'')+ss; },
   _limitReached(){ this._teardownAudio(); this.mode=null; this.speaking=false; this.listening=false; this._setBadge(null); this._color('idle');
     $('#atStatus').textContent='Daily limit reached'; $('#atUser').hidden=true;
-    $('#atAi').innerHTML='<span class="ai-zh han">时间到了！</span><span class="ai-py">shíjiān dào le!</span><span class="ai-en">That\'s your 5 free minutes of AI Tutor for today — great work! Come back tomorrow to keep practising.</span>'; },
+    $('#atAi').innerHTML='<span class="ai-zh han">时间到了！</span><span class="ai-py">shíjiān dào le!</span><span class="ai-en">That\'s your 10 free minutes of AI Tutor for today — great work! Come back tomorrow to keep practising.</span>'; },
   _quotaReached(){ this.mode=null; this.speaking=false; this.listening=false; this._setBadge(null); this._color('idle');
     $('#atStatus').textContent='Daily limit reached'; $('#atUser').hidden=true;
-    $('#atAi').innerHTML='<span class="ai-zh han">明天见！</span><span class="ai-py">míngtiān jiàn!</span><span class="ai-en">You\'ve used your 5 free minutes of AI Tutor today. It resets tomorrow — see you then!</span>'; },
+    $('#atAi').innerHTML='<span class="ai-zh han">明天见！</span><span class="ai-py">míngtiān jiàn!</span><span class="ai-en">You\'ve used your 10 free minutes of AI Tutor today. It resets tomorrow — see you then!</span>'; },
   // The HSK words the learner is studying — sent so the tutor grounds in their vocab.
   _vocab(){ try{ const all=(window.HSK&&HSK.words)?HSK.words:[]; const seen={},out=[];
     for(const w of all){ if(!w.w)continue; if(this.level===1&&(w.lv||w.h)!==1)continue; if(!seen[w.w]){ seen[w.w]=1; out.push(w.w); } }

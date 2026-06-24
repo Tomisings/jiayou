@@ -47,7 +47,7 @@ function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
 
 /* ---------- state ---------- */
-const DEF={activity:{},srs:{},doneScen:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,profile:{cname:'',country:'',about:''}};
+const DEF={activity:{},srs:{},doneScen:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,wk:{k:'',xp:0},questBonus:'',profile:{cname:'',country:'',about:''}};
 let S=JSON.parse(store.getItem('jiayou2')||'null')||structuredClone(DEF);
 S.settings=Object.assign(structuredClone(DEF.settings),S.settings||{});
 const save=()=>{store.setItem('jiayou2',JSON.stringify(S));Cloud.push();};
@@ -137,15 +137,31 @@ function listenOnce(onText,onEnd,onInterim){ if(!SR){toast('Voice needs Chrome �
 /* ---------- progress ---------- */
 const XP_FOR={study:12,lesson:15,dialogue:15,listen:10,roleplay:20,freetalk:20,aitutor:25,review:8,write:10,game:10};
 const DAILY_GOAL=3;
+const QUESTS=['listen','roleplay','review'];   // the three daily quests
 function xpLevel(xp){ return Math.floor((xp||0)/120)+1; }       // 120 XP per level
 function xpInto(xp){ return (xp||0)%120; }                       // XP progress within current level
+function weekKey(d){ d=d||new Date(); const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())); const day=(t.getUTCDay()+6)%7; t.setUTCDate(t.getUTCDate()-day+3);
+  const first=new Date(Date.UTC(t.getUTCFullYear(),0,4)); const wn=1+Math.round(((t-first)/864e5-3+((first.getUTCDay()+6)%7))/7);
+  return t.getUTCFullYear()+'-W'+String(wn).padStart(2,'0'); }
+function addWeekXp(n){ const k=weekKey(); if(!S.wk||S.wk.k!==k)S.wk={k,xp:0}; S.wk.xp+=n; }
 function bumpActivity(type){const d=todayKey();S.activity[d]=S.activity[d]||{n:0,t:{}};S.activity[d].n++;S.activity[d].t[type]=(S.activity[d].t[type]||0)+1;
-  const lvlBefore=xpLevel(S.xp); const gain=XP_FOR[type]||10; S.xp=(S.xp||0)+gain; const lvlAfter=xpLevel(S.xp);
+  const lvlBefore=xpLevel(S.xp); const gain=XP_FOR[type]||10; S.xp=(S.xp||0)+gain; addWeekXp(gain);
+  // Daily-quest bonus: all three quests done today
+  const tt=S.activity[d].t; let questDone=false;
+  if(QUESTS.every(q=>tt[q]) && S.questBonus!==d){ S.questBonus=d; S.xp+=30; addWeekXp(30); questDone=true; }
+  const lvlAfter=xpLevel(S.xp);
   Track.ev('activity',{type,xp:S.xp,streak:streak()});
-  save();paintHome();
+  save(); pushLeaderboard(); paintHome();
   if(lvlAfter>lvlBefore){ SFX.complete(); toast(`🎉 Level ${lvlAfter}! +${gain} XP`); Track.ev('level_up',{level:lvlAfter}); }
+  else if(questDone){ SFX.complete(); toast('🏅 Daily quests complete — +30 XP!'); Track.ev('daily_quests_done'); }
   else if(S.activity[d].n===DAILY_GOAL){ SFX.complete(); toast('🎯 Daily goal complete — 加油!'); Track.ev('daily_goal'); }
 }
+// Upsert this user's row into the public weekly leaderboard (debounced).
+let _lbT=null;
+function pushLeaderboard(){ if(!Cloud.sb||!Cloud.user)return; clearTimeout(_lbT);
+  _lbT=setTimeout(async()=>{ try{ const u=Cloud.user; const k=weekKey(); const wxp=(S.wk&&S.wk.k===k)?S.wk.xp:0;
+    await Cloud.sb.from('leaderboard').upsert({user_id:u.id,name:S.name||(u.email||'Learner'),avatar:(u.user_metadata||{}).avatar_url||'',xp:S.xp||0,week:k,week_xp:wxp,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  }catch(e){} },1500); }
 function streak(){let n=0;const day=864e5;let t=new Date();if(!S.activity[todayKey()])t=new Date(Date.now()-day);
   while(true){const k=t.toISOString().slice(0,10);if(S.activity[k]&&S.activity[k].n>0){n++;t=new Date(t-day);}else break;}return n;}
 const wordsPracticed=()=>Object.keys(S.srs).length;
@@ -169,7 +185,7 @@ function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v}); 
   if(v!=='aitalk' && window.AITalk) AITalk.close();
   $$('.view').forEach(x=>x.classList.remove('on')); $('#v-'+view).classList.add('on');
   $$('#menuD button,#menuM button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  if(view==='home')paintHome(); if(view==='lessons')paintLessons(); if(view==='practice')paintLib(); if(view==='words')paintReviewHome(); if(view==='write')HZ.ensure(); if(view==='game')GAME.ensure(); if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
+  if(view==='home'){paintHome();paintLeaderboard();} if(view==='lessons')paintLessons(); if(view==='practice')paintLib(); if(view==='words')paintReviewHome(); if(view==='write')HZ.ensure(); if(view==='game')GAME.ensure(); if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
   if(v==='dict')wTab('dict'); else if(v==='words')wTab('rev');
   window.scrollTo({top:0}); }
 
@@ -198,7 +214,10 @@ function paintHome(){
   const items=[['listen','Listening drill','Lesson '+(nxt?nxt.lesson:1)+' — tap the words you hear','ear',0],
                ['roleplay','Roleplay','Lesson '+(nxt?nxt.lesson:1)+' — speak or type your side','mic',1],
                ['review','Word review','10 quick flashcards','cards',2]];
-  $('#todayPlan').innerHTML=`<div style="font-size:13.5px;color:var(--mut);font-weight:500;margin-bottom:4px">Today's plan</div>`+
+  const qd=QUESTS.filter(q=>t[q]).length;
+  $('#todayPlan').innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+      <span style="font-size:13.5px;color:var(--mut);font-weight:600">Daily quests</span>
+      <span style="font-size:12px;font-weight:700;color:${qd>=3?'var(--ok)':'var(--mut)'}">${qd>=3?'+30 XP 🏅':qd+'/3 · +30 XP bonus'}</span></div>`+
     items.map(([k,b,s,icn],idx)=>`<div class="row"><span class="pic">${I[icn]}</span><span class="pt"><b>${b}</b><span>${s}</span></span>
       ${t[k]?`<span class="done">${I.check} done</span>`:`<button class="btn ghost sm" onclick="PLAN[${idx}]()">Start</button>`}</div>`).join('');
   // lessons strip (selected level)
@@ -209,6 +228,18 @@ function paintHome(){
   $('#dashScen').innerHTML=SCEN.slice(0,4).map(scCard).join('');
   paintTopNote();
 }
+async function paintLeaderboard(){ const el=$('#lboard'); if(!el)return;
+  if(!Cloud.sb||!Cloud.user){ el.innerHTML='<div class="lb-empty">Sign in to join the weekly leaderboard and compete with classmates.</div>'; return; }
+  if(!el.innerHTML)el.innerHTML='<div class="lb-empty">Loading…</div>';
+  try{ const k=weekKey(), me=Cloud.user.id;
+    const {data}=await Cloud.sb.from('leaderboard').select('user_id,name,avatar,week_xp').eq('week',k).order('week_xp',{ascending:false}).limit(10);
+    if(!data||!data.length){ el.innerHTML='<div class="lb-empty">Be the first this week — earn XP to top the board! 加油</div>'; return; }
+    el.innerHTML=data.map((r,i)=>`<div class="lb-row${r.user_id===me?' me':''}">
+      <span class="lb-rank r${i+1}">${i+1}</span>
+      <span class="tb-av lb-av">${avHtml(r.name,r.avatar)}</span>
+      <span class="lb-name">${esc(r.name||'Learner')}${r.user_id===me?' <small>(you)</small>':''}</span>
+      <span class="lb-xp">${r.week_xp} XP</span></div>`).join('');
+  }catch(e){ el.innerHTML='<div class="lb-empty">Leaderboard unavailable right now.</div>'; } }
 function lessonCard(l){ const done=S.doneScen[l.id];
   return '<button class="scen" onclick="openScen(\''+l.id+'\')">'
    +'<span style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span class="lesson-num">'+l.lesson+'</span><span class="tile" style="width:38px;height:38px;margin:0;font-size:19px">'+l.emoji+'</span></span>'
@@ -613,8 +644,8 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
       try{ store.setItem('jy_profile',JSON.stringify({name:S.name,email:this.user.email||'',avatar:(this.user.user_metadata||{}).avatar_url||''})); }catch(e){}
       await this.pull(); this.ensureProfile();
       Track.id(this.user.id,{email:this.user.email||'',name:S.name||(this.user.email||''),level:xpLevel(S.xp),streak:streak()});
-      Track.ev('sign_in'); }
-    save(); paintTop(); paintProfile(); paintHome(); },
+      Track.ev('sign_in'); pushLeaderboard(); }
+    save(); paintTop(); paintProfile(); paintHome(); paintLeaderboard(); },
   async ensureProfile(){ try{ await this.sb.from('profiles').upsert({id:this.user.id,display_name:S.name,avatar_url:(this.user.user_metadata||{}).avatar_url||null},{onConflict:'id'});}catch(e){} },
   async pull(){ try{ const {data}=await this.sb.from('progress').select('data').eq('user_id',this.user.id).maybeSingle();
       if(data&&data.data&&(data.data.savedAt||0)>(S.savedAt||0)){ S=Object.assign(structuredClone(DEF),data.data); toast('Progress loaded from cloud'); } }catch(e){} },

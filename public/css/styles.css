@@ -356,6 +356,19 @@ nav.mobnav{display:none}
   .dict-r{flex-wrap:wrap}.dict-r .z{min-width:54px}.dict-r .p{min-width:80px}
 }
 .empty{padding:34px 12px;text-align:center;color:var(--mut);font-size:14px}
+/* weekly leaderboard */
+#lboard{display:flex;flex-direction:column}
+.lb-empty{color:var(--mut);font-size:13.5px;text-align:center;padding:14px 8px;line-height:1.5}
+.lb-row{display:flex;align-items:center;gap:12px;padding:9px 4px;border-bottom:1px solid var(--line2)}
+.lb-row:last-child{border-bottom:0}
+.lb-row.me{background:var(--line2);border-radius:10px;padding-left:8px;padding-right:8px}
+.lb-rank{width:24px;text-align:center;font-weight:700;font-size:14px;color:var(--mut);flex:none}
+.lb-rank.r1{color:#e3b341}.lb-rank.r2{color:#9aa7b4}.lb-rank.r3{color:#cd8b5b}
+.lb-av{width:30px;height:30px;flex:none}
+.lb-av svg{width:56%;height:56%}
+.lb-name{flex:1;font-weight:600;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb-name small{color:var(--mut);font-weight:500}
+.lb-xp{font-weight:700;font-size:13.5px;color:var(--ink);flex:none}
 
 /* AI Talk dashboard CTA */
 .aitalk-cta{width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:16px 18px;margin:0 0 16px;border-radius:18px;border:1px solid var(--line);

@@ -849,9 +849,15 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
       this.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
       if(this.ended)return this._teardownAudio();
       this._initPlayback();
-      // 2) Open the Live session (mints token + connects).
-      this.session=await this._openSession(null);
+      // 2) Open the Live session. Retry across keys (attempt++) if a connect is
+      //    rate-limited, so a momentarily-full project fails over to another one.
+      let err=null; this._keyAttempt=0;
+      for(let attempt=0; attempt<3 && !this.ended; attempt++){
+        try{ this.session=await this._openSession(null,attempt); this._keyAttempt=attempt; err=null; break; }
+        catch(e){ if(e&&e.quota){ this._teardownAudio(); this._quotaReached(); return; } err=e; this.session=null; }
+      }
       if(this.ended)return this.close();
+      if(!this.session){ throw err||new Error('connect failed'); }
       this._startCapture();
       // Make sure the speaker output is truly running BEFORE the greeting audio arrives,
       // otherwise the first reply gets scheduled into a suspended clock and is never heard.
@@ -888,9 +894,10 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
   _vocab(){ try{ const all=(window.HSK&&HSK.words)?HSK.words:[]; const seen={},out=[];
     for(const w of all){ if(!w.w)continue; if(this.level===1&&(w.lv||w.h)!==1)continue; if(!seen[w.w]){ seen[w.w]=1; out.push(w.w); } }
     return out.slice(0,400); }catch(e){ return []; } },
-  // Mint a token + open a Live session. resumeHandle != null reconnects an existing session.
-  async _openSession(resumeHandle){
-    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp,memory:Hist.memory(),profile:(S.profile||{}),ptt:this.ptt})});
+  // Mint a token + open a Live session. resumeHandle != null reconnects; attempt
+  // shifts which Gemini key/project is used (for connect-time failover).
+  async _openSession(resumeHandle,attempt){
+    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp,memory:Hist.memory(),profile:(S.profile||{}),ptt:this.ptt,attempt:attempt||0})});
     if(r.status===403){ const e=new Error('quota'); e.quota=true; throw e; }
     if(!r.ok) throw new Error('token '+r.status);
     const j=await r.json(); const token=j.token, model=j.model;
@@ -914,7 +921,8 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
   // restoring context via the resumption handle. No re-greeting.
   async _reconnect(){ if(this.ended||this._reconnecting)return; this._reconnecting=true;
     this._reconnects=(this._reconnects||0)+1; if(this._reconnects>5){ this._reconnecting=false; return this._liveFail('reconnect limit'); }
-    try{ this.session=await this._openSession(this._resumeHandle); this._reconnecting=false; }
+    // Reuse the SAME key the session connected on — the resumption handle is tied to it.
+    try{ this.session=await this._openSession(this._resumeHandle,this._keyAttempt||0); this._reconnecting=false; }
     catch(e){ this._reconnecting=false; this._liveFail('reconnect failed'); }
   },
   _onLive(m){ if(this.ended)return; const sc=m.serverContent;

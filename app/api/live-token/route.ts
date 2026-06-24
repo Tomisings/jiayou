@@ -79,10 +79,6 @@ export async function POST(req: NextRequest) {
 
   const keys = geminiKeys();
   if (!keys.length) return NextResponse.json({ error: 'AI not configured' }, { status: 500 });
-  // Sticky-assign this user to a key (stable sessions, even load), then fail over
-  // to the others if it errors / is rate-limited.
-  const start = stickyIndex(user.id, keys.length);
-  const orderedKeys = keys.map((_, i) => keys[(start + i) % keys.length]);
 
   // Daily free-time quota (admins are unlimited).
   const admin = isAdmin(user.email);
@@ -106,6 +102,12 @@ export async function POST(req: NextRequest) {
   const englishHelp = body?.englishHelp !== false; // default ON (helps beginners)
   const ptt = body?.ptt === true; // push-to-talk: disable auto VAD, use manual turn signals
   const memory = typeof body?.memory === 'string' ? body.memory.slice(0, 600) : '';
+  // Client bumps `attempt` to get a DIFFERENT key when a connect was rate-limited.
+  const attempt = Number.isFinite(body?.attempt) ? Math.max(0, Math.floor(body.attempt)) : 0;
+  // Sticky-assign this user to a key (stable sessions, even load); +attempt shifts to
+  // the next key for connect-time failover. Then fail over the rest at mint too.
+  const start = (stickyIndex(user.id, keys.length) + attempt) % keys.length;
+  const orderedKeys = keys.map((_, i) => keys[(start + i) % keys.length]);
   const clean = (s: any, n: number) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   const p = body?.profile && typeof body.profile === 'object' ? body.profile : {};
   const profile = { cname: clean(p.cname, 40), country: clean(p.country, 50), about: clean(p.about, 120) };

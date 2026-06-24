@@ -369,6 +369,18 @@ nav.mobnav{display:none}
 .lb-name{flex:1;font-weight:600;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lb-name small{color:var(--mut);font-weight:500}
 .lb-xp{font-weight:700;font-size:13.5px;color:var(--ink);flex:none}
+/* achievements */
+.badge-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.badge{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;padding:14px 8px;border-radius:14px;border:1px solid var(--line);background:var(--bg);opacity:.45;filter:grayscale(1)}
+.badge.got{opacity:1;filter:none;border-color:var(--sage);background:var(--card)}
+.badge .be{font-size:26px;line-height:1}
+.badge .bt{font-size:12.5px;font-weight:700;color:var(--ink)}
+.badge .bd{font-size:10.5px;color:var(--mut);line-height:1.25}
+.badge-note{grid-column:1/-1;text-align:center;color:var(--mut);font-size:12.5px;margin-top:6px}
+/* locked lesson card */
+.scen.locked{opacity:.6;cursor:not-allowed}
+.scen.locked .tz,.scen.locked .te{color:var(--mut)}
+.scen.locked .meta{color:var(--mut2)}
 
 /* AI Talk dashboard CTA */
 .aitalk-cta{width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:16px 18px;margin:0 0 16px;border-radius:18px;border:1px solid var(--line);

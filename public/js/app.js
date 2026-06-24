@@ -47,7 +47,7 @@ function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
 
 /* ---------- state ---------- */
-const DEF={activity:{},srs:{},doneScen:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,wk:{k:'',xp:0},questBonus:'',profile:{cname:'',country:'',about:''}};
+const DEF={activity:{},srs:{},doneScen:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,wk:{k:'',xp:0},questBonus:'',badges:[],freezes:2,profile:{cname:'',country:'',about:''}};
 let S=JSON.parse(store.getItem('jiayou2')||'null')||structuredClone(DEF);
 S.settings=Object.assign(structuredClone(DEF.settings),S.settings||{});
 const save=()=>{store.setItem('jiayou2',JSON.stringify(S));Cloud.push();};
@@ -155,15 +155,45 @@ function bumpActivity(type){const d=todayKey();S.activity[d]=S.activity[d]||{n:0
   if(lvlAfter>lvlBefore){ SFX.complete(); toast(`🎉 Level ${lvlAfter}! +${gain} XP`); Track.ev('level_up',{level:lvlAfter}); }
   else if(questDone){ SFX.complete(); toast('🏅 Daily quests complete — +30 XP!'); Track.ev('daily_quests_done'); }
   else if(S.activity[d].n===DAILY_GOAL){ SFX.complete(); toast('🎯 Daily goal complete — 加油!'); Track.ev('daily_goal'); }
+  checkBadges();
 }
+/* ---------- achievements / badges ---------- */
+const didActivity=t=>S.activity&&Object.values(S.activity).some(d=>d.t&&d.t[t]);
+const BADGES=[
+  {id:'first',  e:'🌱', t:'First steps',        d:'Practise your first word',  ok:()=>wordsPracticed()>=1},
+  {id:'words25',e:'📚', t:'Word collector',     d:'Practise 25 words',         ok:()=>wordsPracticed()>=25},
+  {id:'words100',e:'🧠',t:'Vocabulary master',  d:'Practise 100 words',        ok:()=>wordsPracticed()>=100},
+  {id:'streak3',e:'🔥', t:'On a roll',          d:'3-day streak',              ok:()=>streak()>=3},
+  {id:'streak7',e:'⚡', t:'Unstoppable',        d:'7-day streak',              ok:()=>streak()>=7},
+  {id:'streak30',e:'🏆',t:'Dedicated',          d:'30-day streak',             ok:()=>streak()>=30},
+  {id:'lvl5',   e:'⭐', t:'Rising star',        d:'Reach Level 5',             ok:()=>xpLevel(S.xp)>=5},
+  {id:'lvl10',  e:'🌟', t:'Pro learner',        d:'Reach Level 10',            ok:()=>xpLevel(S.xp)>=10},
+  {id:'talk',   e:'🗣️', t:'First conversation', d:'Talk with the AI tutor',    ok:()=>didActivity('aitutor')},
+  {id:'roleplay',e:'🎭',t:'Role player',        d:'Finish a roleplay',         ok:()=>didActivity('roleplay')},
+  {id:'quests', e:'🎯', t:'Quest master',       d:'Finish all daily quests',   ok:()=>!!S.questBonus},
+  {id:'write',  e:'✍️', t:'Calligrapher',       d:'Write a character',         ok:()=>didActivity('write')},
+];
+function checkBadges(silent){ S.badges=S.badges||[]; const fresh=[];
+  for(const b of BADGES){ if(!S.badges.includes(b.id)){ try{ if(b.ok()){ S.badges.push(b.id); fresh.push(b); } }catch(e){} } }
+  if(fresh.length){ save(); if(!silent)fresh.forEach(b=>{ SFX.complete(); toast(b.e+' Badge unlocked: '+b.t); Track.ev('badge',{id:b.id}); }); }
+  return fresh; }
 // Upsert this user's row into the public weekly leaderboard (debounced).
 let _lbT=null;
 function pushLeaderboard(){ if(!Cloud.sb||!Cloud.user)return; clearTimeout(_lbT);
   _lbT=setTimeout(async()=>{ try{ const u=Cloud.user; const k=weekKey(); const wxp=(S.wk&&S.wk.k===k)?S.wk.xp:0;
     await Cloud.sb.from('leaderboard').upsert({user_id:u.id,name:S.name||(u.email||'Learner'),avatar:(u.user_metadata||{}).avatar_url||'',xp:S.xp||0,week:k,week_xp:wxp,updated_at:new Date().toISOString()},{onConflict:'user_id'});
   }catch(e){} },1500); }
-function streak(){let n=0;const day=864e5;let t=new Date();if(!S.activity[todayKey()])t=new Date(Date.now()-day);
-  while(true){const k=t.toISOString().slice(0,10);if(S.activity[k]&&S.activity[k].n>0){n++;t=new Date(t-day);}else break;}return n;}
+const dayOK=k=>{const a=S.activity[k];return !!(a&&(a.n>0||a.frozen));};
+function streak(){let n=0;const day=864e5;let t=new Date();if(!dayOK(todayKey()))t=new Date(Date.now()-day);
+  while(true){const k=t.toISOString().slice(0,10);if(dayOK(k)){n++;t=new Date(t-day);}else break;}return n;}
+// Auto-use a streak freeze to cover a single missed day (so one off-day doesn't reset).
+function protectStreak(){ const day=864e5;
+  if(dayOK(todayKey()))return;                            // already active today
+  const y=new Date(Date.now()-day).toISOString().slice(0,10);
+  const dby=new Date(Date.now()-2*day).toISOString().slice(0,10);
+  if(!dayOK(y) && dayOK(dby) && (S.freezes||0)>0){        // yesterday missed but a streak existed
+    S.activity[y]={n:0,t:{},frozen:true}; S.freezes--; save();
+    toast('🧊 Streak freeze used — your '+streak()+'-day streak is safe!'); Track.ev('streak_freeze'); } }
 const wordsPracticed=()=>Object.keys(S.srs).length;
 
 /* ---------- units: lessons + scenarios share the same engines ---------- */
@@ -240,7 +270,15 @@ async function paintLeaderboard(){ const el=$('#lboard'); if(!el)return;
       <span class="lb-name">${esc(r.name||'Learner')}${r.user_id===me?' <small>(you)</small>':''}</span>
       <span class="lb-xp">${r.week_xp} XP</span></div>`).join('');
   }catch(e){ el.innerHTML='<div class="lb-empty">Leaderboard unavailable right now.</div>'; } }
+function isLessonUnlocked(l){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===l.id);
+  if(i<=0)return true; return !!S.doneScen[ll[i-1].id]; }
+function lessonLocked(prevNum){ toast('🔒 Finish Lesson '+prevNum+' first to unlock this one.'); }
 function lessonCard(l){ const done=S.doneScen[l.id];
+  if(!isLessonUnlocked(l)){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===l.id); const prev=ll[i-1];
+    return '<button class="scen locked" onclick="lessonLocked('+(prev?prev.lesson:l.lesson-1)+')">'
+     +'<span style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span class="lesson-num">'+l.lesson+'</span><span class="tile" style="width:38px;height:38px;margin:0;font-size:17px">🔒</span></span>'
+     +'<span class="tz han">'+esc(l.title.zh)+'</span><span class="te">'+esc(l.title.en)+'</span>'
+     +'<span class="meta">Locked · finish Lesson '+(prev?prev.lesson:l.lesson-1)+'<span class="go">'+I.arrow+'</span></span></button>'; }
   return '<button class="scen" onclick="openScen(\''+l.id+'\')">'
    +'<span style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span class="lesson-num">'+l.lesson+'</span><span class="tile" style="width:38px;height:38px;margin:0;font-size:19px">'+l.emoji+'</span></span>'
    +'<span class="tz han">'+esc(l.title.zh)+'</span><span class="te">'+esc(l.title.en)+'</span>'
@@ -262,7 +300,8 @@ function scCard(s){ return `<button class="scen" onclick="openScen('${s.id}')">
 /* ---------- practice ---------- */
 function paintLib(){ const cats={};SCEN.forEach(s=>{(cats[s.cat]=cats[s.cat]||[]).push(s);});
   $('#catList').innerHTML=Object.entries(cats).map(([c,l])=>`<div class="cat-h">${esc(c)}</div><div class="sc-grid">${l.map(scCard).join('')}</div>`).join(''); }
-function openScen(id){ const s=findUnit(id);
+function openScen(id){ const s=findUnit(id); if(!s)return;
+  if(LESSONS.indexOf(s)>=0 && !isLessonUnlocked(s)){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===s.id); lessonLocked(ll[i-1]?ll[i-1].lesson:s.lesson-1); return; }
   $('#modal').innerHTML=`<button class="mx" onclick="closeModal()">${I.x}</button>
     <h3><span style="font-size:24px">${s.emoji}</span><span class="han">${esc(s.title.zh)}</span>
       <button class="spk-btn" id="titleSpk" onclick="speakTitle('${s.id}')">${I.spk}</button></h3>
@@ -690,6 +729,10 @@ function paintProfile(){ $('#pStreak').textContent=streak();
     :`<div style="display:flex;flex-direction:column;gap:9px">
        <button class="btn black" onclick="Cloud.google()">Continue with Google</button>
        <div class="note" style="text-align:center">Sign in to sync your progress across devices — guest mode needs nothing.</div></div>`;
+  const bel=$('#badges'); if(bel){ checkBadges(true); const got=S.badges||[];
+    bel.innerHTML=BADGES.map(b=>{const u=got.includes(b.id);
+      return `<div class="badge${u?' got':''}"><span class="be">${b.e}</span><span class="bt">${esc(b.t)}</span><span class="bd">${u?'Unlocked':esc(b.d)}</span></div>`;}).join('')
+      +`<div class="badge-note">🧊 ${S.freezes||0} streak freeze${(S.freezes||0)===1?'':'s'} available · protects a missed day</div>`; }
   const pf=S.profile||{}; if($('#pfName'))$('#pfName').value=pf.cname||''; if($('#pfCountry'))$('#pfCountry').value=pf.country||''; if($('#pfAbout'))$('#pfAbout').value=pf.about||'';
   $('#setPy').checked=!!S.settings.py; $('#setEn').checked=!!S.settings.en; $('#setSpeed').value=String(S.settings.speed||1);
   $('#setSfx').checked=S.settings.sfx!==false; $('#setVib').checked=S.settings.vib!==false;
@@ -1105,5 +1148,6 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
 };;
 
 /* ---------- boot ---------- */
+protectStreak(); checkBadges(true);
 buildNav(); applyTheme(); TTS.load(); Track.init(); Cloud.init(); paintTop(); paintHome(); paintLessons(); paintLib(); paintProfile();
 go('home');

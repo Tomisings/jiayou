@@ -51,31 +51,57 @@ beginners an **onboarding win**, and adding **Chinese culture** as a unique hook
    a short quiz; a visual "path" like Duolingo.
 6. **Daily quests** — "1 lesson · review 10 words · talk 2 min" → bonus XP.
 7. **Leaderboard** — weekly XP league among signed‑in users (Supabase table + screen),
-   matchmaking so it feels winnable.
+   matchmaking so it feels winnable. ✅ done
 8. **Streak freeze + milestones** — loss‑aversion done right (freeze users stay ~48% longer).
+9. **Achievements & badges** — unlock badges for milestones (first conversation, 5 missions,
+   topic cleared, 7‑day streak…); shown on the profile. Feeds Phase 3.
 
-## Phase 3 — Onboarding & faster learning
+## Phase 3 — Conversation Missions (the flagship 闯关 feature)
 
-9. **First‑run primer** — pinyin & the 4 tones, ~10 survival phrases (你好/谢谢/…),
-   a 60‑second "you can already say this" win before HSK.
-10. **Placement** — "New to Chinese?" vs "I know some" routing.
-11. **Smarter reviews** — surface weak words; tie SRS into daily quests.
+> Turn open AI free‑talk into **completable, graded missions**. This is the headline
+> feature — it gives the AI Tutor a goal, an ending, and a reward, and makes the
+> unlock path *conversational* (you graduate by speaking, not clicking).
 
-## Phase 4 — Culture (differentiator + fun)
+10. **Mission scenarios** — each lesson/topic has a goal conversation
+    (buy a phone, order food, buy a car, ask directions). The AI is briefed with the
+    scenario, the **target HSK words/structures**, and the **success criteria**, and acts
+    as a guiding tutor — correcting grammar/word choice while staying in HSK level.
+11. **Pass / graduate check** — a "Finish mission" action sends the conversation to a
+    cheap text grading call that returns **pass/fail + feedback + which target words were
+    used correctly**. Pass → ✅ checkmark, XP/points, a **congratulations message**, and it
+    **unlocks the next mission/dialogue**. Fail → encouraging tips, try again.
+12. **Progression & rewards** — missions are gated (clear one to open the next); completing
+    a topic's missions awards a badge + a "graduated this level" moment. Dopamine by design:
+    clear, immediate, celebratory feedback after every win.
+13. **Tie into existing dialogues** — each scripted scenario gets a "Now try it live" mission,
+    so the recorded dialogues become the warm‑up and the AI mission is the test.
 
-12. **Culture section** — bite‑size, gamified cards tied to vocab + an AI‑Tutor
+## Phase 4 — Onboarding & faster learning
+
+14. **First‑run primer** — pinyin & the 4 tones, ~10 survival phrases (你好/谢谢/…),
+    a 60‑second "you can already say this" win before HSK.
+15. **Placement** — "New to Chinese?" vs "I know some" routing.
+16. **Smarter reviews** — surface weak words; tie SRS into daily quests.
+
+## Phase 5 — Culture + Payment
+
+17. **Culture section** — bite‑size, gamified cards tied to vocab + an AI‑Tutor
     "talk about this" prompt, so culture feeds language:
     - **Festivals**: 春节 Spring Festival, 中秋节 Mid‑Autumn, 端午节 Dragon Boat, Lantern, 清明 Qingming
     - **Food**: 饺子 dumplings, 火锅 hotpot, regional dishes, table etiquette
     - **Everyday**: 红包 red envelopes, numbers & luck (8 good / 4 unlucky), tea, 生肖 zodiac, gift etiquette
     - **Slang**: 加油!, 666, common spoken/internet expressions
     - **Characters**: radicals & the stories behind common characters
+18. **Payment / subscriptions (built LAST)** — tiers by monthly AI‑Tutor minute pool
+    (Free 10 min/day · Plus · Pro), Stripe/Paystack checkout, a `plan` flag that sets
+    each user's daily limit. Until then: free, funded by rotating Gemini keys + the cap.
 
 ---
 
 ## Build order
-Phase 1 first (fixes embarrassing bugs **and** PostHog tells us what to build next),
-then Phase 2 (biggest retention lever), then Phase 3, then Phase 4 (the hook).
+Phase 1 (done) → Phase 2 motivation loop (quests ✅, leaderboard ✅, then unlock
+path + streak freeze + achievements) → **Phase 3 Conversation Missions (flagship)**
+→ Phase 4 onboarding → Phase 5 culture + payment (payment built last).
 
 ## Analytics events (Phase 1 baseline)
 `app_open`, `screen` (per view), `sign_in`, `lesson_complete`, `dialogue_play`,

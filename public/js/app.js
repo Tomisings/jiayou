@@ -83,15 +83,20 @@ const SFX={ctx:null,
 document.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) SFX.click(); },{passive:true});
 
 /* ---------- analytics (PostHog, optional — no-ops if no key) ---------- */
-const Track={ ph:null, _q:[],
+const Track={ ph:null, _q:[], _idData:null,
   async init(){ const c=window.BAKED_PH; if(!c||!c.key)return;
     try{ const m=await import('https://esm.sh/posthog-js@1');
       m.default.init(c.key,{api_host:c.host||'https://us.i.posthog.com',capture_pageview:false,capture_pageleave:true,person_profiles:'identified_only'});
-      this.ph=m.default; const q=this._q; this._q=null; q.forEach(([n,p])=>{try{this.ph.capture(n,p);}catch(e){}}); this.ev('app_open');
+      this.ph=m.default;
+      // Apply any identity captured before the SDK finished loading (the timing fix).
+      if(this._idData){ try{ this.ph.identify(this._idData[0],this._idData[1]); }catch(e){} }
+      const q=this._q; this._q=null; q.forEach(([n,p])=>{try{this.ph.capture(n,p);}catch(e){}}); this.ev('app_open');
     }catch(e){} },
   ev(name,props){ try{ if(this.ph)this.ph.capture(name,props||{}); else if(this._q&&this._q.length<60)this._q.push([name,props||{}]); }catch(e){} },
-  id(uid,props){ try{ this.ph&&this.ph.identify(uid,props||{}); }catch(e){} },
-  reset(){ try{ this.ph&&this.ph.reset(); }catch(e){} } };
+  // Tie this session to the signed-in user (email + name) so replays/events are
+  // attributable. Stored so it still applies if the SDK loads after sign-in.
+  id(uid,props){ this._idData=[uid,props||{}]; try{ this.ph&&this.ph.identify(uid,props||{}); }catch(e){} },
+  reset(){ this._idData=null; try{ this.ph&&this.ph.reset(); }catch(e){} } };
 
 /* ---------- audio ---------- */
 const Player={cur:null,rate:(S.settings.speed||1),
@@ -606,7 +611,9 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
     }catch(e){} },
   async onAuth(){ this.authResolved=true; if(this.user){ S.name=(this.user.user_metadata&&this.user.user_metadata.full_name)||this.user.email||'';
       try{ store.setItem('jy_profile',JSON.stringify({name:S.name,email:this.user.email||'',avatar:(this.user.user_metadata||{}).avatar_url||''})); }catch(e){}
-      await this.pull(); this.ensureProfile(); Track.id(this.user.id,{email:this.user.email}); Track.ev('sign_in'); }
+      await this.pull(); this.ensureProfile();
+      Track.id(this.user.id,{email:this.user.email||'',name:S.name||(this.user.email||''),level:xpLevel(S.xp),streak:streak()});
+      Track.ev('sign_in'); }
     save(); paintTop(); paintProfile(); paintHome(); },
   async ensureProfile(){ try{ await this.sb.from('profiles').upsert({id:this.user.id,display_name:S.name,avatar_url:(this.user.user_metadata||{}).avatar_url||null},{onConflict:'id'});}catch(e){} },
   async pull(){ try{ const {data}=await this.sb.from('progress').select('data').eq('user_id',this.user.id).maybeSingle();

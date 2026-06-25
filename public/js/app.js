@@ -787,11 +787,15 @@ function paintTop(){ const u=Cloud.user;
   const loggedLook = !!u || (isLoggingIn && !!cp);
   const name = u ? (S.name||'') : (cp ? (cp.name||'') : '');
   const avatar = (u && u.user_metadata && u.user_metadata.avatar_url) || (cp && cp.avatar) || '';
-  if(loggedLook){ tbAuth.style.display='none'; tbAv.style.display='flex'; }
-  else if(isLoggingIn){ tbAuth.style.display='none'; tbAv.style.display='none'; }
-  else { tbAuth.style.display=''; tbAuth.textContent='Sign in'; tbAv.style.display='none'; }
+  const tbAuthM=$('#tbAuthM'), tbAvM=$('#tbAvM');
+  if(loggedLook){ tbAuth.style.display='none'; tbAv.style.display='flex';
+    if(tbAuthM)tbAuthM.style.display='none'; if(tbAvM)tbAvM.style.display='flex'; }
+  else if(isLoggingIn){ tbAuth.style.display='none'; tbAv.style.display='none';
+    if(tbAuthM)tbAuthM.style.display='none'; if(tbAvM)tbAvM.style.display='none'; }
+  else { tbAuth.style.display=''; tbAuth.textContent='Sign in'; tbAv.style.display='none';
+    if(tbAuthM)tbAuthM.style.display=''; if(tbAvM)tbAvM.style.display='none'; }
   const html=avHtml(name,avatar);
-  tbAv.innerHTML=html; $('#tbAvM').innerHTML=html; }
+  tbAv.innerHTML=html; if(tbAvM)tbAvM.innerHTML=html; }
 function paintProfile(){ $('#pStreak').textContent=streak();
   $('#pActs').innerHTML=`${S.xp||0} <small style="font-size:14px;color:var(--mut);font-weight:500">Lv ${xpLevel(S.xp)}</small>`;
   $('#pWords').textContent=wordsPracticed();

@@ -48,7 +48,7 @@ function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
 
 /* ---------- state ---------- */
-const DEF={activity:{},srs:{},doneScen:{},missions:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,wk:{k:'',xp:0},questBonus:'',badges:[],freezes:2,profile:{cname:'',country:'',about:''}};
+const DEF={activity:{},srs:{},doneScen:{},missions:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,wk:{k:'',xp:0},questBonus:'',badges:[],freezes:2,onboarded:false,placement:'',profile:{cname:'',country:'',about:''}};
 let S=JSON.parse(store.getItem('jiayou2')||'null')||structuredClone(DEF);
 S.settings=Object.assign(structuredClone(DEF.settings),S.settings||{});
 const save=()=>{store.setItem('jiayou2',JSON.stringify(S));Cloud.push();};
@@ -1227,7 +1227,39 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
   clearHistory(){ Hist.clear(); this._renderHistory(); this._renderHistList(); toast('History cleared'); }
 };;
 
+/* ---------- onboarding primer (first run) ---------- */
+const Onboard={ step:0,
+  TONES:[{z:'妈',p:'mā',e:'mother',d:'1st · high & flat'},{z:'麻',p:'má',e:'hemp',d:'2nd · rising'},{z:'马',p:'mǎ',e:'horse',d:'3rd · dip, then rise'},{z:'骂',p:'mà',e:'scold',d:'4th · sharp fall'}],
+  PHR:[{z:'你好',p:'nǐ hǎo',e:'Hello'},{z:'谢谢',p:'xièxie',e:'Thank you'},{z:'对不起',p:'duìbuqǐ',e:'Sorry'},{z:'没关系',p:'méi guānxi',e:"It's okay"},{z:'再见',p:'zàijiàn',e:'Goodbye'},{z:'请问',p:'qǐngwèn',e:'Excuse me…'},{z:'我不懂',p:'wǒ bù dǒng',e:"I don't understand"},{z:'我会说中文',p:'wǒ huì shuō zhōngwén',e:'I can speak Chinese!'}],
+  open(force){ if(!force && S.onboarded) return; this.step=0; const bg=$('#onboardBg'); if(bg){ bg.hidden=false; this.render(); } Track.ev('onboard_open',{force:!!force}); },
+  close(done){ const bg=$('#onboardBg'); if(bg)bg.hidden=true;
+    if(done){ if(!S.onboarded){ S.onboarded=true; S.xp=(S.xp||0)+20; save(); toast('🎉 +20 XP — welcome to JiaYou!'); checkBadges(); } Track.ev('onboard_done'); }
+    try{ paintHome(); paintProfile(); }catch(e){} },
+  place(p){ S.placement=p; save(); Track.ev('onboard_place',{p}); this.go(1); },
+  say(z){ try{ TTS.speak(z); }catch(e){} },
+  go(s){ this.step=s; this.render(); },
+  render(){ const c=$('#onboardCard'); if(!c)return; const st=this.step;
+    const dots=[0,1,2,3].map(i=>`<i class="${i===st?'on':''}"></i>`).join('');
+    const skip=`<div class="ob-skip"><button onclick="Onboard.close(false)">Skip</button></div>`;
+    if(st===0){ c.innerHTML=`${skip}<div class="ob-mark han">加油</div><h2>Welcome! 欢迎</h2>
+      <p class="ob-sub">Learn to speak Mandarin (HSK 1–2) in small, fun steps. First — how much Chinese do you know?</p>
+      <div class="ob-choices"><button class="btn black lg" onclick="Onboard.place('new')">I'm brand new</button>
+        <button class="btn ghost lg" onclick="Onboard.place('some')">I know a little</button></div><div class="ob-dots">${dots}</div>`; }
+    else if(st===1){ c.innerHTML=`${skip}<h2>The 4 tones</h2>
+      <p class="ob-sub">Same sound, different tone, different meaning. Tap each to hear it.</p>
+      <div class="ob-tones">${this.TONES.map(t=>`<button class="ob-tone" onclick="Onboard.say('${t.z}')"><span class="z han">${t.z}</span><span class="p">${t.p}</span><span class="e">${t.e}</span><span class="d">${t.d}</span></button>`).join('')}</div>
+      <button class="btn black lg" onclick="Onboard.go(2)">Got it →</button><div class="ob-dots">${dots}</div>`; }
+    else if(st===2){ c.innerHTML=`${skip}<h2>Say these today</h2>
+      <p class="ob-sub">8 phrases that get you a long way. Tap to hear, then say them aloud.</p>
+      <div class="ob-phrases">${this.PHR.map(p=>`<button class="ob-phr" onclick="Onboard.say('${p.z}')"><span class="z han">${p.z}</span><span class="p">${p.p}</span><span class="e">${p.e}</span><span class="spk">${I.spk}</span></button>`).join('')}</div>
+      <button class="btn black lg" onclick="Onboard.go(3)">Next →</button><div class="ob-dots">${dots}</div>`; }
+    else { c.innerHTML=`<div class="ob-mark han">你会说中文了！</div><h2>You can already speak Chinese! 🎉</h2>
+      <p class="ob-sub">You just learned the tones and 8 real phrases. Keep going with lessons, missions, and the AI tutor.</p>
+      <button class="btn black lg" onclick="Onboard.close(true);go('lessons')">Start learning →</button>
+      <button class="btn ghost" onclick="Onboard.close(true);go('aitalk')">Try the AI Tutor</button><div class="ob-dots">${dots}</div>`; } } };
+
 /* ---------- boot ---------- */
 protectStreak(); checkBadges(true);
 buildNav(); applyTheme(); TTS.load(); Track.init(); Cloud.init(); paintTop(); paintHome(); paintLessons(); paintLib(); paintProfile();
 go('home');
+if(!S.onboarded) setTimeout(()=>Onboard.open(),500);

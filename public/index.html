@@ -211,6 +211,8 @@
             <select id="setLevel"><option value="1">Level 1</option><option value="2">Level 2</option></select></div>
           <div class="prow"><div><div class="k">AI Tutor mic</div><div class="d">Push to talk (hold the mic button) or hands-free</div></div>
             <select id="setMic"><option value="ptt">Push to talk</option><option value="free">Hands-free</option></select></div>
+          <div class="prow"><div><div class="k">Beginner intro</div><div class="d">Replay the tones &amp; survival-phrases primer</div></div>
+            <button class="btn ghost sm" onclick="Onboard.open(true)">Replay</button></div>
           <div class="prow"><div><div class="k">Sounds</div><div class="d">Clicks, success chimes, completion</div></div>
             <label class="switch"><input type="checkbox" id="setSfx" checked><i></i></label></div>
           <div class="prow"><div><div class="k">Vibration</div><div class="d">Haptic taps on mobile</div></div>
@@ -280,6 +282,7 @@
 
 <nav class="mobnav" id="menuM"></nav>
 <div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()"><div class="modal" id="modal"></div></div>
+<div class="onboard-bg" id="onboardBg" hidden><div class="onboard" id="onboardCard"></div></div>
 <div class="toast" id="toast"></div>
 
 <script src="js/data.js"></script>

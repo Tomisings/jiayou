@@ -373,6 +373,35 @@ nav.mobnav{display:none}
 .mresult.fail .mres-score{color:var(--mut)}
 .mres-fb{color:var(--mut);font-size:14px;max-width:360px;line-height:1.5;margin:4px 0 10px}
 .mres-btns{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}
+/* onboarding primer */
+.onboard-bg{position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(10,12,16,.55);backdrop-filter:blur(6px)}
+.onboard-bg[hidden]{display:none}
+.onboard{width:100%;max-width:440px;max-height:92vh;overflow-y:auto;background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh-pop);padding:26px 22px 24px;text-align:center;position:relative;animation:fade .25s ease}
+.onboard .ob-skip{position:absolute;top:12px;right:14px}
+.onboard .ob-skip button{color:var(--mut);font-size:13px;font-weight:600}
+.onboard .ob-mark{font-size:30px;font-weight:800;color:var(--ink);margin-bottom:6px;line-height:1.2}
+.onboard h2{font-size:23px;margin:2px 0 6px}
+.ob-sub{color:var(--mut);font-size:14px;line-height:1.5;margin:0 auto 18px;max-width:360px}
+.ob-choices{display:flex;flex-direction:column;gap:10px;max-width:300px;margin:0 auto}
+.ob-choices .btn{width:100%}
+.ob-tones{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+.ob-tone{display:flex;flex-direction:column;align-items:center;gap:2px;padding:14px 8px;border:1px solid var(--line);border-radius:14px;background:var(--bg);cursor:pointer;transition:.12s}
+.ob-tone:active{transform:scale(.97)}
+.ob-tone .z{font-size:30px;font-weight:700}
+.ob-tone .p{font-size:15px;font-weight:600;color:var(--ink)}
+.ob-tone .e{font-size:12px;color:var(--mut)}
+.ob-tone .d{font-size:11px;color:var(--mut2);margin-top:3px}
+.ob-phrases{display:flex;flex-direction:column;gap:8px;margin-bottom:18px;text-align:left}
+.ob-phr{display:flex;align-items:center;gap:12px;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bg);cursor:pointer}
+.ob-phr:active{transform:scale(.99)}
+.ob-phr .z{font-size:19px;font-weight:700;min-width:78px}
+.ob-phr .p{font-size:13px;color:var(--mut);min-width:96px;font-weight:600}
+.ob-phr .e{flex:1;font-size:13px;color:var(--mut)}
+.ob-phr .spk{color:var(--mut2)}.ob-phr .spk svg{width:16px;height:16px}
+.onboard .btn.lg{margin-top:4px}
+.ob-dots{display:flex;gap:7px;justify-content:center;margin-top:16px}
+.ob-dots i{width:7px;height:7px;border-radius:50%;background:var(--line);transition:.2s}
+.ob-dots i.on{background:var(--ink);width:20px;border-radius:4px}
 /* weekly leaderboard */
 #lboard{display:flex;flex-direction:column}
 .lb-empty{color:var(--mut);font-size:13.5px;text-align:center;padding:14px 8px;line-height:1.5}

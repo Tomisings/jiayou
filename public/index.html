@@ -102,20 +102,25 @@
       </section>
 
       <!-- PRACTICE -->
-      <!-- PRACTICE (merged: Scenarios + Review + Dictionary) -->
+      <!-- PRACTICE (Scenarios + Word Review) -->
       <section class="view" id="v-practice">
         <h1 class="h" id="practiceTitle">Practice</h1>
-        <p class="h-sub" id="practiceSub">Sharpen your skills with scenarios, word review, and dictionary lookup.</p>
+        <p class="h-sub" id="practiceSub">Scenarios and word review to sharpen your skills.</p>
         <div class="vtabs" id="practiceTabs">
           <button class="vtab on" data-pt="scenarios" onclick="practiceTab('scenarios')">Scenarios</button>
-          <button class="vtab" data-pt="review" onclick="practiceTab('review')">Review</button>
-          <button class="vtab" data-pt="dictionary" onclick="practiceTab('dictionary')">Dictionary</button>
+          <button class="vtab" data-pt="review" onclick="practiceTab('review')">Word Review</button>
         </div>
         <div id="ptScenarios"><div id="catList"></div></div>
         <div id="ptReview" style="display:none">
           <div class="fcwrap" id="revRoot"></div>
         </div>
-        <div id="ptDictionary" style="display:none;max-width:560px">
+      </section>
+
+      <!-- DICTIONARY (own section) -->
+      <section class="view" id="v-dict">
+        <h1 class="h">Dictionary</h1>
+        <p class="h-sub">Look up any word — search 汉字, pinyin or English.</p>
+        <div style="max-width:560px">
           <input class="dict-in" id="dictIn" placeholder="Search 汉字, pinyin or English…" autocomplete="off">
           <div id="dictMeta" style="font-size:12.5px;color:var(--mut);font-weight:600;padding:10px 2px"></div>
           <div id="dictRes"></div>

@@ -213,16 +213,18 @@ function paintTopNote(){ const el=$('#tbNote'); if(!el)return; const nx=nextLess
   el.innerHTML='<b>'+streak()+'</b>&nbsp;day streak <span class="dotsep"></span> Level '+curLevel()+' · Lesson '+(nx?nx.lesson:1); }
 
 /* ---------- nav ---------- */
-const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['aitalk','AI Tutor','talk'],['practice','Practice','chat'],['words','Words','cards'],['dict','Dictionary','dict'],['write','Writing','pen'],['game','Complete','puzzle'],['profile','Profile','user']];
+const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['aitalk','AI Tutor','talk'],['practice','Practice','cards'],['write','Writing','pen'],['profile','Profile','user']];
 function buildNav(){ const mk=NAV.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
   $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mk; }
 let RET='home';
-function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v}); const view=(v==='dict')?'words':v;
+function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v});
+  // Map old view names to merged views
+  const map={dict:'practice',words:'practice',game:'write'};
+  const view=map[v]||v;
   if(v!=='aitalk' && window.AITalk) AITalk.close();
-  $$('.view').forEach(x=>x.classList.remove('on')); $('#v-'+view).classList.add('on');
-  $$('#menuD button,#menuM button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  if(view==='home'){paintHome();paintLeaderboard();} if(view==='lessons')paintLessons(); if(view==='practice')paintLib(); if(view==='words')paintReviewHome(); if(view==='write')HZ.ensure(); if(view==='game')GAME.ensure(); if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
-  if(v==='dict')wTab('dict'); else if(v==='words')wTab('rev');
+  $$('.view').forEach(x=>x.classList.remove('on')); const el=$('#v-'+view); if(el)el.classList.add('on');
+  $$('#menuD button,#menuM button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  if(view==='home'){paintHome();paintLeaderboard();} if(view==='lessons')paintLessons(); if(view==='practice'){paintLib();paintReviewHome();if(v==='dict')practiceTab('dictionary');else if(v==='words')practiceTab('review');} if(view==='write'){HZ.ensure();GAME.ensure();if(v==='game')writeTab('complete');} if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
   window.scrollTo({top:0}); }
 
 /* ---------- dashboard ---------- */
@@ -597,11 +599,17 @@ function paintMissions(){ const el=$('#missionGrid'); if(!el)return; const list=
 
 /* ---------- dictionary (built-in words + public CC-CEDICT) ---------- */
 let lastDictQuery='',dictSearchTimeout=null;
-function wTab(m){
-  $('#revRoot').style.display=m==='rev'?'':'none'; $('#dictRoot').style.display=m==='dict'?'':'none';
-  const t=$('#wordsTitle'), sub=$('#revSub');
-  if(m==='dict'){ if(t)t.textContent='Dictionary'; if(sub)sub.textContent='Look up any course word — search 汉字, pinyin or English.'; $('#dictIn').focus(); dictPaint($('#dictIn').value); }
-  else { if(t)t.textContent='Words'; if(sub)sub.textContent="Spaced review of your level's word list."; } }
+function practiceTab(m){ const tabs={scenarios:'ptScenarios',review:'ptReview',dictionary:'ptDictionary'};
+  Object.entries(tabs).forEach(([k,id])=>{const e=$(('#'+id));if(e)e.style.display=k===m?'':'none';});
+  $$('#practiceTabs .vtab').forEach(b=>b.classList.toggle('on',b.dataset.pt===m));
+  const t=$('#practiceTitle'),sub=$('#practiceSub');
+  if(m==='review'){if(t)t.textContent='Word Review';if(sub)sub.textContent="Spaced review of your level's word list.";paintReviewHome();}
+  else if(m==='dictionary'){if(t)t.textContent='Dictionary';if(sub)sub.textContent='Look up any word — search 汉字, pinyin or English.';$('#dictIn').focus();dictPaint($('#dictIn').value);}
+  else{if(t)t.textContent='Practice';if(sub)sub.textContent='Bonus everyday scenarios — Level 1–2 vocabulary only.';} }
+function writeTab(m){ const show=(id,v)=>{const e=$('#'+id);if(e)e.style.display=v?'':'none';};
+  show('wtStroke',m==='stroke'); show('wtComplete',m==='complete');
+  $$('#writeTabs .vtab').forEach(b=>b.classList.toggle('on',b.dataset.wt===m));
+  if(m==='complete')GAME.ensure(); else HZ.ensure(); }
 function pyMarks(s){ const M={a:'āáǎà',e:'ēéěè',i:'īíǐì',o:'ōóǒò',u:'ūúǔù','ü':'ǖǘǚǜ'};
   return (s||'').split(' ').map(w=>{ let m=w.match(/^([a-zü:]+)([1-5])$/i); if(!m)return w;
     let b=m[1].replace(/u:/g,'ü').toLowerCase(),n=+m[2]; if(n===5)return b;
@@ -1399,5 +1407,5 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
 
 /* ---------- boot ---------- */
 protectStreak(); checkBadges(true);
-buildNav(); applyTheme(); TTS.load(); Track.init(); Cloud.init(); paintTop(); paintHome(); paintLessons(); paintLib(); paintProfile();
+buildNav(); applyTheme(); TTS.load(); Track.init(); Cloud.init(); paintTop(); paintHome(); paintLessons(); paintLib(); paintReviewHome(); paintProfile();
 go('home');

@@ -79,9 +79,8 @@ const SFX={ctx:null,
   complete(){ if(!this.on())return; [523,659,784,1047].forEach((f,i)=>this.tone(f,0.14,'sine',0.10,i*0.09)); this.vib([20,40,20,40,40]); },
   pop(){ if(!this.on())return; this.tone(880,0.05,'sine',0.06,0,1100); }
 };
-// Use 'click' (a real tap), not 'pointerdown' — otherwise touching buttons while
-// scrolling a list fires the click sound on every scroll.
-document.addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) SFX.click(); },{passive:true});
+// Click SFX removed — was annoying on every button tap. SFX.good/bad/complete still
+// fire on specific actions (correct answer, level up, etc).
 
 /* ---------- analytics (PostHog, optional — no-ops if no key) ---------- */
 const Track={ ph:null, _q:[], _idData:null,
@@ -110,12 +109,14 @@ const Player={cur:null,rate:(S.settings.speed||1),
     a.play().catch(()=>{});return true;},
   stop(){if(this.cur)this.cur.pause();}
 };
-const TTS={voices:[],
+const TTS={voices:[], _best:null,
   load(){if(!window.speechSynthesis)return;this.voices=speechSynthesis.getVoices().filter(v=>/zh|cmn/i.test(v.lang));
+    this._best=this.voices.find(v=>v.name===S.settings.voice)||this.voices.find(v=>/Xiaoxiao|Google.*中文|Tingting|普通话|Mandarin/i.test(v.name))||this.voices[0]||null;
+    // Pre-warm: speak a silent utterance so the engine is ready for the first real call.
+    try{ const w=new SpeechSynthesisUtterance(''); w.lang='zh-CN'; w.volume=0; if(this._best)w.voice=this._best; speechSynthesis.speak(w); }catch(e){}
     const sel=$('#setVoice');if(sel&&this.voices.length){sel.innerHTML='<option value="">Auto (best Chinese)</option>'+this.voices.map(v=>`<option value="${esc(v.name)}" ${v.name===S.settings.voice?'selected':''}>${esc(v.name)}</option>`).join('');}},
-  speak(t,rate=0.85){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=rate;
-    const v=this.voices.find(v=>v.name===S.settings.voice)||this.voices.find(v=>/Xiaoxiao|Google.*中文|Tingting|普通话/i.test(v.name))||this.voices[0];
-    if(v)u.voice=v;speechSynthesis.speak(u);}catch(e){}}
+  speak(t,rate=0.85){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=rate;u.volume=1.0;
+    if(this._best)u.voice=this._best; speechSynthesis.speak(u);}catch(e){}}
 };
 if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>TTS.load();
 function sayWord(zh,key){ if(key&&Player.play(key))return; TTS.speak(zh); }
@@ -1190,7 +1191,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
     const after=()=>{ this.speaking=false; if(this.ended)return; if(demo) this._aiDown(); else this.listen(); };
     this._speak(d.zh, after); },
   _speak(zh,after){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(zh); u.lang='zh-CN'; u.rate=(this.level===1?0.78:0.86)*(S.settings.speed||1);
-      const v=TTS.voices.find(v=>v.name===S.settings.voice)||TTS.voices.find(v=>/Xiaoxiao|Google.*中文|Tingting|Mandarin/i.test(v.name))||TTS.voices[0]; if(v)u.voice=v;
+      if(TTS._best)u.voice=TTS._best;
       let done=false; const fin=()=>{ if(done)return; done=true; after&&after(); }; u.onend=fin; u.onerror=fin;
       speechSynthesis.speak(u); setTimeout(fin, 1400+zh.length*430); }catch(e){ after&&after(); } },
   _aiDown(){ this.busy=false; this._color('idle');
@@ -1289,10 +1290,9 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
   close(done){ const bg=$('#onboardBg'); if(bg)bg.hidden=true;
     if(done && !S.onboarded){ S.onboarded=true; S.xp=(S.xp||0)+25; save(); toast('🎉 +25 XP — welcome to JiaYou!'); checkBadges(); Track.ev('onboard_done',{path:this.path,score:this.score}); }
     try{ paintHome(); paintProfile(); paintLessons(); }catch(e){} },
-  // Robust TTS: don't cancel mid-word; wait for the engine to be ready.
   sayLoud(z){ if(this._speaking)return; this._speaking=true;
-    try{ const u=new SpeechSynthesisUtterance(z); u.lang='zh-CN'; u.rate=0.72; u.volume=1.0;
-      const v=TTS.voices.find(v=>/Xiaoxiao|Google.*中文|Tingting|Mandarin/i.test(v.name))||TTS.voices[0]; if(v)u.voice=v;
+    try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(z); u.lang='zh-CN'; u.rate=0.72; u.volume=1.0;
+      if(TTS._best)u.voice=TTS._best;
       u.onend=()=>{this._speaking=false;}; u.onerror=()=>{this._speaking=false;};
       speechSynthesis.speak(u); setTimeout(()=>{this._speaking=false;},3000);
     }catch(e){ this._speaking=false; } },

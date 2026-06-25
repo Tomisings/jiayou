@@ -1231,36 +1231,87 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
   clearHistory(){ Hist.clear(); this._renderHistory(); this._renderHistList(); toast('History cleared'); }
 };;
 
-/* ---------- onboarding primer (first run) ---------- */
-const Onboard={ step:0,
-  TONES:[{z:'妈',p:'mā',e:'mother',d:'1st · high & flat'},{z:'麻',p:'má',e:'hemp',d:'2nd · rising'},{z:'马',p:'mǎ',e:'horse',d:'3rd · dip, then rise'},{z:'骂',p:'mà',e:'scold',d:'4th · sharp fall'}],
-  PHR:[{z:'你好',p:'nǐ hǎo',e:'Hello'},{z:'谢谢',p:'xièxie',e:'Thank you'},{z:'对不起',p:'duìbuqǐ',e:'Sorry'},{z:'没关系',p:'méi guānxi',e:"It's okay"},{z:'再见',p:'zàijiàn',e:'Goodbye'},{z:'请问',p:'qǐngwèn',e:'Excuse me…'},{z:'我不懂',p:'wǒ bù dǒng',e:"I don't understand"},{z:'我会说中文',p:'wǒ huì shuō zhōngwén',e:'I can speak Chinese!'}],
-  open(force){ if(!force && S.onboarded) return; this.step=0; const bg=$('#onboardBg'); if(bg){ bg.hidden=false; this.render(); } Track.ev('onboard_open',{force:!!force}); },
+/* ---------- onboarding + placement test ---------- */
+const Onboard={ step:0, qi:0, score:0, path:'', qs:null,
+  // HSK 1 placement questions (8 questions: character meaning, pinyin match, sentence, listening)
+  POOL:[
+    {type:'mean',q:'What does 你好 mean?',a:'Hello',w:['Goodbye','Thank you','Sorry']},
+    {type:'mean',q:'What does 谢谢 mean?',a:'Thank you',w:['Hello','Sorry','Goodbye']},
+    {type:'mean',q:'What does 老师 mean?',a:'Teacher',w:['Student','Doctor','Friend']},
+    {type:'mean',q:'What does 水果 mean?',a:'Fruit',w:['Water','Vegetable','Rice']},
+    {type:'mean',q:'What does 医院 mean?',a:'Hospital',w:['School','Hotel','Restaurant']},
+    {type:'mean',q:'What does 飞机 mean?',a:'Airplane',w:['Train','Taxi','Bus']},
+    {type:'pin',q:'Which character is "chī" (to eat)?',a:'吃',w:['七','茶','车']},
+    {type:'pin',q:'Which character is "shuǐ" (water)?',a:'水',w:['火','木','土']},
+    {type:'pin',q:'Which character is "rén" (person)?',a:'人',w:['大','入','八']},
+    {type:'pin',q:'Which character is "xuéshēng" (student)?',a:'学生',w:['先生','医生','老师']},
+    {type:'sent',q:'What does this sentence mean?<br><span class="ob-zh han">我想喝茶。</span>',a:'I want to drink tea.',w:['I want to eat rice.','I like coffee.','I can speak Chinese.']},
+    {type:'sent',q:'What does this sentence mean?<br><span class="ob-zh han">今天天气很好。</span>',a:'The weather is nice today.',w:['Today is Monday.','I am very happy today.','It is very cold today.']},
+    {type:'sent',q:'What does this sentence mean?<br><span class="ob-zh han">她是我的朋友。</span>',a:'She is my friend.',w:['She is my teacher.','She is my mother.','She is my classmate.']},
+    {type:'sent',q:'What does this sentence mean?<br><span class="ob-zh han">我在学校学习。</span>',a:'I study at school.',w:['I work at school.','I live at school.','I eat at school.']},
+    {type:'listen',q:'Listen and pick the correct meaning.',zh:'你叫什么名字？',a:'What is your name?',w:['How old are you?','Where are you from?','How are you?']},
+    {type:'listen',q:'Listen and pick the correct meaning.',zh:'这个多少钱？',a:'How much does this cost?',w:['What is this?','Where is this?','Do you have this?']},
+  ],
+  TONES:[{z:'妈',p:'mā',e:'mother',d:'1st tone — high & flat ‾'},{z:'麻',p:'má',e:'hemp',d:'2nd tone — rising /'},{z:'马',p:'mǎ',e:'horse',d:'3rd tone — dip then rise ∨'},{z:'骂',p:'mà',e:'scold',d:'4th tone — sharp fall \\'}],
+  PHR:[{z:'你好',p:'nǐ hǎo',e:'Hello'},{z:'谢谢',p:'xiè xie',e:'Thank you'},{z:'对不起',p:'duì bu qǐ',e:'Sorry'},{z:'没关系',p:'méi guān xi',e:"It's okay"},{z:'再见',p:'zài jiàn',e:'Goodbye'},{z:'多少钱',p:'duō shao qián',e:'How much?'},{z:'我不懂',p:'wǒ bù dǒng',e:"I don't understand"},{z:'加油',p:'jiā yóu',e:'You can do it!'}],
+  open(force){ if(!force && S.onboarded) return; this.step=0; this.qi=0; this.score=0; this.path=''; this.qs=null;
+    const bg=$('#onboardBg'); if(bg){ bg.hidden=false; this.render(); } Track.ev('onboard_open',{force:!!force}); },
   close(done){ const bg=$('#onboardBg'); if(bg)bg.hidden=true;
-    if(done){ if(!S.onboarded){ S.onboarded=true; S.xp=(S.xp||0)+20; save(); toast('🎉 +20 XP — welcome to JiaYou!'); checkBadges(); } Track.ev('onboard_done'); }
-    try{ paintHome(); paintProfile(); }catch(e){} },
-  place(p){ S.placement=p; save(); Track.ev('onboard_place',{p}); this.go(1); },
+    if(done && !S.onboarded){ S.onboarded=true; S.xp=(S.xp||0)+25; save(); toast('🎉 +25 XP — welcome to JiaYou!'); checkBadges(); Track.ev('onboard_done',{path:this.path,score:this.score}); }
+    try{ paintHome(); paintProfile(); paintLessons(); }catch(e){} },
   say(z){ try{ TTS.speak(z); }catch(e){} },
+  sayLoud(z){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(z); u.lang='zh-CN'; u.rate=0.75; u.volume=1.0;
+    const v=TTS.voices.find(v=>/Xiaoxiao|Google.*中文|Tingting|Mandarin/i.test(v.name))||TTS.voices[0]; if(v)u.voice=v; speechSynthesis.speak(u); }catch(e){} },
+  shuffle(arr){ const a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; },
+  pickQs(){ this.qs=this.shuffle(this.POOL).slice(0,8); },
   go(s){ this.step=s; this.render(); },
-  render(){ const c=$('#onboardCard'); if(!c)return; const st=this.step;
-    const dots=[0,1,2,3].map(i=>`<i class="${i===st?'on':''}"></i>`).join('');
-    const skip=`<div class="ob-skip"><button onclick="Onboard.close(false)">Skip</button></div>`;
-    if(st===0){ c.innerHTML=`${skip}<div class="ob-mark han">加油</div><h2>Welcome! 欢迎</h2>
-      <p class="ob-sub">Learn to speak Mandarin (HSK 1–2) in small, fun steps. First — how much Chinese do you know?</p>
-      <div class="ob-choices"><button class="btn black lg" onclick="Onboard.place('new')">I'm brand new</button>
-        <button class="btn ghost lg" onclick="Onboard.place('some')">I know a little</button></div><div class="ob-dots">${dots}</div>`; }
-    else if(st===1){ c.innerHTML=`${skip}<h2>The 4 tones</h2>
-      <p class="ob-sub">Same sound, different tone, different meaning. Tap each to hear it.</p>
-      <div class="ob-tones">${this.TONES.map(t=>`<button class="ob-tone" onclick="Onboard.say('${t.z}')"><span class="z han">${t.z}</span><span class="p">${t.p}</span><span class="e">${t.e}</span><span class="d">${t.d}</span></button>`).join('')}</div>
-      <button class="btn black lg" onclick="Onboard.go(2)">Got it →</button><div class="ob-dots">${dots}</div>`; }
-    else if(st===2){ c.innerHTML=`${skip}<h2>Say these today</h2>
-      <p class="ob-sub">8 phrases that get you a long way. Tap to hear, then say them aloud.</p>
-      <div class="ob-phrases">${this.PHR.map(p=>`<button class="ob-phr" onclick="Onboard.say('${p.z}')"><span class="z han">${p.z}</span><span class="p">${p.p}</span><span class="e">${p.e}</span><span class="spk">${I.spk}</span></button>`).join('')}</div>
-      <button class="btn black lg" onclick="Onboard.go(3)">Next →</button><div class="ob-dots">${dots}</div>`; }
-    else { c.innerHTML=`<div class="ob-mark han">你会说中文了！</div><h2>You can already speak Chinese! 🎉</h2>
-      <p class="ob-sub">You just learned the tones and 8 real phrases. Keep going with lessons, missions, and the AI tutor.</p>
+  answer(pick){ const q=this.qs[this.qi]; const correct=(pick===q.a); if(correct)this.score++;
+    $$('#onboardCard .ob-opt').forEach(b=>{ b.disabled=true;
+      if(b.textContent===q.a) b.classList.add('correct');
+      else if(b.textContent===pick && !correct) b.classList.add('wrong'); });
+    setTimeout(()=>{ this.qi++; if(this.qi>=this.qs.length) this.showResult(); else this.renderQ(); },correct?600:1200); },
+  showResult(){ const pass=this.score>=6; const c=$('#onboardCard'); if(!c)return;
+    if(pass){ setLevel(2); }
+    Track.ev('placement_result',{score:this.score,total:this.qs.length,pass});
+    c.innerHTML=`<div class="ob-mark han">${pass?'太棒了！':'加油！'}</div>
+      <h2>${pass?'Level 2 unlocked!':'Start with Level 1'}</h2>
+      <p class="ob-sub">${pass
+        ?'You scored <b>'+this.score+'/'+this.qs.length+'</b> — you already know HSK 1 basics! You can access both Level 1 and Level 2 content.'
+        :'You scored <b>'+this.score+'/'+this.qs.length+'</b> — no worries, everyone starts somewhere! Level 1 will teach you everything step by step.'}</p>
+      <div class="ob-result-badge">${pass?'🏅':'🌱'}</div>
       <button class="btn black lg" onclick="Onboard.close(true);go('lessons')">Start learning →</button>
-      <button class="btn ghost" onclick="Onboard.close(true);go('aitalk')">Try the AI Tutor</button><div class="ob-dots">${dots}</div>`; } } };
+      <button class="btn ghost" onclick="Onboard.close(true);go('aitalk')">Try the AI Tutor</button>`; },
+  renderQ(){ const c=$('#onboardCard'); if(!c||!this.qs)return;
+    const q=this.qs[this.qi]; const opts=this.shuffle([q.a,...q.w]);
+    const progress=`<div class="ob-prog"><span>${this.qi+1}/${this.qs.length}</span><div class="ob-bar"><i style="width:${(this.qi/this.qs.length)*100}%"></i></div><span>${this.score} ✓</span></div>`;
+    let extra='';
+    if(q.type==='listen') extra=`<button class="btn ghost ob-listen" onclick="Onboard.sayLoud('${esc(q.zh)}')">🔊 Play audio</button>`;
+    c.innerHTML=`${progress}<div class="ob-qtype">${({mean:'Character meaning',pin:'Pinyin match',sent:'Sentence comprehension',listen:'Listening'})[q.type]}</div>
+      <h2 class="ob-question">${q.q}</h2>${extra}
+      <div class="ob-opts">${opts.map(o=>`<button class="ob-opt" onclick="Onboard.answer('${esc(o)}')">${esc(o)}</button>`).join('')}</div>`;
+    if(q.type==='listen') setTimeout(()=>this.sayLoud(q.zh),400); },
+  render(){ const c=$('#onboardCard'); if(!c)return; const st=this.step;
+    if(st===0){ c.innerHTML=`<div class="ob-skip"><button onclick="Onboard.close(false)">Skip</button></div>
+      <div class="ob-mark han">加油</div><h2>Welcome to JiaYou! 欢迎</h2>
+      <p class="ob-sub">Learn Mandarin Chinese (HSK 1–2) in small, fun steps with lessons, AI tutoring, and missions.</p>
+      <p class="ob-sub"><b>How much Chinese do you know?</b></p>
+      <div class="ob-choices">
+        <button class="btn black lg" onclick="Onboard.path='new';Onboard.go(1)">I'm brand new to Chinese</button>
+        <button class="btn ghost lg" onclick="Onboard.path='test';Onboard.pickQs();Onboard.go(3)">I know some — test me!</button>
+      </div>`; }
+    else if(st===1){ c.innerHTML=`<div class="ob-skip"><button onclick="Onboard.go(2)">Skip →</button></div>
+      <h2>The 4 tones of Mandarin</h2>
+      <p class="ob-sub">The same syllable "ma" means 4 different things depending on the tone. <b>Tap each to hear it loud:</b></p>
+      <div class="ob-tones">${this.TONES.map(t=>`<button class="ob-tone" onclick="Onboard.sayLoud('${t.z}')">
+        <span class="z han">${t.z}</span><span class="p">${t.p}</span><span class="e">${t.e}</span><span class="d">${t.d}</span></button>`).join('')}</div>
+      <button class="btn black lg" onclick="Onboard.go(2)">Next: survival phrases →</button>`; }
+    else if(st===2){ c.innerHTML=`<div class="ob-skip"><button onclick="Onboard.showResult()">Skip →</button></div>
+      <h2>8 survival phrases</h2>
+      <p class="ob-sub">These will carry you far. <b>Tap to hear, then say them aloud:</b></p>
+      <div class="ob-phrases">${this.PHR.map(p=>`<button class="ob-phr" onclick="Onboard.sayLoud('${p.z}')">
+        <span class="z han">${p.z}</span><span class="p">${p.p}</span><span class="e">${p.e}</span><span class="spk">${I.spk}</span></button>`).join('')}</div>
+      <button class="btn black lg" onclick="Onboard.showResult()">Finish →</button>`; }
+    else if(st===3){ this.renderQ(); } } };
 
 /* ---------- boot ---------- */
 protectStreak(); checkBadges(true);

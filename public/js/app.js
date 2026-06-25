@@ -160,18 +160,18 @@ function bumpActivity(type){const d=todayKey();S.activity[d]=S.activity[d]||{n:0
 /* ---------- achievements / badges ---------- */
 const didActivity=t=>S.activity&&Object.values(S.activity).some(d=>d.t&&d.t[t]);
 const BADGES=[
-  {id:'first',  e:'🌱', t:'First steps',        d:'Practise your first word',  ok:()=>wordsPracticed()>=1},
-  {id:'words25',e:'📚', t:'Word collector',     d:'Practise 25 words',         ok:()=>wordsPracticed()>=25},
-  {id:'words100',e:'🧠',t:'Vocabulary master',  d:'Practise 100 words',        ok:()=>wordsPracticed()>=100},
-  {id:'streak3',e:'🔥', t:'On a roll',          d:'3-day streak',              ok:()=>streak()>=3},
-  {id:'streak7',e:'⚡', t:'Unstoppable',        d:'7-day streak',              ok:()=>streak()>=7},
-  {id:'streak30',e:'🏆',t:'Dedicated',          d:'30-day streak',             ok:()=>streak()>=30},
-  {id:'lvl5',   e:'⭐', t:'Rising star',        d:'Reach Level 5',             ok:()=>xpLevel(S.xp)>=5},
-  {id:'lvl10',  e:'🌟', t:'Pro learner',        d:'Reach Level 10',            ok:()=>xpLevel(S.xp)>=10},
-  {id:'talk',   e:'🗣️', t:'First conversation', d:'Talk with the AI tutor',    ok:()=>didActivity('aitutor')},
-  {id:'roleplay',e:'🎭',t:'Role player',        d:'Finish a roleplay',         ok:()=>didActivity('roleplay')},
-  {id:'quests', e:'🎯', t:'Quest master',       d:'Finish all daily quests',   ok:()=>!!S.questBonus},
-  {id:'write',  e:'✍️', t:'Calligrapher',       d:'Write a character',         ok:()=>didActivity('write')},
+  {id:'first',  s:'bdg-sprout', e:'🌱', t:'First steps',        d:'Practise your first word',  ok:()=>wordsPracticed()>=1},
+  {id:'words25',s:'bdg-books',  e:'📚', t:'Word collector',     d:'Practise 25 words',         ok:()=>wordsPracticed()>=25},
+  {id:'words100',s:'bdg-brain', e:'🧠', t:'Vocabulary master',  d:'Practise 100 words',        ok:()=>wordsPracticed()>=100},
+  {id:'streak3',s:'bdg-flame',  e:'🔥', t:'On a roll',          d:'3-day streak',              ok:()=>streak()>=3},
+  {id:'streak7',s:'bdg-bolt',   e:'⚡', t:'Unstoppable',        d:'7-day streak',              ok:()=>streak()>=7},
+  {id:'streak30',s:'bdg-trophy',e:'🏆', t:'Dedicated',          d:'30-day streak',             ok:()=>streak()>=30},
+  {id:'lvl5',   s:'bdg-star',   e:'⭐', t:'Rising star',        d:'Reach Level 5',             ok:()=>xpLevel(S.xp)>=5},
+  {id:'lvl10',  s:'bdg-sparkle',e:'🌟', t:'Pro learner',        d:'Reach Level 10',            ok:()=>xpLevel(S.xp)>=10},
+  {id:'talk',   s:'bdg-speech', e:'🗣️', t:'First conversation', d:'Talk with the AI tutor',    ok:()=>didActivity('aitutor')},
+  {id:'roleplay',s:'bdg-masks', e:'🎭', t:'Role player',        d:'Finish a roleplay',         ok:()=>didActivity('roleplay')},
+  {id:'quests', s:'bdg-target', e:'🎯', t:'Quest master',       d:'Finish all daily quests',   ok:()=>!!S.questBonus},
+  {id:'write',  s:'bdg-brush',  e:'✍️', t:'Calligrapher',       d:'Write a character',         ok:()=>didActivity('write')},
 ];
 function checkBadges(silent){ S.badges=S.badges||[]; const fresh=[];
   for(const b of BADGES){ if(!S.badges.includes(b.id)){ try{ if(b.ok()){ S.badges.push(b.id); fresh.push(b); } }catch(e){} } }
@@ -729,9 +729,9 @@ function paintProfile(){ $('#pStreak').textContent=streak();
     :`<div style="display:flex;flex-direction:column;gap:9px">
        <button class="btn black" onclick="Cloud.google()">Continue with Google</button>
        <div class="note" style="text-align:center">Sign in to sync your progress across devices — guest mode needs nothing.</div></div>`;
-  const bel=$('#badges'); if(bel){ checkBadges(true); const got=S.badges||[];
-    bel.innerHTML=BADGES.map(b=>{const u=got.includes(b.id);
-      return `<div class="badge${u?' got':''}"><span class="be">${b.e}</span><span class="bt">${esc(b.t)}</span><span class="bd">${u?'Unlocked':esc(b.d)}</span></div>`;}).join('')
+  const bel=$('#badges'); if(bel){ checkBadges(true); const got=S.badges||[]; const SVG=window.BADGE_SVG||{};
+    bel.innerHTML=BADGES.map(b=>{const u=got.includes(b.id); const icon=SVG[b.s]?`<span class="bsvg">${SVG[b.s]}</span>`:`<span class="be">${b.e}</span>`;
+      return `<div class="badge${u?' got':''}">${icon}<span class="bt">${esc(b.t)}</span><span class="bd">${u?'Unlocked':esc(b.d)}</span></div>`;}).join('')
       +`<div class="badge-note">🧊 ${S.freezes||0} streak freeze${(S.freezes||0)===1?'':'s'} available · protects a missed day</div>`; }
   const pf=S.profile||{}; if($('#pfName'))$('#pfName').value=pf.cname||''; if($('#pfCountry'))$('#pfCountry').value=pf.country||''; if($('#pfAbout'))$('#pfAbout').value=pf.about||'';
   $('#setPy').checked=!!S.settings.py; $('#setEn').checked=!!S.settings.en; $('#setSpeed').value=String(S.settings.speed||1);

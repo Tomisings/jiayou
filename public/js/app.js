@@ -184,7 +184,9 @@ function checkBadges(silent){ S.badges=S.badges||[]; const fresh=[];
 let _lbT=null;
 function pushLeaderboard(){ if(!Cloud.sb||!Cloud.user)return; clearTimeout(_lbT);
   _lbT=setTimeout(async()=>{ try{ const u=Cloud.user; const k=weekKey(); const wxp=(S.wk&&S.wk.k===k)?S.wk.xp:0;
-    await Cloud.sb.from('leaderboard').upsert({user_id:u.id,name:S.name||(u.email||'Learner'),avatar:(u.user_metadata||{}).avatar_url||'',xp:S.xp||0,week:k,week_xp:wxp,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+    // Show only a first name on the public board — never an email.
+    const dn=(S.name&&!S.name.includes('@'))?S.name.trim().split(/\s+/)[0]:'Learner';
+    await Cloud.sb.from('leaderboard').upsert({user_id:u.id,name:dn,avatar:(u.user_metadata||{}).avatar_url||'',xp:S.xp||0,week:k,week_xp:wxp,updated_at:new Date().toISOString()},{onConflict:'user_id'});
   }catch(e){} },1500); }
 const dayOK=k=>{const a=S.activity[k];return !!(a&&(a.n>0||a.frozen));};
 function streak(){let n=0;const day=864e5;let t=new Date();if(!dayOK(todayKey()))t=new Date(Date.now()-day);

@@ -882,9 +882,15 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
     this._wire(); this.closeHistory(); this._showChooser(true); this._color('idle');
     $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; this._setBadge(null); this._startWave(); this._renderHistory();
     const signedIn=!!Cloud.user;
-    $('#atNote').innerHTML = signedIn ? 'Free voice tutor: 10 minutes a day. Just talk — it listens and replies.'
-      : 'Sign in to use the AI Tutor (free — 10 minutes a day).';
-    const st=$('#atStart'); if(st){ st.disabled=!signedIn; st.style.opacity=signedIn?'':'.5'; } },
+    if(signedIn){
+      $('#atNote').innerHTML='Free voice tutor: 10 minutes a day. Just talk — it listens and replies.';
+      const st=$('#atStart'); if(st){st.disabled=false;st.style.opacity='';st.style.display='';}
+      const gb=$('#atGuestBanner'); if(gb)gb.style.display='none';
+    } else {
+      $('#atNote').innerHTML='';
+      const st=$('#atStart'); if(st){st.disabled=true;st.style.display='none';}
+      const gb=$('#atGuestBanner'); if(gb)gb.style.display='';
+    } },
   _wire(){ if(this._wired)return; this._wired=true;
     $('#atBack').onclick=()=>this.close(); $('#atEnd').onclick=()=>this.close();
     $('#atCapToggle').onclick=()=>$('#v-aitalk').classList.toggle('nocaps');

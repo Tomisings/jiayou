@@ -111,10 +111,12 @@ export async function POST(req: NextRequest) {
   const clean = (s: any, n: number) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim().slice(0, n) : '');
   const p = body?.profile && typeof body.profile === 'object' ? body.profile : {};
   const profile = { cname: clean(p.cname, 40), country: clean(p.country, 50), about: clean(p.about, 120) };
+  const mission = typeof body?.mission === 'string' ? body.mission.slice(0, 800) : '';
 
   const expire = new Date(Date.now() + 30 * 60 * 1000).toISOString();          // token valid 30 min
   const newSessionExpire = new Date(Date.now() + 2 * 60 * 1000).toISOString(); // must start session within 2 min
-  const sys = tutorSystem(topic, level, vocab, englishHelp, memory, profile);
+  let sys = tutorSystem(topic, level, vocab, englishHelp, memory, profile);
+  if (mission) sys += '\n\n' + mission;
 
   let lastErr: any = null;
   // Try each key (sticky-first), and within a key each model, until one mints.

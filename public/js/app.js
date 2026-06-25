@@ -212,7 +212,7 @@ function paintTopNote(){ const el=$('#tbNote'); if(!el)return; const nx=nextLess
   el.innerHTML='<b>'+streak()+'</b>&nbsp;day streak <span class="dotsep"></span> Level '+curLevel()+' · Lesson '+(nx?nx.lesson:1); }
 
 /* ---------- nav ---------- */
-const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['missions','Missions','target'],['aitalk','AI Tutor','talk'],['practice','Practice','chat'],['words','Words','cards'],['dict','Dictionary','dict'],['write','Writing','pen'],['game','Complete','puzzle'],['profile','Profile','user']];
+const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['aitalk','AI Tutor','talk'],['practice','Practice','chat'],['words','Words','cards'],['dict','Dictionary','dict'],['write','Writing','pen'],['game','Complete','puzzle'],['profile','Profile','user']];
 function buildNav(){ const mk=NAV.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
   $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mk; }
 let RET='home';
@@ -220,7 +220,7 @@ function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v}); 
   if(v!=='aitalk' && window.AITalk) AITalk.close();
   $$('.view').forEach(x=>x.classList.remove('on')); $('#v-'+view).classList.add('on');
   $$('#menuD button,#menuM button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  if(view==='home'){paintHome();paintLeaderboard();} if(view==='lessons')paintLessons(); if(view==='missions')paintMissions(); if(view==='practice')paintLib(); if(view==='words')paintReviewHome(); if(view==='write')HZ.ensure(); if(view==='game')GAME.ensure(); if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
+  if(view==='home'){paintHome();paintLeaderboard();} if(view==='lessons')paintLessons(); if(view==='practice')paintLib(); if(view==='words')paintReviewHome(); if(view==='write')HZ.ensure(); if(view==='game')GAME.ensure(); if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
   if(v==='dict')wTab('dict'); else if(v==='words')wTab('rev');
   window.scrollTo({top:0}); }
 
@@ -276,7 +276,10 @@ async function paintLeaderboard(){ const el=$('#lboard'); if(!el)return;
       <span class="lb-xp">${r.week_xp} XP</span></div>`).join('');
   }catch(e){ el.innerHTML='<div class="lb-empty">Leaderboard unavailable right now.</div>'; } }
 function isLessonUnlocked(l){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===l.id);
-  if(i<=0)return true; return !!S.doneScen[ll[i-1].id]; }
+  if(i<=0)return true;
+  // If switching to level 2 and all level 1 lessons are done (placement pass), unlock lesson 1
+  if(l.level===2 && i===0){ const h1=LESSONS.filter(x=>x.level===1); return h1.every(x=>S.doneScen[x.id]); }
+  return !!S.doneScen[ll[i-1].id]; }
 function lessonLocked(prevNum){ toast('🔒 Finish Lesson '+prevNum+' first to unlock this one.'); }
 function lessonCard(l){ const done=S.doneScen[l.id];
   if(!isLessonUnlocked(l)){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===l.id); const prev=ll[i-1];
@@ -851,7 +854,7 @@ const Hist={ KEY:'jy_ait_sessions', MEM:'jy_ait_memory',
   memory(){ return store.getItem(this.MEM)||''; },
   setMemory(m){ if(m) store.setItem(this.MEM,String(m).slice(0,600)); } };
 
-const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
+const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'free', lessonId:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
   TOPICS:[['free','✨ Free chat'],['greet','👋 Greetings'],['family','👨‍👩‍👧 Family'],['food','🍏 Food & drink'],['shop','🛍️ Shopping'],['way','📍 Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
     this.ptt = S.settings.ptt!==false; // default push-to-talk
@@ -883,9 +886,19 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     $$('#atTopics .at-topic').forEach(b=>b.onclick=()=>{ this.topic=b.dataset.t; $$('#atTopics .at-topic').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atLevelSeg button').forEach(b=>b.onclick=()=>{ this.level=+b.dataset.lv; $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atEngSeg button').forEach(b=>b.onclick=()=>{ this.englishHelp=b.dataset.en==='1'; $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
+    $$('#atModeSeg button').forEach(b=>b.onclick=()=>{ this.talkMode=b.dataset.mode; $$('#atModeSeg button').forEach(x=>x.classList.toggle('on',x===b));
+      const lr=$('#atLessonRow'),tp=$('#atTopics'); if(lr)lr.style.display=this.talkMode==='mission'?'flex':'none'; if(tp)tp.style.display=this.talkMode==='free'?'flex':'none';
+      if(this.talkMode==='mission') this._fillLessons(); });
+    const ls=$('#atLessonSel'); if(ls) ls.onchange=()=>{this.lessonId=ls.value;};
     const hb=$('#atHistBack'),hc=$('#atHistClose'); if(hb)hb.onclick=()=>this._renderHistList(); if(hc)hc.onclick=()=>this.closeHistory(); },
+  _fillLessons(){ const sel=$('#atLessonSel'); if(!sel)return; const ll=LESSONS.filter(l=>l.level===this.level&&isLessonUnlocked(l));
+    sel.innerHTML=ll.map(l=>`<option value="${l.id}">L${l.lesson}: ${esc(l.title.en)}</option>`).join('');
+    if(ll.length) this.lessonId=sel.value; },
   _showChooser(b){ $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.lv===this.level));
     $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',(x.dataset.en==='1')===this.englishHelp));
+    $$('#atModeSeg button').forEach(x=>x.classList.toggle('on',x.dataset.mode===this.talkMode));
+    const lr=$('#atLessonRow'),tp=$('#atTopics'); if(lr)lr.style.display=this.talkMode==='mission'?'flex':'none'; if(tp)tp.style.display=this.talkMode==='free'?'flex':'none';
+    if(this.talkMode==='mission') this._fillLessons();
     $('#atChooser').style.display=b?'':'none'; $('#atLive').style.display=b?'none':'flex'; },
   _setBadge(mode){ const el=$('#atBadge'); if(!el)return;
     if(mode==='live'){ el.hidden=false; el.className='at-badge live'; el.textContent='● Live'; }
@@ -960,6 +973,10 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     this._failed=false; this.mode=null; this._aiText=''; this._userText=''; this._micLvl=0; this._outLvl=0; this._turnPending=false; this._turnId=0;
     this._resumeHandle=null; this._reconnecting=false; this._reconnects=0; this._log=[];
     this._admin=false; this._remaining=null; this._reportedSec=0; this._usedStart=0; clearInterval(this._usageTimer);
+    // Resolve mission lesson words if in mission mode
+    this._missionLesson=null; this._missionWords=[];
+    if(this.talkMode==='mission'&&this.lessonId){ const ls=findUnit(this.lessonId);
+      if(ls){ this._missionLesson=ls; this._missionWords=(ls.words||[]).map(w=>w.zh); } }
     $('#atMic').classList.remove('muted'); $('#atUser').hidden=true; $('#atAi').innerHTML=''; $('#atNote').textContent='';
     $('#atTypeRow').style.display='none';
     // Create + unlock the AudioContext NOW, inside the user-gesture (the Start tap),
@@ -991,7 +1008,10 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
       await this._ensureRunning();
       if(this.ended)return this.close();
       // Kick off: ask the tutor to greet first.
-      try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:'(Begin the lesson) Greet me warmly in simple Mandarin and ask one short opening question about the topic.'}]}], turnComplete:true}); }catch(e){}
+      const greet=this.talkMode==='mission'&&this._missionLesson
+        ?`(Begin a mission lesson) The learner is practising Lesson ${this._missionLesson.lesson}: ${this._missionLesson.title.en}. Greet them and start a conversation that naturally uses the target words from this lesson. Ask one short question to begin.`
+        :'(Begin the lesson) Greet me warmly in simple Mandarin and ask one short opening question about the topic.';
+      try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:greet}]}], turnComplete:true}); }catch(e){}
       this._setBadge('live'); this.listening=true; this._color('thinking');
       Track.ev('ai_tutor_start',{topic:this.topic,level:this.level,ptt:this.ptt});
       this._startUsageTimer();
@@ -1018,13 +1038,20 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
     $('#atStatus').textContent='Daily limit reached'; $('#atUser').hidden=true;
     $('#atAi').innerHTML='<span class="ai-zh han">明天见！</span><span class="ai-py">míngtiān jiàn!</span><span class="ai-en">You\'ve used your 10 free minutes of AI Tutor today. It resets tomorrow — see you then!</span>'; },
   // The HSK words the learner is studying — sent so the tutor grounds in their vocab.
-  _vocab(){ try{ const all=(window.HSK&&HSK.words)?HSK.words:[]; const seen={},out=[];
+  _vocab(){ try{
+    // In mission mode, focus on the lesson's new words
+    if(this.talkMode==='mission'&&this._missionWords&&this._missionWords.length) return this._missionWords;
+    const all=(window.HSK&&HSK.words)?HSK.words:[]; const seen={},out=[];
     for(const w of all){ if(!w.w)continue; if(this.level===1&&(w.lv||w.h)!==1)continue; if(!seen[w.w]){ seen[w.w]=1; out.push(w.w); } }
     return out.slice(0,400); }catch(e){ return []; } },
+  _missionContext(){ if(this.talkMode!=='mission'||!this._missionLesson)return '';
+    const l=this._missionLesson; const wds=(l.words||[]).map(w=>w.zh+' ('+w.py+') '+w.en).join(', ');
+    return 'MISSION MODE — Lesson '+l.lesson+': '+l.title.en+'. The learner must practise these new words in conversation: '+wds+'. Steer the conversation to use each word. After 5-6 turns, tell the learner they did well and which words they used.'; },
   // Mint a token + open a Live session. resumeHandle != null reconnects; attempt
   // shifts which Gemini key/project is used (for connect-time failover).
   async _openSession(resumeHandle,attempt){
-    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp,memory:Hist.memory(),profile:(S.profile||{}),ptt:this.ptt,attempt:attempt||0})});
+    const mc=this._missionContext();
+    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp,memory:Hist.memory(),profile:(S.profile||{}),ptt:this.ptt,mission:mc||undefined,attempt:attempt||0})});
     if(r.status===403){ const e=new Error('quota'); e.quota=true; throw e; }
     if(!r.ok) throw new Error('token '+r.status);
     const j=await r.json(); const token=j.token, model=j.model;
@@ -1232,8 +1259,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, hist:[], _log
 };;
 
 /* ---------- onboarding + placement test ---------- */
-const Onboard={ step:0, qi:0, score:0, path:'', qs:null,
-  // HSK 1 placement questions (8 questions: character meaning, pinyin match, sentence, listening)
+const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
   POOL:[
     {type:'mean',q:'What does 你好 mean?',a:'Hello',w:['Goodbye','Thank you','Sorry']},
     {type:'mean',q:'What does 谢谢 mean?',a:'Thank you',w:['Hello','Sorry','Goodbye']},
@@ -1241,16 +1267,20 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null,
     {type:'mean',q:'What does 水果 mean?',a:'Fruit',w:['Water','Vegetable','Rice']},
     {type:'mean',q:'What does 医院 mean?',a:'Hospital',w:['School','Hotel','Restaurant']},
     {type:'mean',q:'What does 飞机 mean?',a:'Airplane',w:['Train','Taxi','Bus']},
+    {type:'mean',q:'What does 朋友 mean?',a:'Friend',w:['Family','Classmate','Person']},
     {type:'pin',q:'Which character is "chī" (to eat)?',a:'吃',w:['七','茶','车']},
     {type:'pin',q:'Which character is "shuǐ" (water)?',a:'水',w:['火','木','土']},
     {type:'pin',q:'Which character is "rén" (person)?',a:'人',w:['大','入','八']},
     {type:'pin',q:'Which character is "xuéshēng" (student)?',a:'学生',w:['先生','医生','老师']},
-    {type:'sent',q:'What does this sentence mean?<br><span class="ob-zh han">我想喝茶。</span>',a:'I want to drink tea.',w:['I want to eat rice.','I like coffee.','I can speak Chinese.']},
-    {type:'sent',q:'What does this sentence mean?<br><span class="ob-zh han">今天天气很好。</span>',a:'The weather is nice today.',w:['Today is Monday.','I am very happy today.','It is very cold today.']},
-    {type:'sent',q:'What does this sentence mean?<br><span class="ob-zh han">她是我的朋友。</span>',a:'She is my friend.',w:['She is my teacher.','She is my mother.','She is my classmate.']},
-    {type:'sent',q:'What does this sentence mean?<br><span class="ob-zh han">我在学校学习。</span>',a:'I study at school.',w:['I work at school.','I live at school.','I eat at school.']},
+    {type:'sent',q:'What does this mean?<br><span class="ob-zh han">我想喝茶。</span>',a:'I want to drink tea.',w:['I want to eat rice.','I like coffee.','I can speak Chinese.']},
+    {type:'sent',q:'What does this mean?<br><span class="ob-zh han">今天天气很好。</span>',a:'The weather is nice today.',w:['Today is Monday.','I am very happy.','It is very cold today.']},
+    {type:'sent',q:'What does this mean?<br><span class="ob-zh han">她是我的朋友。</span>',a:'She is my friend.',w:['She is my teacher.','She is my mother.','She is my classmate.']},
+    {type:'sent',q:'What does this mean?<br><span class="ob-zh han">我在学校学习。</span>',a:'I study at school.',w:['I work at school.','I live at school.','I eat at school.']},
     {type:'listen',q:'Listen and pick the correct meaning.',zh:'你叫什么名字？',a:'What is your name?',w:['How old are you?','Where are you from?','How are you?']},
     {type:'listen',q:'Listen and pick the correct meaning.',zh:'这个多少钱？',a:'How much does this cost?',w:['What is this?','Where is this?','Do you have this?']},
+    {type:'listen',q:'Listen and pick the correct meaning.',zh:'我喜欢吃苹果。',a:'I like to eat apples.',w:['I want to buy apples.','I have an apple.','Apples are expensive.']},
+    {type:'speak',q:'Say this in Chinese (tap to start recording):',zh:'你好',e:'Hello',a:'你好'},
+    {type:'speak',q:'Say this in Chinese (tap to start recording):',zh:'谢谢',e:'Thank you',a:'谢谢'},
   ],
   TONES:[{z:'妈',p:'mā',e:'mother',d:'1st tone — high & flat ‾'},{z:'麻',p:'má',e:'hemp',d:'2nd tone — rising /'},{z:'马',p:'mǎ',e:'horse',d:'3rd tone — dip then rise ∨'},{z:'骂',p:'mà',e:'scold',d:'4th tone — sharp fall \\'}],
   PHR:[{z:'你好',p:'nǐ hǎo',e:'Hello'},{z:'谢谢',p:'xiè xie',e:'Thank you'},{z:'对不起',p:'duì bu qǐ',e:'Sorry'},{z:'没关系',p:'méi guān xi',e:"It's okay"},{z:'再见',p:'zài jiàn',e:'Goodbye'},{z:'多少钱',p:'duō shao qián',e:'How much?'},{z:'我不懂',p:'wǒ bù dǒng',e:"I don't understand"},{z:'加油',p:'jiā yóu',e:'You can do it!'}],
@@ -1259,41 +1289,69 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null,
   close(done){ const bg=$('#onboardBg'); if(bg)bg.hidden=true;
     if(done && !S.onboarded){ S.onboarded=true; S.xp=(S.xp||0)+25; save(); toast('🎉 +25 XP — welcome to JiaYou!'); checkBadges(); Track.ev('onboard_done',{path:this.path,score:this.score}); }
     try{ paintHome(); paintProfile(); paintLessons(); }catch(e){} },
-  say(z){ try{ TTS.speak(z); }catch(e){} },
-  sayLoud(z){ try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(z); u.lang='zh-CN'; u.rate=0.75; u.volume=1.0;
-    const v=TTS.voices.find(v=>/Xiaoxiao|Google.*中文|Tingting|Mandarin/i.test(v.name))||TTS.voices[0]; if(v)u.voice=v; speechSynthesis.speak(u); }catch(e){} },
+  // Robust TTS: don't cancel mid-word; wait for the engine to be ready.
+  sayLoud(z){ if(this._speaking)return; this._speaking=true;
+    try{ const u=new SpeechSynthesisUtterance(z); u.lang='zh-CN'; u.rate=0.72; u.volume=1.0;
+      const v=TTS.voices.find(v=>/Xiaoxiao|Google.*中文|Tingting|Mandarin/i.test(v.name))||TTS.voices[0]; if(v)u.voice=v;
+      u.onend=()=>{this._speaking=false;}; u.onerror=()=>{this._speaking=false;};
+      speechSynthesis.speak(u); setTimeout(()=>{this._speaking=false;},3000);
+    }catch(e){ this._speaking=false; } },
   shuffle(arr){ const a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; },
-  pickQs(){ this.qs=this.shuffle(this.POOL).slice(0,8); },
+  pickQs(){ this.qs=this.shuffle(this.POOL).slice(0,10); },
   go(s){ this.step=s; this.render(); },
-  answer(pick){ const q=this.qs[this.qi]; const correct=(pick===q.a); if(correct)this.score++;
+  answer(pick){ if(this._answering)return; this._answering=true;
+    const q=this.qs[this.qi]; const correct=(pick===q.a); if(correct)this.score++;
     $$('#onboardCard .ob-opt').forEach(b=>{ b.disabled=true;
       if(b.textContent===q.a) b.classList.add('correct');
       else if(b.textContent===pick && !correct) b.classList.add('wrong'); });
-    setTimeout(()=>{ this.qi++; if(this.qi>=this.qs.length) this.showResult(); else this.renderQ(); },correct?600:1200); },
-  showResult(){ const pass=this.score>=6; const c=$('#onboardCard'); if(!c)return;
-    if(pass){ setLevel(2); }
-    Track.ev('placement_result',{score:this.score,total:this.qs.length,pass});
-    c.innerHTML=`<div class="ob-mark han">${pass?'太棒了！':'加油！'}</div>
-      <h2>${pass?'Level 2 unlocked!':'Start with Level 1'}</h2>
-      <p class="ob-sub">${pass
-        ?'You scored <b>'+this.score+'/'+this.qs.length+'</b> — you already know HSK 1 basics! You can access both Level 1 and Level 2 content.'
-        :'You scored <b>'+this.score+'/'+this.qs.length+'</b> — no worries, everyone starts somewhere! Level 1 will teach you everything step by step.'}</p>
+    setTimeout(()=>{ this._answering=false; this.qi++; if(this.qi>=this.qs.length) this.showResult(); else this.renderQ(); },correct?700:1400); },
+  // Pronunciation question: use browser STT to check
+  listenSpeak(){ if(!SR){ this.answer(this.qs[this.qi].a); return; }
+    const q=this.qs[this.qi]; const btn=$('#obRecBtn'); if(btn){btn.textContent='🎤 Listening…';btn.disabled=true;}
+    listenOnce(t=>{ const got=(t||'').trim(); const ok=got&&(got.includes(q.a)||q.a.includes(got)||norm(got)===norm(q.a));
+      if(ok){this.score++;} const el=$('#obSpeakFb'); if(el){el.textContent=ok?('✓ You said: '+got):('✗ Heard: '+(got||'nothing')+' — expected '+q.zh); el.className='ob-speak-fb '+(ok?'correct':'wrong');}
+      setTimeout(()=>{ this.qi++; if(this.qi>=this.qs.length)this.showResult(); else this.renderQ(); },1400);
+    },()=>{if(btn){btn.textContent='🎤 Tap to record';btn.disabled=false;}},null); },
+  showResult(){ const total=this.qs?this.qs.length:(this.path==='new'?0:10);
+    const pass=this.path==='test'&&this.score>=7; const c=$('#onboardCard'); if(!c)return;
+    if(pass){ this.unlockAllHSK1(); setLevel(2); }
+    Track.ev('placement_result',{score:this.score,total,pass,path:this.path});
+    const isTest=this.path==='test';
+    c.innerHTML=`<div class="ob-mark han">${pass?'太棒了！':isTest?'加油！':'你会说中文了！'}</div>
+      <h2>${pass?'Level 2 unlocked!':(isTest?'Start with Level 1':'Welcome aboard!')}</h2>
+      <p class="ob-sub">${isTest
+        ?(pass?'You scored <b>'+this.score+'/'+total+'</b> — you already know HSK 1! All HSK 1 lessons are open, and HSK 2 Lesson 1 is unlocked.'
+              :'You scored <b>'+this.score+'/'+total+'</b> — no worries! Level 1 will teach you everything step by step.')
+        :'You just learned the tones and survival phrases — great start! Level 1 lessons are ready for you.'}</p>
       <div class="ob-result-badge">${pass?'🏅':'🌱'}</div>
       <button class="btn black lg" onclick="Onboard.close(true);go('lessons')">Start learning →</button>
       <button class="btn ghost" onclick="Onboard.close(true);go('aitalk')">Try the AI Tutor</button>`; },
+  // When the test is passed: mark all HSK1 lessons as done so they're all unlocked.
+  unlockAllHSK1(){ const h1=LESSONS.filter(l=>l.level===1); h1.forEach(l=>{S.doneScen[l.id]=true;}); save(); },
   renderQ(){ const c=$('#onboardCard'); if(!c||!this.qs)return;
-    const q=this.qs[this.qi]; const opts=this.shuffle([q.a,...q.w]);
-    const progress=`<div class="ob-prog"><span>${this.qi+1}/${this.qs.length}</span><div class="ob-bar"><i style="width:${(this.qi/this.qs.length)*100}%"></i></div><span>${this.score} ✓</span></div>`;
+    const q=this.qs[this.qi]; const total=this.qs.length;
+    const progress=`<div class="ob-prog"><span>${this.qi+1}/${total}</span><div class="ob-bar"><i style="width:${(this.qi/total)*100}%"></i></div><span>${this.score} ✓</span></div>`;
+    const labels={mean:'Character meaning',pin:'Pinyin match',sent:'Sentence comprehension',listen:'Listening',speak:'Pronunciation'};
+    if(q.type==='speak'){
+      c.innerHTML=`${progress}<div class="ob-qtype">${labels[q.type]}</div>
+        <h2 class="ob-question">${q.q}</h2>
+        <div class="ob-speak-target"><span class="ob-zh han" style="font-size:36px">${q.zh}</span><span class="ob-en">${q.e}</span></div>
+        <button class="btn ghost ob-listen" onclick="Onboard.sayLoud('${esc(q.zh)}')">🔊 Hear it first</button>
+        <button class="btn black lg" id="obRecBtn" onclick="Onboard.listenSpeak()">🎤 Tap to record</button>
+        <div id="obSpeakFb" class="ob-speak-fb"></div>
+        <button class="ob-skip-q" onclick="Onboard.qi++;if(Onboard.qi>=Onboard.qs.length)Onboard.showResult();else Onboard.renderQ();">Skip this question</button>`;
+      return; }
     let extra='';
     if(q.type==='listen') extra=`<button class="btn ghost ob-listen" onclick="Onboard.sayLoud('${esc(q.zh)}')">🔊 Play audio</button>`;
-    c.innerHTML=`${progress}<div class="ob-qtype">${({mean:'Character meaning',pin:'Pinyin match',sent:'Sentence comprehension',listen:'Listening'})[q.type]}</div>
+    const opts=this.shuffle([q.a,...q.w]);
+    c.innerHTML=`${progress}<div class="ob-qtype">${labels[q.type]}</div>
       <h2 class="ob-question">${q.q}</h2>${extra}
       <div class="ob-opts">${opts.map(o=>`<button class="ob-opt" onclick="Onboard.answer('${esc(o)}')">${esc(o)}</button>`).join('')}</div>`;
-    if(q.type==='listen') setTimeout(()=>this.sayLoud(q.zh),400); },
+    if(q.type==='listen') setTimeout(()=>this.sayLoud(q.zh),500); },
   render(){ const c=$('#onboardCard'); if(!c)return; const st=this.step;
     if(st===0){ c.innerHTML=`<div class="ob-skip"><button onclick="Onboard.close(false)">Skip</button></div>
       <div class="ob-mark han">加油</div><h2>Welcome to JiaYou! 欢迎</h2>
-      <p class="ob-sub">Learn Mandarin Chinese (HSK 1–2) in small, fun steps with lessons, AI tutoring, and missions.</p>
+      <p class="ob-sub">Learn Mandarin Chinese (HSK 1–2) with lessons, AI tutoring, and conversation missions.</p>
       <p class="ob-sub"><b>How much Chinese do you know?</b></p>
       <div class="ob-choices">
         <button class="btn black lg" onclick="Onboard.path='new';Onboard.go(1)">I'm brand new to Chinese</button>
@@ -1301,16 +1359,16 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null,
       </div>`; }
     else if(st===1){ c.innerHTML=`<div class="ob-skip"><button onclick="Onboard.go(2)">Skip →</button></div>
       <h2>The 4 tones of Mandarin</h2>
-      <p class="ob-sub">The same syllable "ma" means 4 different things depending on the tone. <b>Tap each to hear it loud:</b></p>
+      <p class="ob-sub">The same syllable "ma" means 4 different things depending on the tone. <b>Tap each to hear it:</b></p>
       <div class="ob-tones">${this.TONES.map(t=>`<button class="ob-tone" onclick="Onboard.sayLoud('${t.z}')">
         <span class="z han">${t.z}</span><span class="p">${t.p}</span><span class="e">${t.e}</span><span class="d">${t.d}</span></button>`).join('')}</div>
       <button class="btn black lg" onclick="Onboard.go(2)">Next: survival phrases →</button>`; }
-    else if(st===2){ c.innerHTML=`<div class="ob-skip"><button onclick="Onboard.showResult()">Skip →</button></div>
+    else if(st===2){ c.innerHTML=`<div class="ob-skip"><button onclick="Onboard.close(true)">Skip →</button></div>
       <h2>8 survival phrases</h2>
-      <p class="ob-sub">These will carry you far. <b>Tap to hear, then say them aloud:</b></p>
+      <p class="ob-sub">These will carry you far. <b>Tap to hear, then try saying them:</b></p>
       <div class="ob-phrases">${this.PHR.map(p=>`<button class="ob-phr" onclick="Onboard.sayLoud('${p.z}')">
         <span class="z han">${p.z}</span><span class="p">${p.p}</span><span class="e">${p.e}</span><span class="spk">${I.spk}</span></button>`).join('')}</div>
-      <button class="btn black lg" onclick="Onboard.showResult()">Finish →</button>`; }
+      <button class="btn black lg" onclick="Onboard.showResult()">I'm ready — start learning →</button>`; }
     else if(st===3){ this.renderQ(); } } };
 
 /* ---------- boot ---------- */

@@ -416,6 +416,12 @@ nav.mobnav{display:none}
 .ob-result-badge{font-size:48px;margin:8px 0}
 [data-theme="dark"] .ob-opt.correct{background:#1a3a28;color:#74e3a6}
 [data-theme="dark"] .ob-opt.wrong{background:#3a1a1a;color:#f5a0a0}
+.ob-speak-target{display:flex;flex-direction:column;align-items:center;gap:4px;margin:10px 0 14px}
+.ob-speak-target .ob-en{color:var(--mut);font-size:14px}
+.ob-speak-fb{text-align:center;margin-top:10px;font-weight:600;font-size:14px;min-height:20px}
+.ob-speak-fb.correct{color:#2f8f5e}
+.ob-speak-fb.wrong{color:#e5484d}
+.ob-skip-q{display:block;margin:12px auto 0;background:none;border:0;color:var(--mut);font-size:12.5px;text-decoration:underline;cursor:pointer}
 /* weekly leaderboard */
 #lboard{display:flex;flex-direction:column}
 .lb-empty{color:var(--mut);font-size:13.5px;text-align:center;padding:14px 8px;line-height:1.5}
@@ -478,6 +484,7 @@ nav.mobnav{display:none}
 .aitalk .seg{display:flex;flex:none;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:3px}
 .aitalk .seg button{color:#cdd4df;padding:8px 15px;border-radius:999px;font-weight:600;font-size:13px;border:0;background:none;cursor:pointer;white-space:nowrap}
 .aitalk .seg button.on{background:#fff;color:#0b0d10}
+.at-sel{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:12px;color:#dbe1ea;padding:8px 12px;font-size:13px;font-weight:600;max-width:200px;flex:1}
 .at-topics{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 .at-topic{border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#dbe1ea;border-radius:999px;padding:9px 14px;font-size:13.5px;font-weight:600;cursor:pointer}
 .at-topic.on{background:var(--at-c);border-color:var(--at-c);color:#fff}

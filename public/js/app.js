@@ -294,6 +294,10 @@ function lessonCard(l){ const done=S.doneScen[l.id];
    +'<span class="meta">'+(l.groups&&l.groups.length>1?l.groups.length+' dialogues · ':'')+l.words.length+' words '+(done?'<span class="ok">· done ✓</span>':'')+'<span class="go">'+I.arrow+'</span></span></button>'; }
 function paintLessons(){
   $$('#levelSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.lv===curLevel()));
+  if(!Cloud.user){
+    $('#lessonsSub').textContent='Sign in to access lessons and track your progress.';
+    $('#lessonGrid').innerHTML='<div class="empty"><p>Sign in to unlock lessons</p><button class="btn black" onclick="authClick()">Sign in with Google</button></div>';
+    return; }
   const done=levelLessons().filter(l=>S.doneScen[l.id]).length;
   $('#lessonsSub').textContent='Level '+curLevel()+' · 15 chapters · '+done+' done — follow the textbook chapter by chapter.';
   $('#lessonGrid').innerHTML=levelLessons().map(lessonCard).join('');
@@ -310,6 +314,7 @@ function scCard(s){ return `<button class="scen" onclick="openScen('${s.id}')">
 function paintLib(){ const cats={};SCEN.forEach(s=>{(cats[s.cat]=cats[s.cat]||[]).push(s);});
   $('#catList').innerHTML=Object.entries(cats).map(([c,l])=>`<div class="cat-h">${esc(c)}</div><div class="sc-grid">${l.map(scCard).join('')}</div>`).join(''); }
 function openScen(id){ const s=findUnit(id); if(!s)return;
+  if(!Cloud.user){ toast('Sign in to access lessons'); go('profile'); return; }
   if(LESSONS.indexOf(s)>=0 && !isLessonUnlocked(s)){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===s.id); lessonLocked(ll[i-1]?ll[i-1].lesson:s.lesson-1); return; }
   $('#modal').innerHTML=`<button class="mx" onclick="closeModal()">${I.x}</button>
     <h3><span style="font-size:24px">${s.emoji}</span><span class="han">${esc(s.title.zh)}</span>
@@ -765,13 +770,22 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
     }catch(e){} },
   async onAuth(){ this.authResolved=true; if(this.user){ S.name=(this.user.user_metadata&&this.user.user_metadata.full_name)||this.user.email||'';
       try{ store.setItem('jy_profile',JSON.stringify({name:S.name,email:this.user.email||'',avatar:(this.user.user_metadata||{}).avatar_url||''})); }catch(e){}
-      await this.pull(); this.ensureProfile();
+      // Preserve local progress (onboarding, placement, XP) — merge into cloud data
+      const localOnboarded=S.onboarded, localMissions=S.missions, localDone=S.doneScen, localXp=S.xp, localBadges=S.badges;
+      await this.pull();
+      // If cloud doesn't have onboarding done but local does, keep local placement progress
+      if(localOnboarded&&!S.onboarded){ S.onboarded=true; S.xp=Math.max(S.xp||0,localXp||0);
+        Object.assign(S.doneScen,localDone||{}); Object.assign(S.missions||{},localMissions||{});
+        if(localBadges)localBadges.forEach(b=>{if(!S.badges.includes(b))S.badges.push(b);}); }
+      this.ensureProfile();
       Track.id(this.user.id,{email:this.user.email||'',name:S.name||(this.user.email||''),level:xpLevel(S.xp),streak:streak()});
-      Track.ev('sign_in'); pushLeaderboard(); }
+      Track.ev('sign_in'); pushLeaderboard();
+      // Trigger onboarding after FIRST sign-in if not done yet
+      if(!S.onboarded) setTimeout(()=>Onboard.open(),400); }
     save(); paintTop(); paintProfile(); paintHome(); paintLeaderboard(); },
   async ensureProfile(){ try{ await this.sb.from('profiles').upsert({id:this.user.id,display_name:S.name,avatar_url:(this.user.user_metadata||{}).avatar_url||null},{onConflict:'id'});}catch(e){} },
   async pull(){ try{ const {data}=await this.sb.from('progress').select('data').eq('user_id',this.user.id).maybeSingle();
-      if(data&&data.data&&(data.data.savedAt||0)>(S.savedAt||0)){ S=Object.assign(structuredClone(DEF),data.data); toast('Progress loaded from cloud'); } }catch(e){} },
+      if(data&&data.data&&(data.data.savedAt||0)>(S.savedAt||0)){ S=Object.assign(structuredClone(DEF),data.data); } }catch(e){} },
   push(){ if(!this.sb||!this.user)return; clearTimeout(this.t);
     this.t=setTimeout(async()=>{S.savedAt=Date.now();
       try{ await this.sb.from('progress').upsert({user_id:this.user.id,data:S,updated_at:new Date().toISOString()},{onConflict:'user_id'});}catch(e){} },1200); },
@@ -1375,4 +1389,3 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
 protectStreak(); checkBadges(true);
 buildNav(); applyTheme(); TTS.load(); Track.init(); Cloud.init(); paintTop(); paintHome(); paintLessons(); paintLib(); paintProfile();
 go('home');
-if(!S.onboarded) setTimeout(()=>Onboard.open(),500);

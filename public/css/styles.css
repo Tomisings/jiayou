@@ -356,6 +356,23 @@ nav.mobnav{display:none}
   .dict-r{flex-wrap:wrap}.dict-r .z{min-width:54px}.dict-r .p{min-width:80px}
 }
 .empty{padding:34px 12px;text-align:center;color:var(--mut);font-size:14px}
+/* missions */
+.mission-cta{background:linear-gradient(110deg,#221406 0%,#2a1a0e 60%,#1a1206 100%)}
+.mission-cta .aitalk-cta-dot{background:radial-gradient(circle at 35% 30%,#ffe1bd,#ff9a3c 55%,#d9551a)}
+.scen.mission.done{border-color:var(--sage)}
+.mgoal{background:var(--card);border:1px solid var(--line);border-left:3px solid #ff9a3c;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.mgoal-h{font-size:12px;font-weight:800;letter-spacing:.04em;color:#d9742a;text-transform:uppercase}
+.mgoal-t{font-size:13.5px;color:var(--ink);margin-top:3px;line-height:1.45}
+.mwords{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.mw{display:inline-flex;align-items:baseline;gap:5px;background:var(--line2);border-radius:8px;padding:4px 9px;font-size:13px;font-weight:600;font-family:'Noto Sans SC',sans-serif}
+.mw i{font-style:normal;color:var(--mut);font-size:11px;font-weight:500}
+.mresult{max-width:480px;margin:20px auto;text-align:center;padding:24px 18px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.mresult h2{font-size:22px;margin:6px 0 0}
+.mres-badge{margin-bottom:4px}
+.mres-score{font-weight:700;color:var(--ok);font-size:15px}
+.mresult.fail .mres-score{color:var(--mut)}
+.mres-fb{color:var(--mut);font-size:14px;max-width:360px;line-height:1.5;margin:4px 0 10px}
+.mres-btns{display:flex;gap:9px;flex-wrap:wrap;justify-content:center}
 /* weekly leaderboard */
 #lboard{display:flex;flex-direction:column}
 .lb-empty{color:var(--mut);font-size:13.5px;text-align:center;padding:14px 8px;line-height:1.5}

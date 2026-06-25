@@ -26,6 +26,7 @@ const I={
  pen:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
  user:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c.8-3.5 4-5.5 8-5.5s7.2 2 8 5.5"/></svg>',
  play:'<svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M8 5.5v13l11-6.5z"/></svg>',
+ target:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/></svg>',
  spk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3v6h3.5L11 19z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.5 9.5 0 0 1 0 13"/></svg>',
  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/></svg>',
  send:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="m4 12 16-7-5 16-3.5-6.5z"/><path d="m20 5-8.5 8.5"/></svg>',
@@ -47,7 +48,7 @@ function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
 
 /* ---------- state ---------- */
-const DEF={activity:{},srs:{},doneScen:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,wk:{k:'',xp:0},questBonus:'',badges:[],freezes:2,profile:{cname:'',country:'',about:''}};
+const DEF={activity:{},srs:{},doneScen:{},missions:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,wk:{k:'',xp:0},questBonus:'',badges:[],freezes:2,profile:{cname:'',country:'',about:''}};
 let S=JSON.parse(store.getItem('jiayou2')||'null')||structuredClone(DEF);
 S.settings=Object.assign(structuredClone(DEF.settings),S.settings||{});
 const save=()=>{store.setItem('jiayou2',JSON.stringify(S));Cloud.push();};
@@ -135,7 +136,7 @@ function listenOnce(onText,onEnd,onInterim){ if(!SR){toast('Voice needs Chrome �
   return r; }
 
 /* ---------- progress ---------- */
-const XP_FOR={study:12,lesson:15,dialogue:15,listen:10,roleplay:20,freetalk:20,aitutor:25,review:8,write:10,game:10};
+const XP_FOR={study:12,lesson:15,dialogue:15,listen:10,roleplay:20,freetalk:20,aitutor:25,review:8,write:10,game:10,mission:30};
 const DAILY_GOAL=3;
 const QUESTS=['listen','roleplay','review'];   // the three daily quests
 function xpLevel(xp){ return Math.floor((xp||0)/120)+1; }       // 120 XP per level
@@ -172,6 +173,8 @@ const BADGES=[
   {id:'roleplay',s:'bdg-masks', e:'🎭', t:'Role player',        d:'Finish a roleplay',         ok:()=>didActivity('roleplay')},
   {id:'quests', s:'bdg-target', e:'🎯', t:'Quest master',       d:'Finish all daily quests',   ok:()=>!!S.questBonus},
   {id:'write',  s:'bdg-brush',  e:'✍️', t:'Calligrapher',       d:'Write a character',         ok:()=>didActivity('write')},
+  {id:'mission1',s:'bdg-speech',e:'🎖️', t:'Mission cleared',    d:'Pass your first AI mission',ok:()=>Object.values(S.missions||{}).some(m=>m&&m.passed)},
+  {id:'mission5',s:'bdg-trophy',e:'🥇', t:'Mission master',     d:'Pass 5 AI missions',        ok:()=>Object.values(S.missions||{}).filter(m=>m&&m.passed).length>=5},
 ];
 function checkBadges(silent){ S.badges=S.badges||[]; const fresh=[];
   for(const b of BADGES){ if(!S.badges.includes(b.id)){ try{ if(b.ok()){ S.badges.push(b.id); fresh.push(b); } }catch(e){} } }
@@ -207,7 +210,7 @@ function paintTopNote(){ const el=$('#tbNote'); if(!el)return; const nx=nextLess
   el.innerHTML='<b>'+streak()+'</b>&nbsp;day streak <span class="dotsep"></span> Level '+curLevel()+' · Lesson '+(nx?nx.lesson:1); }
 
 /* ---------- nav ---------- */
-const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['practice','Practice','chat'],['aitalk','AI Tutor','talk'],['words','Words','cards'],['dict','Dictionary','dict'],['write','Writing','pen'],['game','Complete','puzzle'],['profile','Profile','user']];
+const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['missions','Missions','target'],['aitalk','AI Tutor','talk'],['practice','Practice','chat'],['words','Words','cards'],['dict','Dictionary','dict'],['write','Writing','pen'],['game','Complete','puzzle'],['profile','Profile','user']];
 function buildNav(){ const mk=NAV.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
   $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mk; }
 let RET='home';
@@ -215,7 +218,7 @@ function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v}); 
   if(v!=='aitalk' && window.AITalk) AITalk.close();
   $$('.view').forEach(x=>x.classList.remove('on')); $('#v-'+view).classList.add('on');
   $$('#menuD button,#menuM button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  if(view==='home'){paintHome();paintLeaderboard();} if(view==='lessons')paintLessons(); if(view==='practice')paintLib(); if(view==='words')paintReviewHome(); if(view==='write')HZ.ensure(); if(view==='game')GAME.ensure(); if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
+  if(view==='home'){paintHome();paintLeaderboard();} if(view==='lessons')paintLessons(); if(view==='missions')paintMissions(); if(view==='practice')paintLib(); if(view==='words')paintReviewHome(); if(view==='write')HZ.ensure(); if(view==='game')GAME.ensure(); if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
   if(v==='dict')wTab('dict'); else if(v==='words')wTab('rev');
   window.scrollTo({top:0}); }
 
@@ -499,6 +502,81 @@ async function ftAI(userText){ FT.busy=true; rpSys('<i>thinking…</i>');
   const py=((cleanOut.match(/PY[:：]\s*(.+)/i)||[])[1]||'').trim();
   const en=((cleanOut.match(/EN[:：]\s*(.+)/i)||[])[1]||'').trim();
   rpMsg('A',{zh,py,en}); TTS.speak(zh); FT.busy=false; }
+
+/* ---------- Conversation Missions (graded AI scenarios) ---------- */
+let MISSION=null;
+function missionList(){ return SCEN; }
+function missionPassed(id){ return !!(S.missions&&S.missions[id]&&S.missions[id].passed); }
+function missionUnlocked(i){ const l=missionList(); return i<=0 || missionPassed(l[i-1].id); }
+function missionBrief(s){ return `Have a short conversation to ${s.title.en.toLowerCase()} — reply in Chinese, use the words below, and reach the goal to pass.`; }
+function startMission(id){ const s=findUnit(id); if(!s)return;
+  if(!Cloud.user){ toast('Sign in first to start a mission'); go('profile'); return; }
+  const words=(s.words||[]).map(w=>w.zh);
+  MISSION={s,goal:s.title.en,words,hist:[],busy:false,turns:0};
+  const chips=(s.words||[]).slice(0,8).map(w=>`<span class="mw">${esc(w.zh)}<i>${esc(w.py)}</i></span>`).join('');
+  taskShell(`Mission — ${s.title.en}`,`
+    <div class="mgoal"><div class="mgoal-h">🎯 Mission</div><div class="mgoal-t">${esc(missionBrief(s))}</div>
+      <div class="mwords">${chips}</div></div>
+    <div class="chat" id="rpChat"></div>
+    <div class="composer">
+      <button class="cbtn" id="rpMic">${I.mic}</button>
+      <input id="rpIn" placeholder="Reply in Chinese…" autocomplete="off">
+      <button class="cbtn send" id="rpSend">${I.send}</button>
+    </div>
+    <div class="task-cta"><button class="btn black" id="mFinish" onclick="gradeMission()">✅ Finish &amp; check</button></div>`);
+  $('#rpSend').onclick=()=>missionUser($('#rpIn').value);
+  $('#rpIn').addEventListener('keydown',e=>{if(e.key==='Enter')missionUser($('#rpIn').value);});
+  $('#rpMic').onclick=()=>{const b=$('#rpMic'); if(b.classList.contains('rec'))return; b.classList.add('rec'); const inp=$('#rpIn'); inp.placeholder='Listening… (or type)';
+    listenOnce(t=>{inp.value=t;missionUser(t);},()=>{b.classList.remove('rec');inp.placeholder='Reply in Chinese…';},t=>{inp.value=t;});};
+  Track.ev('mission_start',{id:s.id}); setProg(.1);
+  missionAI('(start) Greet the learner in character for this scenario and open with one short, simple question to begin the task.'); }
+function missionUser(t){ t=(t||'').trim(); if(!t||!MISSION||MISSION.busy)return; $('#rpIn').value=''; rpMsg('B',{zh:t}); MISSION.turns++; setProg(Math.min(.9,.1+MISSION.turns*0.15)); missionAI(t); }
+async function missionAI(userText){ MISSION.busy=true; rpSys('<i>thinking…</i>'); MISSION.hist.push({role:'user',parts:[{text:userText}]});
+  const sys=`You are 小李, a warm Mandarin tutor running a guided MISSION for an English-speaking HSK 1-2 beginner. Mission goal: ${MISSION.goal}. Play the role for the scenario (shopkeeper, waiter, etc.). Words to practise: ${MISSION.words.join(' ')}. Guide them step by step to complete the goal. RULES: reply with ONE short simplified-Chinese sentence (HSK 1-2 only, max ~12 characters), then pinyin, then a short English gloss. If they make a mistake, gently show the corrected sentence. Keep nudging toward the goal; end with a simple question. Format exactly (no markdown):\nZH: ...\nPY: ...\nEN: ...`;
+  let out=null; try{ const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,contents:MISSION.hist.slice(-12)})}); if(r.ok){const j=await r.json();out=j.text||'';} }catch(e){}
+  $$('#rpChat .sysline').forEach(x=>{if(x.innerHTML.includes('thinking'))x.remove();});
+  if(!out){ rpSys('AI is unavailable right now — try again in a moment.'); MISSION.busy=false; return; }
+  MISSION.hist.push({role:'model',parts:[{text:out}]});
+  const c=out.replace(/\*+/g,'').trim();
+  const zh=((c.match(/ZH[:：]\s*(.+)/i)||[])[1]||c.split('\n')[0]).trim();
+  const py=((c.match(/PY[:：]\s*(.+)/i)||[])[1]||'').trim();
+  const en=((c.match(/EN[:：]\s*(.+)/i)||[])[1]||'').trim();
+  rpMsg('A',{zh,py,en}); TTS.speak(zh); MISSION.busy=false; }
+async function gradeMission(){ if(!MISSION)return;
+  const userTurns=MISSION.hist.filter(h=>h.role==='user').length-1;  // exclude the (start) trigger
+  if(userTurns<2){ toast('Say a bit more first — have a short chat, then finish.'); return; }
+  const btn=$('#mFinish'); if(btn){btn.disabled=true;btn.textContent='Checking…';}
+  rpSys('<i>Checking your conversation…</i>');
+  const transcript=MISSION.hist.slice(1).map(h=>{const t=(h.parts&&h.parts[0]&&h.parts[0].text)||''; return (h.role==='user'?'Learner: ':'Tutor: ')+t;}).join('\n').slice(0,3000);
+  const sys=`You grade a short Mandarin practice conversation for an English-speaking HSK 1-2 BEGINNER. Be encouraging and lenient — they are still learning; do NOT require perfection. They PASS if they made a genuine effort in Mandarin and broadly accomplished the goal. GOAL: ${MISSION.goal}. TARGET WORDS: ${MISSION.words.join(' ')}. Reply with ONLY compact JSON, no markdown, no extra text: {"pass":true or false,"score":0-100,"used":["汉字"],"feedback":"one short encouraging sentence in English"}`;
+  let v=null;
+  try{ const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,contents:[{role:'user',parts:[{text:transcript}]}]})});
+    if(r.ok){ const j=await r.json(); const m=(j.text||'').match(/\{[\s\S]*\}/); if(m)v=JSON.parse(m[0]); } }catch(e){}
+  $$('#rpChat .sysline').forEach(x=>{if(x.innerHTML.includes('Checking'))x.remove();});
+  if(!v){ v={pass:userTurns>=3, score:userTurns>=3?70:55, used:[], feedback:userTurns>=3?'Nice effort — you kept the conversation going!':'Have a little more conversation, then try again.'}; }
+  missionResult(v); }
+function missionResult(v){ const s=MISSION.s, pass=!!v.pass; Track.ev('mission_done',{id:s.id,pass,score:v.score});
+  if(pass){ if(!missionPassed(s.id)){ S.missions[s.id]={passed:true,score:v.score||0,date:todayKey()}; S.doneScen[s.id]=true; bumpActivity('mission'); checkBadges(); } save(); SFX.complete(); }
+  const li=missionList(); const next=li[li.findIndex(m=>m.id===s.id)+1];
+  const medal=(window.BADGE_SVG&&window.BADGE_SVG['bdg-trophy'])||'';
+  $('#taskRoot').innerHTML=`<div class="task-top"><button class="x" onclick="go('missions')">${I.x}</button><span class="t">Mission result</span><div class="bar"><i style="width:100%"></i></div></div>
+    <div class="mresult ${pass?'pass':'fail'}">
+      <div class="mres-badge">${pass?(medal?`<span class="bsvg" style="width:104px;height:104px;margin:0 auto;display:block">${medal}</span>`:'🏆'):'💪'}</div>
+      <h2>${pass?'Mission complete! 太棒了!':'Almost there!'}</h2>
+      <div class="mres-score">${pass?('+'+(XP_FOR.mission||30)+' XP · score '+(v.score||0)+'/100'):'Keep going — you will get it!'}</div>
+      <p class="mres-fb">${esc(v.feedback||'')}</p>
+      <div class="mres-btns">${pass&&next?`<button class="btn black" onclick="startMission('${next.id}')">Next mission →</button>`:''}
+        <button class="btn ghost" onclick="startMission('${s.id}')">${pass?'Replay':'Try again'}</button>
+        <button class="btn ghost" onclick="go('missions')">All missions</button></div>
+    </div>`; }
+function paintMissions(){ const el=$('#missionGrid'); if(!el)return; const list=missionList();
+  if(!Cloud.user){ $('#missionsSub').textContent='Sign in to start AI missions.'; }
+  const passed=list.filter(m=>missionPassed(m.id)).length;
+  if(Cloud.user)$('#missionsSub').textContent=`${passed}/${list.length} passed · talk your way through real scenarios with your AI tutor`;
+  el.innerHTML=list.map((m,i)=>{ const done=missionPassed(m.id), open=missionUnlocked(i);
+    if(!open) return `<button class="scen locked" onclick="toast('🔒 Pass the previous mission to unlock this one.')"><span class="tile" style="font-size:18px">🔒</span><span class="tz han">${esc(m.title.zh)}</span><span class="te">${esc(m.title.en)}</span><span class="meta">Locked<span class="go">${I.arrow}</span></span></button>`;
+    return `<button class="scen mission${done?' done':''}" onclick="startMission('${m.id}')"><span class="tile">${m.emoji}</span><span class="tz han">${esc(m.title.zh)}</span><span class="te">${esc(m.title.en)}</span><span class="meta">${done?'<span class="ok">Passed ✓</span>':'Start →'}<span class="go">${I.arrow}</span></span></button>`;
+  }).join(''); }
 
 /* ---------- dictionary (built-in words + public CC-CEDICT) ---------- */
 let lastDictQuery='',dictSearchTimeout=null;

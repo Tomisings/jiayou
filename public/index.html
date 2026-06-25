@@ -232,17 +232,17 @@
         <div class="at-chooser" id="atChooser">
           <h2 class="at-title">AI Tutor</h2>
           <p class="at-sub">Practice your Chinese with your AI tutor 小李 — pick a level and topic, then just talk. It replies aloud and gently corrects you.</p>
+          <div class="at-guest-banner" id="atGuestBanner" style="display:none">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <div class="at-gb-txt"><b>Sign in to talk with your AI tutor</b><span>New here? Create a free account. Already have one? Sign in.</span></div>
+            <button class="btn black" onclick="authClick()" style="background:#fff;color:#0b0d10;flex:none">Continue with Google</button>
+          </div>
           <div class="at-pick">
             <div class="at-pick-row"><span>MODE</span><div class="seg" id="atModeSeg"><button data-mode="free">Free talk</button><button data-mode="mission">Mission</button></div></div>
             <div class="at-pick-row"><span>LEVEL</span><div class="seg" id="atLevelSeg"><button data-lv="1">Level 1</button><button data-lv="2">Level 2</button></div></div>
             <div class="at-pick-row" id="atLessonRow" style="display:none"><span>LESSON</span><select id="atLessonSel" class="at-sel"></select></div>
             <div class="at-pick-row"><span>ENGLISH</span><div class="seg" id="atEngSeg"><button data-en="1">On</button><button data-en="0">Off</button></div></div>
             <div class="at-topics" id="atTopics"></div>
-          </div>
-          <div class="at-guest-banner" id="atGuestBanner" style="display:none">
-            <div class="at-gb-icon">🔒</div>
-            <div class="at-gb-txt"><b>Sign in to talk with your AI tutor</b><span>New here? Create a free account. Already have one? Sign in.</span></div>
-            <button class="btn black" onclick="authClick()" style="background:#fff;color:#0b0d10;margin-top:8px">Continue with Google</button>
           </div>
           <button class="btn black lg" id="atStart"><span class="ic" data-ic="mic" style="margin-right:8px;display:inline-block;vertical-align:middle"></span> Start talking</button>
           <div class="at-note" id="atNote"></div>

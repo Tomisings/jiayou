@@ -282,7 +282,13 @@ function isLessonUnlocked(l){ const ll=levelLessons(); const i=ll.findIndex(x=>x
   if(l.level===2 && i===0){ const h1=LESSONS.filter(x=>x.level===1); return h1.every(x=>S.doneScen[x.id]); }
   return !!S.doneScen[ll[i-1].id]; }
 function lessonLocked(prevNum){ toast('🔒 Finish Lesson '+prevNum+' first to unlock this one.'); }
-function lessonCard(l){ const done=S.doneScen[l.id];
+function lessonCard(l){
+  if(!Cloud.user){
+    return '<button class="scen guest-lock" onclick="guestLock()">'
+     +'<span style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span class="lesson-num">'+l.lesson+'</span><span class="tile" style="width:38px;height:38px;margin:0;font-size:19px">'+l.emoji+'</span></span>'
+     +'<span class="tz han">'+esc(l.title.zh)+'</span><span class="te">'+esc(l.title.en)+'</span>'
+     +'<span class="meta">🔒 Sign in to access<span class="go">'+I.arrow+'</span></span></button>'; }
+  const done=S.doneScen[l.id];
   if(!isLessonUnlocked(l)){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===l.id); const prev=ll[i-1];
     return '<button class="scen locked" onclick="lessonLocked('+(prev?prev.lesson:l.lesson-1)+')">'
      +'<span style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span class="lesson-num">'+l.lesson+'</span><span class="tile" style="width:38px;height:38px;margin:0;font-size:17px">🔒</span></span>'
@@ -292,22 +298,22 @@ function lessonCard(l){ const done=S.doneScen[l.id];
    +'<span style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span class="lesson-num">'+l.lesson+'</span><span class="tile" style="width:38px;height:38px;margin:0;font-size:19px">'+l.emoji+'</span></span>'
    +'<span class="tz han">'+esc(l.title.zh)+'</span><span class="te">'+esc(l.title.en)+'</span>'
    +'<span class="meta">'+(l.groups&&l.groups.length>1?l.groups.length+' dialogues · ':'')+l.words.length+' words '+(done?'<span class="ok">· done ✓</span>':'')+'<span class="go">'+I.arrow+'</span></span></button>'; }
+function guestLock(){ toast('🔒 Sign in to access lessons'); go('profile'); }
 function paintLessons(){
   $$('#levelSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.lv===curLevel()));
-  if(!Cloud.user){
-    $('#lessonsSub').textContent='Sign in to access lessons and track your progress.';
-    $('#lessonGrid').innerHTML='<div class="empty"><p>Sign in to unlock lessons</p><button class="btn black" onclick="authClick()">Sign in with Google</button></div>';
-    return; }
-  const done=levelLessons().filter(l=>S.doneScen[l.id]).length;
-  $('#lessonsSub').textContent='Level '+curLevel()+' · 15 chapters · '+done+' done — follow the textbook chapter by chapter.';
-  $('#lessonGrid').innerHTML=levelLessons().map(lessonCard).join('');
+  const guest=!Cloud.user;
+  if(guest){ $('#lessonsSub').textContent='Create a free account to unlock all lessons and save your progress.'; }
+  else { const done=levelLessons().filter(l=>S.doneScen[l.id]).length;
+    $('#lessonsSub').textContent='Level '+curLevel()+' · 15 chapters · '+done+' done — follow the textbook chapter by chapter.'; }
+  const banner=guest?`<div class="guest-banner"><div class="gb-txt"><b>Sign in to access lessons</b><span>New here? Create a free account. Already have one? Sign in.</span></div><button class="btn black" onclick="authClick()">Continue with Google</button></div>`:'';
+  $('#lessonGrid').innerHTML=banner+levelLessons().map(lessonCard).join('');
 }
 const PLAN=[()=>startListen(nextLesson().id),()=>startRole(nextLesson().id),()=>startReview()];
-function scCard(s){ return `<button class="scen" onclick="openScen('${s.id}')">
+function scCard(s){ const guest=!Cloud.user; return `<button class="scen${guest?' guest-lock':''}" onclick="${guest?'guestLock()':`openScen('${s.id}')`}">
   <span class="tile">${s.emoji}</span>
   <span class="tz han">${esc(s.title.zh)}</span>
   <span class="te">${esc(s.title.en)}</span>
-  <span class="meta">${s.words.length} words ${S.doneScen[s.id]?'<span class="ok">· done ✓</span>':''}<span class="go">${I.arrow}</span></span>
+  <span class="meta">${guest?'🔒 Sign in to access':(s.words.length+' words '+(S.doneScen[s.id]?'<span class="ok">· done ✓</span>':''))}<span class="go">${I.arrow}</span></span>
 </button>`; }
 
 /* ---------- practice ---------- */

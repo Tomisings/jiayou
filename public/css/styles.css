@@ -450,6 +450,16 @@ nav.mobnav{display:none}
 .scen.locked{opacity:.6;cursor:not-allowed}
 .scen.locked .tz,.scen.locked .te{color:var(--mut)}
 .scen.locked .meta{color:var(--mut2)}
+/* guest-locked cards (signed out) — dull, blocked */
+.scen.guest-lock{opacity:.5;filter:grayscale(.7);cursor:not-allowed}
+.scen.guest-lock:hover{transform:none;border-color:var(--line)}
+.scen.guest-lock .meta{color:var(--mut2);font-weight:600}
+/* sign-in banner above locked lessons */
+.guest-banner{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:16px 20px;border-radius:16px;background:var(--hero);color:var(--hero-ink);box-shadow:var(--sh);margin-bottom:4px}
+.guest-banner .gb-txt{display:flex;flex-direction:column;gap:2px}
+.guest-banner .gb-txt b{font-size:15.5px}
+.guest-banner .gb-txt span{font-size:12.5px;color:var(--hero-mut)}
+.guest-banner .btn.black{background:#fff;color:#0b0d10;flex:none}
 
 /* AI Talk dashboard CTA */
 .aitalk-cta{width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:16px 18px;margin:0 0 16px;border-radius:18px;border:1px solid var(--line);

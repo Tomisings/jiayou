@@ -461,10 +461,9 @@ nav.mobnav{display:none}
 .guest-banner .gb-txt span{font-size:12.5px;color:var(--hero-mut)}
 .guest-banner .btn.black{background:#fff;color:#0b0d10;flex:none}
 /* view tabs (for merged sections) */
-.vtabs{display:flex;gap:4px;margin-bottom:18px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;width:fit-content}
+.vtabs{display:inline-flex;gap:4px;margin-bottom:18px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px}
 .vtab{border-radius:999px;padding:8px 16px;font-size:13.5px;font-weight:600;color:var(--mut);transition:.15s;border:0;background:none;cursor:pointer;white-space:nowrap}
 .vtab.on{background:var(--pill);color:var(--pill-ink)}
-@media(max-width:480px){.vtabs{width:100%;overflow-x:auto;scrollbar-width:none}.vtab{flex:none;padding:7px 13px;font-size:12.5px}}
 
 /* AI Talk dashboard CTA */
 .aitalk-cta{width:100%;display:flex;align-items:center;gap:14px;text-align:left;padding:16px 18px;margin:0 0 16px;border-radius:18px;border:1px solid var(--line);

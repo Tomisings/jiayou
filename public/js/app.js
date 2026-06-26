@@ -1072,11 +1072,12 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     $('#atInterrupt').onclick=()=>this.interrupt();
     $('#atStart').onclick=()=>this.start();
     // Mic button: TAP to talk. First tap = AI listens; tap again = send & it replies.
-    // (Hands-free mode: a tap just mutes/unmutes.)
+    // Uses pointerdown (same reliable event hold-to-talk used), toggling each tap.
     const mic=$('#atMic');
-    mic.onclick=()=>{
+    const toggleMic=(e)=>{
       if(this.mode!=='live'||!this.session){ if(!this.ptt) this.toggleMute(); return; }
       if(!this.ptt){ this.toggleMute(); return; }            // hands-free: tap = mute
+      if(e&&e.preventDefault)e.preventDefault();
       if(!this._talking){                                     // ---- start my turn ----
         try{this._stopPlayback();}catch(_){} this.speaking=false;
         try{ this.session.sendRealtimeInput({activityStart:{}}); }catch(_){}
@@ -1088,6 +1089,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
         $('#atStatus').textContent='';                        // Live API replies immediately — no "thinking" step
       }
     };
+    mic.addEventListener('pointerdown',toggleMic);
     $('#atSend').onclick=()=>{ const v=$('#atType').value.trim(); if(v){$('#atType').value='';this.userTurn(v);} };
     $('#atType').addEventListener('keydown',e=>{ if(e.key==='Enter'){const v=e.target.value.trim();if(v){e.target.value='';this.userTurn(v);}} });
     $('#atTopics').innerHTML=this.TOPICS.map((t,i)=>`<button class="at-topic ${i===0?'on':''}" data-t="${t[0]}">${esc(t[1])}</button>`).join('');

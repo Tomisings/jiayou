@@ -419,15 +419,42 @@ nav.mobnav{display:none}
 .ob-opt.wrong{border-color:#e5484d;background:#fef2f2;color:#b91c1c}
 .ob-opt:disabled{pointer-events:none;opacity:.7}
 .ob-listen{margin-bottom:12px;font-size:15px}
-.ob-result-badge{font-size:48px;margin:8px 0}
+.ob-result-badge{width:96px;height:96px;margin:6px auto 4px}
+.ob-result-badge svg{width:100%;height:100%}
 [data-theme="dark"] .ob-opt.correct{background:#1a3a28;color:#74e3a6}
 [data-theme="dark"] .ob-opt.wrong{background:#3a1a1a;color:#f5a0a0}
 .ob-speak-target{display:flex;flex-direction:column;align-items:center;gap:4px;margin:10px 0 14px}
+.ob-speak-target .ob-zh{font-size:clamp(30px,9vw,40px);font-weight:800;line-height:1.1}
 .ob-speak-target .ob-en{color:var(--mut);font-size:14px}
-.ob-speak-fb{text-align:center;margin-top:10px;font-weight:600;font-size:14px;min-height:20px}
-.ob-speak-fb.correct{color:#2f8f5e}
-.ob-speak-fb.wrong{color:#e5484d}
-.ob-skip-q{display:block;margin:12px auto 0;background:none;border:0;color:var(--mut);font-size:12.5px;text-decoration:underline;cursor:pointer}
+.ob-speak-fb{text-align:center;margin-top:12px;font-weight:600;font-size:14px;min-height:20px}
+.ob-speak-fb.correct{color:var(--ok)}
+.ob-speak-fb.wrong{color:var(--bad)}
+.ob-fb-msg{margin-bottom:9px;color:var(--mut);font-weight:500}
+.ob-skip-q{display:block;margin:14px auto 0;background:none;border:0;color:var(--mut);font-size:12.5px;text-decoration:underline;cursor:pointer}
+/* inline icons inside onboarding buttons (no emojis) */
+.onboard .btn svg{width:17px;height:17px;display:inline-block;vertical-align:-3px;margin-right:7px;stroke-width:1.8}
+.ob-sc{display:inline-flex;align-items:center;gap:3px;color:var(--ok)}
+.ob-sc svg{width:14px;height:14px;stroke-width:2.4}
+/* premium touches */
+.onboard{animation:authPop .3s cubic-bezier(.2,.9,.3,1.2)}
+.ob-tone:hover,.ob-phr:hover{border-color:var(--mut2)}
+.ob-opt:hover:not(:disabled){border-color:var(--ink)}
+/* mobile: keep everything inside the card, scale text fluidly */
+@media(max-width:430px){
+  .onboard{padding:22px 16px 20px;border-radius:18px}
+  .onboard .ob-mark{font-size:26px}
+  .onboard h2{font-size:20px}
+  .ob-sub{font-size:13.5px}
+  .ob-question{font-size:17px;overflow-wrap:break-word;word-break:break-word}
+  .ob-question .ob-zh{font-size:22px}
+  .ob-tones{gap:8px}
+  .ob-tone{padding:12px 6px}.ob-tone .z{font-size:26px}
+  .ob-phr{gap:9px;padding:10px 12px}
+  .ob-phr .z{font-size:18px;min-width:64px}
+  .ob-phr .p{min-width:auto}
+  .ob-opt{padding:12px 13px;font-size:14px}
+  .ob-opts,.ob-choices{max-width:100%}
+}
 /* weekly leaderboard */
 #lboard{display:flex;flex-direction:column}
 .lb-empty{color:var(--mut);font-size:13.5px;text-align:center;padding:14px 8px;line-height:1.5}

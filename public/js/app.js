@@ -1484,12 +1484,12 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
     {type:'speak',q:'Say this in Chinese (tap to start recording):',zh:'你好',e:'Hello',a:'你好'},
     {type:'speak',q:'Say this in Chinese (tap to start recording):',zh:'谢谢',e:'Thank you',a:'谢谢'},
   ],
-  TONES:[{z:'妈',p:'mā',e:'mother',d:'1st tone — high & flat ‾'},{z:'麻',p:'má',e:'hemp',d:'2nd tone — rising /'},{z:'马',p:'mǎ',e:'horse',d:'3rd tone — dip then rise ∨'},{z:'骂',p:'mà',e:'scold',d:'4th tone — sharp fall \\'}],
+  TONES:[{z:'妈',p:'mā',e:'mother',d:'1st tone: high & flat ‾'},{z:'麻',p:'má',e:'hemp',d:'2nd tone: rising /'},{z:'马',p:'mǎ',e:'horse',d:'3rd tone: dip then rise ∨'},{z:'骂',p:'mà',e:'scold',d:'4th tone: sharp fall \\'}],
   PHR:[{z:'你好',p:'nǐ hǎo',e:'Hello'},{z:'谢谢',p:'xiè xie',e:'Thank you'},{z:'对不起',p:'duì bu qǐ',e:'Sorry'},{z:'没关系',p:'méi guān xi',e:"It's okay"},{z:'再见',p:'zài jiàn',e:'Goodbye'},{z:'多少钱',p:'duō shao qián',e:'How much?'},{z:'我不懂',p:'wǒ bù dǒng',e:"I don't understand"},{z:'加油',p:'jiā yóu',e:'You can do it!'}],
   open(force){ if(!force && S.onboarded) return; this.step=0; this.qi=0; this.score=0; this.path=''; this.qs=null;
     const bg=$('#onboardBg'); if(bg){ bg.hidden=false; this.render(); } Track.ev('onboard_open',{force:!!force}); },
   close(done){ const bg=$('#onboardBg'); if(bg)bg.hidden=true;
-    if(done && !S.onboarded){ S.onboarded=true; S.xp=(S.xp||0)+25; save(); toast('🎉 +25 XP — welcome to JiaYou!'); checkBadges(); Track.ev('onboard_done',{path:this.path,score:this.score}); }
+    if(done && !S.onboarded){ S.onboarded=true; S.xp=(S.xp||0)+25; save(); toast('+25 XP · Welcome to JiaYou!'); checkBadges(); Track.ev('onboard_done',{path:this.path,score:this.score}); }
     try{ paintHome(); paintProfile(); paintLessons(); }catch(e){} },
   sayLoud(z){ if(this._speaking)return; this._speaking=true;
     try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(z); u.lang='zh-CN'; u.rate=0.72; u.volume=1.0;
@@ -1506,13 +1506,27 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
       if(b.textContent===q.a) b.classList.add('correct');
       else if(b.textContent===pick && !correct) b.classList.add('wrong'); });
     setTimeout(()=>{ this._answering=false; this.qi++; if(this.qi>=this.qs.length) this.showResult(); else this.renderQ(); },correct?700:1400); },
-  // Pronunciation question: use browser STT to check
-  listenSpeak(){ if(!SR){ this.answer(this.qs[this.qi].a); return; }
-    const q=this.qs[this.qi]; const btn=$('#obRecBtn'); if(btn){btn.textContent='🎤 Listening…';btn.disabled=true;}
-    listenOnce(t=>{ const got=(t||'').trim(); const ok=got&&(got.includes(q.a)||q.a.includes(got)||norm(got)===norm(q.a));
-      if(ok){this.score++;} const el=$('#obSpeakFb'); if(el){el.textContent=ok?('✓ You said: '+got):('✗ Heard: '+(got||'nothing')+' — expected '+q.zh); el.className='ob-speak-fb '+(ok?'correct':'wrong');}
-      setTimeout(()=>{ this.qi++; if(this.qi>=this.qs.length)this.showResult(); else this.renderQ(); },1400);
-    },()=>{if(btn){btn.textContent='🎤 Tap to record';btn.disabled=false;}},null); },
+  // Pronunciation question: use browser STT to check (with a graceful fallback for
+  // phones/browsers where Chinese speech recognition isn't available or fails).
+  listenSpeak(){ const q=this.qs[this.qi]; const btn=$('#obRecBtn'); const fb=$('#obSpeakFb');
+    if(!SR){ this._speakFallback("Your browser can't record voice here."); return; }
+    if(btn){ btn.innerHTML=I.mic+'Listening…'; btn.disabled=true; }
+    if(fb){ fb.textContent=''; fb.className='ob-speak-fb'; }
+    let got='';
+    listenOnce(
+      t=>{ got=(t||'').trim(); },
+      ()=>{ if(btn){ btn.innerHTML=I.mic+'Tap to record'; btn.disabled=false; }
+        const ok=got&&(got.includes(q.a)||q.a.includes(got)||norm(got)===norm(q.a));
+        if(ok){ this.score++; if(fb){ fb.textContent='Nice — you said it!'; fb.className='ob-speak-fb correct'; } this._advanceSpeak(1100); }
+        else if(got){ if(fb){ fb.textContent='Heard "'+got+'". Tap to try again.'; fb.className='ob-speak-fb wrong'; } }
+        else { this._speakFallback("Didn't catch that."); }
+      },
+      null); },
+  _speakFallback(msg){ const fb=$('#obSpeakFb'); const btn=$('#obRecBtn'); if(btn){ btn.innerHTML=I.mic+'Tap to record'; btn.disabled=false; }
+    if(fb){ fb.className='ob-speak-fb'; fb.innerHTML=`<div class="ob-fb-msg">${esc(msg)}</div>
+      <button class="btn ghost sm" onclick="Onboard._selfConfirm()">Yes, I said it</button>`; } },
+  _selfConfirm(){ this.score++; const fb=$('#obSpeakFb'); if(fb){ fb.textContent='Great!'; fb.className='ob-speak-fb correct'; } this._advanceSpeak(500); },
+  _advanceSpeak(d){ setTimeout(()=>{ this.qi++; if(this.qi>=this.qs.length)this.showResult(); else this.renderQ(); },d); },
   showResult(){ const total=this.qs?this.qs.length:(this.path==='new'?0:10);
     const pass=this.path==='test'&&this.score>=7; const c=$('#onboardCard'); if(!c)return;
     if(pass){ this.unlockAllHSK1(); setLevel(2); }
@@ -1524,26 +1538,26 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
         ?(pass?'You scored <b>'+this.score+'/'+total+'</b> — you already know HSK 1! All HSK 1 lessons are open, and HSK 2 Lesson 1 is unlocked.'
               :'You scored <b>'+this.score+'/'+total+'</b> — no worries! Level 1 will teach you everything step by step.')
         :'You just learned the tones and survival phrases — great start! Level 1 lessons are ready for you.'}</p>
-      <div class="ob-result-badge">${pass?'🏅':'🌱'}</div>
+      <div class="ob-result-badge">${(window.BADGE_SVG&&window.BADGE_SVG[pass?'bdg-trophy':'bdg-sprout'])||''}</div>
       <button class="btn black lg" onclick="Onboard.close(true);go('lessons')">Start learning →</button>
       <button class="btn ghost" onclick="Onboard.close(true);go('aitalk')">Try the AI Tutor</button>`; },
   // When the test is passed: mark all HSK1 lessons as done so they're all unlocked.
   unlockAllHSK1(){ const h1=LESSONS.filter(l=>l.level===1); h1.forEach(l=>{S.doneScen[l.id]=true;}); save(); },
   renderQ(){ const c=$('#onboardCard'); if(!c||!this.qs)return;
     const q=this.qs[this.qi]; const total=this.qs.length;
-    const progress=`<div class="ob-prog"><span>${this.qi+1}/${total}</span><div class="ob-bar"><i style="width:${(this.qi/total)*100}%"></i></div><span>${this.score} ✓</span></div>`;
+    const progress=`<div class="ob-prog"><span>${this.qi+1}/${total}</span><div class="ob-bar"><i style="width:${(this.qi/total)*100}%"></i></div><span class="ob-sc">${I.check}${this.score}</span></div>`;
     const labels={mean:'Character meaning',pin:'Pinyin match',sent:'Sentence comprehension',listen:'Listening',speak:'Pronunciation'};
     if(q.type==='speak'){
       c.innerHTML=`${progress}<div class="ob-qtype">${labels[q.type]}</div>
         <h2 class="ob-question">${q.q}</h2>
-        <div class="ob-speak-target"><span class="ob-zh han" style="font-size:36px">${q.zh}</span><span class="ob-en">${q.e}</span></div>
-        <button class="btn ghost ob-listen" onclick="Onboard.sayLoud('${esc(q.zh)}')">🔊 Hear it first</button>
-        <button class="btn black lg" id="obRecBtn" onclick="Onboard.listenSpeak()">🎤 Tap to record</button>
+        <div class="ob-speak-target"><span class="ob-zh han">${q.zh}</span><span class="ob-en">${q.e}</span></div>
+        <button class="btn ghost ob-listen" onclick="Onboard.sayLoud('${esc(q.zh)}')">${I.spk}Hear it first</button>
+        <button class="btn black lg" id="obRecBtn" onclick="Onboard.listenSpeak()">${I.mic}Tap to record</button>
         <div id="obSpeakFb" class="ob-speak-fb"></div>
         <button class="ob-skip-q" onclick="Onboard.qi++;if(Onboard.qi>=Onboard.qs.length)Onboard.showResult();else Onboard.renderQ();">Skip this question</button>`;
       return; }
     let extra='';
-    if(q.type==='listen') extra=`<button class="btn ghost ob-listen" onclick="Onboard.sayLoud('${esc(q.zh)}')">🔊 Play audio</button>`;
+    if(q.type==='listen') extra=`<button class="btn ghost ob-listen" onclick="Onboard.sayLoud('${esc(q.zh)}')">${I.spk}Play audio</button>`;
     const opts=this.shuffle([q.a,...q.w]);
     c.innerHTML=`${progress}<div class="ob-qtype">${labels[q.type]}</div>
       <h2 class="ob-question">${q.q}</h2>${extra}
@@ -1552,7 +1566,7 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
   render(){ const c=$('#onboardCard'); if(!c)return; const st=this.step;
     if(st===0){ c.innerHTML=`<div class="ob-skip"><button onclick="Onboard.close(false)">Skip</button></div>
       <div class="ob-mark han">加油</div><h2>Welcome to JiaYou! 欢迎</h2>
-      <p class="ob-sub">Learn Mandarin Chinese (HSK 1–2) with lessons, AI tutoring, and conversation missions.</p>
+      <p class="ob-sub">Learn Mandarin Chinese (HSK 1–2) with guided lessons, a live AI tutor, and real culture.</p>
       <p class="ob-sub"><b>How much Chinese do you know?</b></p>
       <div class="ob-choices">
         <button class="btn black lg" onclick="Onboard.path='new';Onboard.go(1)">I'm brand new to Chinese</button>

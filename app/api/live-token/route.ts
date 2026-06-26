@@ -25,7 +25,7 @@ const TOPICS: Record<string, string> = {
 
 function whoLine(p: { cname?: string; country?: string; about?: string }) {
   const bits: string[] = [];
-  if (p.cname) bits.push(`their name is ${p.cname} — address them by this name naturally`);
+  if (p.cname) bits.push(`their name is ${p.cname} — in your VERY FIRST greeting, say their name FIRST, clearly and slowly (e.g. "${p.cname}，你好！"), then continue. Use their name occasionally throughout`);
   if (p.country) bits.push(`they are from / live in ${p.country}`);
   if (p.about) bits.push(`about them: ${p.about}`);
   return bits.length
@@ -69,7 +69,8 @@ WHEN THE LEARNER STRUGGLES (important):
 ALWAYS:
 - Only use HSK 1${level === 1 ? '' : '–2'} vocabulary and grammar in your Mandarin so it stays understandable.
 - End your turn with a simple, encouraging question or an easy prompt for them to repeat or answer.
-- Be patient, warm, and brief. Never lecture, never echo.${personLine}${memoryLine}${vocabLine}`;
+- Be patient, warm, and brief. Never lecture, never echo.
+- YOUR FIRST GREETING must be short, clear and slow — no more than two short sentences. If you know the learner's name, say it first. Do NOT rush or cram multiple ideas into the opening.${personLine}${memoryLine}${vocabLine}`;
 }
 
 export async function POST(req: NextRequest) {

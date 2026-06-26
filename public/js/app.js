@@ -1116,42 +1116,11 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
     if(this.ptt && this.mode==='live' && s==='listening' && !this._pttHeld) $('#atStatus').textContent='Hold to talk';
     $('#atInterrupt').hidden=(s!=='speaking'); },
   _a(hex,al){ const n=parseInt(hex.slice(1),16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${al})`; },
-  // Soft drifting colour mist/smoke that swells and brightens while the tutor speaks.
-  _startMist(){ const c=$('#atWave'); if(!c)return; const x=c.getContext('2d'); const DPR=Math.min(1.5,window.devicePixelRatio||1);
-    const resize=()=>{ c.width=Math.max(1,Math.floor(c.clientWidth*DPR)); c.height=Math.max(1,Math.floor(c.clientHeight*DPR)); };
-    resize(); if(!this._waveBound){ this._waveBound=true; addEventListener('resize',()=>{ if(!this.ended)resize(); }); }
-    const self=this, t0=performance.now(); if(this._sm==null)this._sm=0;
-    const accents=['#6aa8ff','#9b8cff','#7dd3fc','#5eead4','#a78bfa'];
-    const P=[]; for(let i=0;i<7;i++) P.push({x:0.18+Math.random()*0.64, y:0.55+Math.random()*0.55, r:0.24+Math.random()*0.26,
-      fx:0.10+Math.random()*0.20, fy:0.07+Math.random()*0.16, px:Math.random()*6.283, py:Math.random()*6.283, acc:accents[i%accents.length]});
+  // Drive the orb's audio-reactive --lvl from live mic/output levels. The orb is
+  // the single reactive element now — no canvas wave.
+  _startWave(){ const self=this, t0=performance.now(); if(this._sm==null)this._sm=0;
     cancelAnimationFrame(this.raf);
-    (function draw(now){ if(self.ended)return; const t=(now-t0)/1000;
-      self._outLvl=(self._outLvl||0)*0.9; self._micLvl=(self._micLvl||0)*0.9;
-      const real=self.speaking?(self._outLvl||0):self.listening?(self._micLvl||0):0;
-      const target=self.speaking?Math.min(1,0.5+real*0.6):self.listening?Math.min(0.82,0.26+real*0.6):self.busy?0.36:0.13;
-      self._sm += (target-self._sm)*0.08; const lv=self._sm;
-      const w=c.width,h=c.height; x.clearRect(0,0,w,h); x.globalCompositeOperation='lighter';
-      const base=self._stateCol||'#3a4a6a';
-      for(let i=0;i<P.length;i++){ const p=P[i], sp=0.4+lv*1.8;
-        const cx=(p.x + Math.sin(t*p.fx*sp + p.px)*0.15)*w;
-        const cy=(p.y + Math.cos(t*p.fy*sp + p.py)*0.11 - lv*0.10)*h;
-        const rad=p.r*(0.6+lv*0.95)*Math.max(w,h)*0.62;
-        const a=(0.035+0.13*lv)*(0.6+0.4*Math.sin(t*0.5+i));
-        const col=(i%2)?base:p.acc;
-        const g=x.createRadialGradient(cx,cy,0,cx,cy,rad);
-        g.addColorStop(0,self._a(col,a)); g.addColorStop(0.45,self._a(col,a*0.4)); g.addColorStop(1,'rgba(0,0,0,0)');
-        x.fillStyle=g; x.beginPath(); x.arc(cx,cy,rad,0,7); x.fill(); }
-      x.globalCompositeOperation='source-over';
-      self.raf=requestAnimationFrame(draw); })(t0); },
-  _startWave(){ const c=$('#atWave'); if(!c)return; const x=c.getContext('2d'); const DPR=Math.min(2,window.devicePixelRatio||1);
-    const resize=()=>{ c.width=Math.max(1,Math.floor(c.clientWidth*DPR)); c.height=Math.max(1,Math.floor(c.clientHeight*DPR)); };
-    resize(); if(!this._waveBound){ this._waveBound=true; addEventListener('resize',()=>{ if(!this.ended)resize(); }); }
-    const self=this,t0=performance.now(); if(this._sm==null)this._sm=0;
-    const layers=[{f:1.1,s:0.5,col:'#1e3a8f',a:.55,base:.46},{f:1.7,s:-0.8,col:'#2f6fe0',a:.5,base:.58},
-                  {f:2.5,s:1.2,col:'#38bdf8',a:.42,base:.68},{f:3.5,s:-1.6,col:'#7dd3fc',a:.3,base:.78}];
-    cancelAnimationFrame(this.raf);
-    (function draw(now){ if(self.ended)return; const t=(now-t0)/1000;
-      // real audio levels (set by the Live engine) decay each frame for a reactive orb
+    (function loop(now){ if(self.ended)return; const t=(now-t0)/1000;
       self._outLvl=(self._outLvl||0)*0.9; self._micLvl=(self._micLvl||0)*0.9;
       const real = self.speaking ? (self._outLvl||0) : self.listening ? (self._micLvl||0) : 0;
       const target = self.speaking ? Math.min(0.96, 0.5+real*0.55+0.22*Math.abs(Math.sin(t*5)))
@@ -1159,19 +1128,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
                    : self.busy ? 0.34 : 0.12;
       self._sm += (target-self._sm)*0.09; const lv=self._sm;
       const orb=document.getElementById('atOrb'); if(orb)orb.style.setProperty('--lvl',lv.toFixed(3));
-      const w=c.width,h=c.height;
-      x.clearRect(0,0,w,h); x.globalCompositeOperation='screen';
-      for(let i=0;i<layers.length;i++){
-        const L=layers[i]; const amp = (0.04+0.16*lv)*h * (0.6+0.4*Math.sin(t*0.5+i));
-        const yb = h*(L.base - 0.08*lv);
-        x.beginPath(); x.moveTo(0,h);
-        for(let px=0;px<=w;px+=Math.max(6,8*DPR)){ const k=px/w*Math.PI*2*L.f;
-          const y=yb - Math.sin(k+t*L.s+i)*amp - Math.sin(k*0.5 - t*L.s*0.7 + i)*amp*0.4; x.lineTo(px,y); }
-        x.lineTo(w,h); x.closePath();
-        let g=x.createLinearGradient(0,yb-amp*2.2,0,h); g.addColorStop(0,self._a(L.col,0)); g.addColorStop(1,self._a(L.col,L.a*(0.45+lv*0.6)));
-        x.fillStyle=g; x.fill(); }
-      x.globalCompositeOperation='source-over';
-      self.raf=requestAnimationFrame(draw); })(t0); },
+      self.raf=requestAnimationFrame(loop); })(t0); },
   start(){ if(!Cloud.user){ toast('Sign in first to talk with your AI tutor'); go('profile'); return; }
     this._showChooser(false); this.hist=[]; this.busy=false; this.muted=false; this.speaking=false; this.listening=false; this.empties=0;
     this._failed=false; this.mode=null; this._aiText=''; this._userText=''; this._micLvl=0; this._outLvl=0; this._turnPending=false; this._turnId=0;

@@ -310,7 +310,7 @@ function paintLessons(){
   if(guest){ $('#lessonsSub').textContent='Create a free account to unlock all lessons and save your progress.'; }
   else { const done=levelLessons().filter(l=>S.doneScen[l.id]).length;
     $('#lessonsSub').textContent='Level '+curLevel()+' · 15 chapters · '+done+' done — follow the textbook chapter by chapter.'; }
-  const banner=guest?`<div class="guest-banner"><div class="gb-txt"><b>Sign in to access lessons</b><span>New here? Create a free account. Already have one? Sign in.</span></div><button class="btn black" onclick="authClick()">Continue with Google</button></div>`:'';
+  const banner=guest?`<div class="guest-banner"><div class="gb-txt"><b>Sign in to access lessons</b><span>New here? Create a free account. Already have one? Sign in.</span></div><button class="btn black" onclick="openAuth()">Sign in / Create account</button></div>`:'';
   $('#lessonGrid').innerHTML=banner+levelLessons().map(lessonCard).join('');
 }
 const PLAN=[()=>startListen(nextLesson().id),()=>startRole(nextLesson().id),()=>startReview()];
@@ -937,7 +937,7 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
     try{ this.sb=window.supabase.createClient(c.u,c.k);
       this.sb.auth.onAuthStateChange((_e,s)=>{this.user=(s&&s.user)||null;this.onAuth();});
     }catch(e){} },
-  async onAuth(){ this.authResolved=true; if(this.user){ S.name=(this.user.user_metadata&&this.user.user_metadata.full_name)||this.user.email||'';
+  async onAuth(){ this.authResolved=true; try{closeAuth();}catch(e){} if(this.user){ S.name=(this.user.user_metadata&&this.user.user_metadata.full_name)||this.user.email||'';
       try{ store.setItem('jy_profile',JSON.stringify({name:S.name,email:this.user.email||'',avatar:(this.user.user_metadata||{}).avatar_url||''})); }catch(e){}
       // Preserve local progress (onboarding, placement, XP) — merge into cloud data
       const localOnboarded=S.onboarded, localMissions=S.missions, localDone=S.doneScen, localXp=S.xp, localBadges=S.badges, localCulture=S.culture;
@@ -960,14 +960,28 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
   push(){ if(!this.sb||!this.user)return; clearTimeout(this.t);
     this.t=setTimeout(async()=>{S.savedAt=Date.now();
       try{ await this.sb.from('progress').upsert({user_id:this.user.id,data:S,updated_at:new Date().toISOString()},{onConflict:'user_id'});}catch(e){} },1200); },
-  async google(){ if(!this.sb){toast('Connect Supabase first — see Profile');go('profile');return;}
+  async google(){ if(!this.sb){toast('Sign-in is not configured yet');return;}
     await this.sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0]}}); },
+  async magic(email){ if(!this.sb)return {error:'Sign-in is not configured yet'};
+    try{ const {error}=await this.sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.href.split('#')[0]}});
+      return error?{error:error.message}:{ok:true}; }catch(e){ return {error:String(e.message||e)}; } },
   async out(){ if(this.sb)await this.sb.auth.signOut(); this.user=null; this.authResolved=true; try{store.removeItem('jy_profile');}catch(e){} Track.ev('sign_out'); Track.reset(); paintTop(); paintProfile(); } };
 function cachedProfile(){ try{ return JSON.parse(store.getItem('jy_profile')||'null'); }catch(e){ return null; } }
 function hasLocalSession(){ try{ return Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-token')); }catch(e){ return false; } }
 // Avatar markup: photo > initials > a neutral person icon (never an emoji).
 function avHtml(name,avatar){ return avatar?`<img src="${esc(avatar)}">`:(name?esc(String(name).trim()[0].toUpperCase()):I.user); }
-function authClick(){ Cloud.user?go('profile'):Cloud.google(); }
+function authClick(){ Cloud.user?go('profile'):openAuth(); }
+function openAuth(){ const m=$('#authMsg'); if(m){m.textContent='';m.className='auth-msg';} const e=$('#authEmail'); if(e)e.value='';
+  $('#authBg').hidden=false; Track.ev('auth_open'); }
+function closeAuth(){ $('#authBg').hidden=true; }
+async function sendMagic(ev){ ev.preventDefault(); const email=$('#authEmail').value.trim(); const msg=$('#authMsg'), btn=$('#authMagicBtn');
+  if(!email){return false;} btn.disabled=true; btn.textContent='Sending…'; msg.className='auth-msg'; msg.textContent='';
+  const r=await Cloud.magic(email);
+  btn.disabled=false; btn.textContent='Email me a magic link';
+  if(r&&r.ok){ msg.className='auth-msg ok'; msg.textContent='Check your inbox — we sent a sign-in link to '+email; Track.ev('magic_sent'); }
+  else { msg.className='auth-msg err'; msg.textContent=(r&&r.error)||'Could not send the link. Try Google instead.'; }
+  return false; }
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#authBg').hidden)closeAuth(); });
 function paintTop(){ const u=Cloud.user;
   const tbAuth=$('#tbAuth'), tbAv=$('#tbAv');
   const isLoggingIn = hasLocalSession() && !Cloud.authResolved;
@@ -1000,7 +1014,7 @@ function paintProfile(){ $('#pStreak').textContent=streak();
     ?`<div style="display:flex;align-items:center;gap:12px"><div class="tb-av" style="width:44px;height:44px">${avHtml(cp&&cp.name,cp&&cp.avatar)}</div>
        <div style="flex:1"><b>${esc((cp&&cp.name)||'Learner')}</b><div class="note">Restoring your account…</div></div></div>`
     :`<div style="display:flex;flex-direction:column;gap:9px">
-       <button class="btn black" onclick="Cloud.google()">Continue with Google</button>
+       <button class="btn black" onclick="openAuth()">Sign in / Create account</button>
        <div class="note" style="text-align:center">Sign in to sync your progress across devices — guest mode needs nothing.</div></div>`;
   const bel=$('#badges'); if(bel){ checkBadges(true); const got=S.badges||[]; const SVG=window.BADGE_SVG||{};
     bel.innerHTML=BADGES.map(b=>{const u=got.includes(b.id); const icon=SVG[b.s]?`<span class="bsvg">${SVG[b.s]}</span>`:`<span class="be">${b.e}</span>`;
@@ -1107,6 +1121,8 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
     return [...s.segment(zh)].map(x=>x.segment).join(' ').replace(/\s+([，。！？、；：「」『』…—）])/g,'$1').replace(/（\s+/g,'（').trim(); } }catch(e){} return zh; },
   _color(s){ this.state=s; const c={idle:'#3a4a6a',connecting:'#3a4a6a',listening:'#3766b8',thinking:'#7a5bd0',speaking:'#2f8f5e'}[s]||'#3a4a6a'; this._stateCol=c;
     const v=$('#v-aitalk'); v.style.setProperty('--at-c',c); const g=v.querySelector('.at-glow'); if(g)g.style.opacity=(s==='idle')?'.3':'.5';
+    const orb=$('#atOrb'); if(orb){ const st={listening:'is-listening',thinking:'is-thinking',speaking:'is-speaking'}[s]||'is-idle';
+      orb.className='siri-orb '+st; }
     $('#atStatus').textContent={idle:'',connecting:'Connecting',listening:'Listening',thinking:'Thinking',speaking:'Speaking'}[s]||'';
     if(this.ptt && this.mode==='live' && s==='listening' && !this._pttHeld) $('#atStatus').textContent='Hold to talk';
     $('#atInterrupt').hidden=(s!=='speaking'); },
@@ -1153,6 +1169,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
                    : self.listening ? Math.min(0.85, 0.24+real*0.6+0.05*Math.sin(t*2))
                    : self.busy ? 0.34 : 0.12;
       self._sm += (target-self._sm)*0.09; const lv=self._sm;
+      const orb=document.getElementById('atOrb'); if(orb)orb.style.setProperty('--lvl',lv.toFixed(3));
       const w=c.width,h=c.height;
       x.clearRect(0,0,w,h); x.globalCompositeOperation='screen';
       for(let i=0;i<layers.length;i++){

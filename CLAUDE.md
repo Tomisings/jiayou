@@ -385,3 +385,70 @@ This is the "single API source" the owner controls. Users sign in and use the ap
 ## 7. Definition of done
 
 `npm run build` passes; the deployed Vercel URL loads the full app; dialogue/listening audio plays; the AI "Free talk" works **without any user key**; Google/email sign-in works and progress syncs across devices; no secret is in the client bundle or git history.
+
+---
+
+## 8. Pricing & monetization (POST-BETA — not live yet)
+
+**Status: the app is currently FREE and OPEN during beta.** No payment is wired.
+The goal of beta is to hook users and gather feedback. The plan below is the
+agreed structure to switch on at full launch. Refine before shipping.
+
+### Cost model (the AI Tutor is ~all of the variable cost)
+
+- Model in use: **Gemini 3.1 Flash Live** (native audio).
+- Verified Google pricing (ai.google.dev/gemini-api/docs/pricing): audio **input
+  $3.00 / 1M tokens** ($0.005/min), audio **output $12.00 / 1M tokens**
+  ($0.018/min). Audio is counted at **25 tokens/second**. Output is 4× input.
+- Derived cost per **session-minute** (app defaults to push-to-talk + short HSK-1
+  turns): input ~0.2 min + output ~0.35 min + ~12% text/context overhead
+  ≈ **$0.008/min ≈ ₦13/min** at ₦1,600/$. **Plan conservatively at ₦16/min**
+  (a hands-free user who streams mic continuously costs ~₦22/min — another reason
+  every paid tier has a hard monthly minute cap).
+- Infra (Netlify/Vercel + Supabase + PostHog) is on free tiers at current scale →
+  ≈ ₦0 marginal per user. Paystack fee: 1.5% + ₦100, capped ₦2,000.
+
+### Tiers (Naira; quarterly ≈ −11%, yearly ≈ −26%)
+
+| | **Free** | **Plus** | **Pro** |
+|---|---|---|---|
+| Monthly | ₦0 | **₦4,500** | **₦9,000** |
+| Quarterly | – | ₦12,000 | ₦24,000 |
+| Yearly | – | ₦40,000 | ₦80,000 |
+| **AI Tutor** | **7 min/day** | **300 min/month** pool | **600 min/month** pool |
+| Lessons | HSK 1 only | HSK 1 + 2 | HSK 1 + 2 + early access |
+| Lesson practice (AI) | 1/day | Unlimited | Unlimited |
+| Word review | 10 cards/session | Unlimited | Unlimited |
+| Culture | 3 topics (sampler) | All | All |
+| Conversation history | Last 3 | All | All |
+| Leaderboard | View | Compete | Compete |
+| Streak freezes | 2 total | 5/month | Unlimited |
+| Pronunciation | Basic | Detailed | + tone drills |
+
+> **IMPORTANT — free drops to 7 min/day at launch.** Today free = **10 min/day**
+> (`AI_DAILY_LIMIT_SECONDS=600`). When pricing goes live, lower free to **7 min/day**
+> (`420`) so the free tier doesn't match what Plus effectively offers per day
+> (300 min/month ≈ 10/day). Beta keeps 10/day to maximise hook + feedback.
+
+### Why these numbers
+- Pools sized so a **maxed-out or shared account ≈ break-even**, never a runaway
+  loss (the account-sharing risk): Plus worst case 300×₦16 = ₦4,800 ≈ ₦4,500;
+  Pro 600×₦16 = ₦9,600 ≈ ₦9,000. At realistic ~50% utilisation, margins are
+  **43–45%** (Plus nets ~₦1,900, Pro ~₦4,000/month).
+- **No "unlimited" AI** on Pro — capped pool protects the Gemini wallet from
+  shared logins (common among Nigerian students).
+- Free is **minute-generous to hook** but **content-gated** (HSK 1 only, capped
+  reviews, culture sampler, 1 lesson-practice/day). Paid value = full content +
+  removed caps + a flexible, bingeable minute pool (use 40 min in one sitting,
+  impossible on free's daily cap).
+
+### Provider: **Paystack** (decided)
+- Naira-native, real Subscriptions API (plans + auto-charge + webhooks). The
+  customer must complete one transaction first (card/direct-debit authorisation)
+  before a subscription can recur. LemonSqueezy only if we later sell globally in USD.
+- Build when ready: Supabase `subscriptions` table (user_id, plan, paystack refs,
+  status, current_period_end) · `/api/checkout` (init transaction) ·
+  `/api/paystack-webhook` (verify signature; handle `charge.success`,
+  `subscription.create`, `invoice.payment_failed`, `subscription.disable`) ·
+  a `plan` flag that sets each user's daily/monthly AI limit in
+  `lib/auth.ts` + `/api/live-token` · a pricing page/modal · billing section in Profile.

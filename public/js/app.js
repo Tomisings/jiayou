@@ -1044,7 +1044,7 @@ const Hist={ KEY:'jy_ait_sessions', MEM:'jy_ait_memory',
   memory(){ return store.getItem(this.MEM)||''; },
   setMemory(m){ if(m) store.setItem(this.MEM,String(m).slice(0,600)); } };
 
-const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'free', lessonId:null, cultureCtx:'', cultureVocab:null, _pendingCulture:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
+const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:false, talkMode:'free', lessonId:null, cultureCtx:'', cultureVocab:null, _pendingCulture:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
   TOPICS:[['free','Free chat'],['greet','Greetings'],['family','Family'],['food','Food & drink'],['shop','Shopping'],['way','Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
     this.ptt = S.settings.ptt!==false; // default push-to-talk
@@ -1071,17 +1071,23 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
     $('#atCapToggle').onclick=()=>$('#v-aitalk').classList.toggle('nocaps');
     $('#atInterrupt').onclick=()=>this.interrupt();
     $('#atStart').onclick=()=>this.start();
-    // Mic button: tap = mute/unmute (hands-free) · press-and-hold = talk (push-to-talk)
+    // Mic button: TAP to talk. First tap = AI listens; tap again = send & it replies.
+    // (Hands-free mode: a tap just mutes/unmutes.)
     const mic=$('#atMic');
-    mic.onclick=()=>{ if(!this.ptt) this.toggleMute(); };
-    const press=(e)=>{ if(!this.ptt||this.mode!=='live'||!this.session)return; e.preventDefault(); try{mic.setPointerCapture(e.pointerId);}catch(_){}
-      try{this._stopPlayback();}catch(_){} this.speaking=false;
-      try{ this.session.sendRealtimeInput({activityStart:{}}); }catch(_){}   // start of my turn
-      this._pttHeld=true; mic.classList.add('hold'); this.listening=true; this._color('listening'); $('#atStatus').textContent='Listening…'; };
-    const release=()=>{ if(!this.ptt||!this._pttHeld)return; this._pttHeld=false; mic.classList.remove('hold');
-      try{ this.session&&this.session.sendRealtimeInput({activityEnd:{}}); }catch(_){} // end of my turn -> respond
-      this.listening=false; this._color('thinking'); $('#atStatus').textContent='Thinking…'; };
-    mic.addEventListener('pointerdown',press); mic.addEventListener('pointerup',release); mic.addEventListener('pointercancel',release);
+    mic.onclick=()=>{
+      if(this.mode!=='live'||!this.session){ if(!this.ptt) this.toggleMute(); return; }
+      if(!this.ptt){ this.toggleMute(); return; }            // hands-free: tap = mute
+      if(!this._talking){                                     // ---- start my turn ----
+        try{this._stopPlayback();}catch(_){} this.speaking=false;
+        try{ this.session.sendRealtimeInput({activityStart:{}}); }catch(_){}
+        this._talking=true; mic.classList.add('hold'); this.listening=true; this._color('listening');
+        $('#atStatus').textContent='Listening… tap to send';
+      } else {                                                // ---- end my turn -> AI replies ----
+        try{ this.session.sendRealtimeInput({activityEnd:{}}); }catch(_){}
+        this._talking=false; mic.classList.remove('hold'); this.listening=false; this._color('thinking');
+        $('#atStatus').textContent='Thinking…';
+      }
+    };
     $('#atSend').onclick=()=>{ const v=$('#atType').value.trim(); if(v){$('#atType').value='';this.userTurn(v);} };
     $('#atType').addEventListener('keydown',e=>{ if(e.key==='Enter'){const v=e.target.value.trim();if(v){e.target.value='';this.userTurn(v);}} });
     $('#atTopics').innerHTML=this.TOPICS.map((t,i)=>`<button class="at-topic ${i===0?'on':''}" data-t="${t[0]}">${esc(t[1])}</button>`).join('');
@@ -1115,7 +1121,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
     const orb=$('#atOrb'); if(orb){ const st={listening:'is-listening',thinking:'is-thinking',speaking:'is-speaking'}[s]||'is-idle';
       orb.className='siri-orb '+st; }
     $('#atStatus').textContent={idle:'',connecting:'Connecting',listening:'Listening',thinking:'Thinking',speaking:'Speaking'}[s]||'';
-    if(this.ptt && this.mode==='live' && s==='listening' && !this._pttHeld) $('#atStatus').textContent='Hold to talk';
+    if(this.ptt && this.mode==='live' && s==='listening' && !this._talking) $('#atStatus').textContent='Tap to talk';
     $('#atInterrupt').hidden=(s!=='speaking'); },
   _a(hex,al){ const n=parseInt(hex.slice(1),16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${al})`; },
   _startWave(){ const c=$('#atWave'); if(!c)return; const x=c.getContext('2d'); const DPR=Math.min(2,window.devicePixelRatio||1);
@@ -1150,7 +1156,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
         x.globalCompositeOperation='source-over'; }
       self.raf=requestAnimationFrame(draw); })(t0); },
   start(){ if(!Cloud.user){ openAuth(); return; }
-    this._showChooser(false); this.hist=[]; this.busy=false; this.muted=false; this.speaking=false; this.listening=false; this.empties=0;
+    this._showChooser(false); this.hist=[]; this.busy=false; this.muted=false; this.speaking=false; this.listening=false; this._talking=false; this.empties=0;
     this._failed=false; this.mode=null; this._aiText=''; this._userText=''; this._micLvl=0; this._outLvl=0; this._turnPending=false; this._turnId=0;
     this._resumeHandle=null; this._reconnecting=false; this._reconnects=0; this._log=[];
     this._admin=false; this._remaining=null; this._reportedSec=0; this._usedStart=0; clearInterval(this._usageTimer);
@@ -1190,7 +1196,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
       if(this.ended)return this.close();
       // Kick off: ask the tutor to greet first.
       const greet=this.talkMode==='mission'&&this._missionLesson
-        ?`(Begin a mission lesson) The learner is practising Lesson ${this._missionLesson.lesson}: ${this._missionLesson.title.en}. Greet them and start a conversation that naturally uses the target words from this lesson. Ask one short question to begin.`
+        ?`(Begin lesson practice) The learner is practising Lesson ${this._missionLesson.lesson}: ${this._missionLesson.title.en}. Greet them in ONE short sentence, then IMMEDIATELY ask your first simple, direct question that makes them answer using one of this lesson's target words. Keep it short and clear.`
         :'(Begin the lesson) Greet me warmly in simple Mandarin and ask one short opening question about the topic.';
       try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:greet}]}], turnComplete:true}); }catch(e){}
       this._setBadge('live'); this.listening=true; this._color('thinking');
@@ -1231,8 +1237,16 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
   launchCulture(t){ this._pendingCulture=t; go('aitalk'); },
   _missionContext(){ if(this.cultureCtx) return this.cultureCtx;
     if(this.talkMode!=='mission'||!this._missionLesson)return '';
-    const l=this._missionLesson; const wds=(l.words||[]).map(w=>w.zh+' ('+w.py+') '+w.en).join(', ');
-    return 'MISSION MODE — Lesson '+l.lesson+': '+l.title.en+'. The learner must practise these new words in conversation: '+wds+'. Steer the conversation to use each word. After 5-6 turns, tell the learner they did well and which words they used.'; },
+    const l=this._missionLesson; const wds=(l.words||[]).map(w=>w.zh+' ('+w.py+') '+w.en).join('; ');
+    return `LESSON PRACTICE MODE (strict). You are quizzing the learner on Lesson ${l.lesson}: ${l.title.en} (${l.title.zh}). Below are the EXACT new words they just learned. Your ONE job is to make them actively PRODUCE each of these words by asking simple, direct questions, one at a time:
+TARGET WORDS: ${wds}
+
+HOW TO RUN IT:
+- Go through the target words ONE BY ONE. For each, ask a short, clear question (HSK ${this.level===1?'1':'1-2'} only) that naturally requires that word in the answer.
+- After they answer: confirm if correct, or gently say the correct version once, then praise briefly and move to the NEXT target word with a new question.
+- If they are stuck or silent, give them the word + a one-line example, ask them to repeat it, then continue.
+- Keep YOUR turns to one short sentence. Do NOT drift into unrelated chit-chat. Stay focused on drilling these specific words.
+- When every target word has been used or practised, warmly congratulate them, say they have completed the lesson practice, and recap the words they used. Then you may offer a tiny free chat.`; },
   // Mint a token + open a Live session. resumeHandle != null reconnects; attempt
   // shifts which Gemini key/project is used (for connect-time failover).
   async _openSession(resumeHandle,attempt){
@@ -1279,7 +1293,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
     // Honour a barge-in only when it's real: in push-to-talk that means the user is
     // actually holding the mic. Otherwise it's the model hearing itself — ignore it so
     // it doesn't cut its own sentence (text shows but audio stops).
-    if(sc&&sc.interrupted && !(this.ptt && !this._pttHeld)){ this._stopPlayback(); this.speaking=false; this.listening=true; this._color('listening'); }
+    if(sc&&sc.interrupted && !(this.ptt && !this._talking)){ this._stopPlayback(); this.speaking=false; this.listening=true; this._color('listening'); }
     if(sc&&sc.turnComplete){ this._turnPending=true;
       const sp=this._splitZhEn(this._aiText);
       if(this._userText&&this._userText.trim()) (this._log||(this._log=[])).push({r:'u',t:this._userText.trim()});

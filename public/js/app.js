@@ -128,11 +128,11 @@ function playLine(pre,i,zh){ if(!Player.play(pre+'_d'+i)) TTS.speak(zh); }
 
 /* ---------- speech recognition ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-function listenOnce(onText,onEnd,onInterim){ if(!SR){toast('Voice needs Chrome — just type your reply instead');onEnd&&onEnd();return null;}
+function listenOnce(onText,onEnd,onInterim){ if(!SR){toast('Voice needs Chrome. Just type your reply instead');onEnd&&onEnd();return null;}
   const r=new SR(); r.lang='zh-CN'; r.interimResults=true; r.maxAlternatives=1; r.continuous=false; let finalT='';
   r.onresult=e=>{ let interim=''; for(let i=e.resultIndex;i<e.results.length;i++){ const res=e.results[i]; if(res.isFinal)finalT+=res[0].transcript; else interim+=res[0].transcript; }
     if(onInterim)onInterim((finalT+interim).trim()); };
-  r.onerror=ev=>{ const er=ev&&ev.error; toast(er==='not-allowed'?'Allow microphone access to talk':er==='no-speech'?'Didn\'t hear anything — try again or type':'Mic unavailable — type your reply instead'); };
+  r.onerror=ev=>{ const er=ev&&ev.error; toast(er==='not-allowed'?'Allow microphone access to talk':er==='no-speech'?'Didn\'t hear anything. Try again or type':'Mic unavailable. Type your reply instead'); };
   r.onend=()=>{ const t=finalT.trim(); if(t)onText(t); onEnd&&onEnd(); };
   try{ r.start(); }catch(e){ onEnd&&onEnd(); }
   return r; }
@@ -156,8 +156,8 @@ function bumpActivity(type){const d=todayKey();S.activity[d]=S.activity[d]||{n:0
   Track.ev('activity',{type,xp:S.xp,streak:streak()});
   save(); pushLeaderboard(); paintHome();
   if(lvlAfter>lvlBefore){ SFX.complete(); toast(`🎉 Level ${lvlAfter}! +${gain} XP`); Track.ev('level_up',{level:lvlAfter}); }
-  else if(questDone){ SFX.complete(); toast('🏅 Daily quests complete — +30 XP!'); Track.ev('daily_quests_done'); }
-  else if(S.activity[d].n===DAILY_GOAL){ SFX.complete(); toast('🎯 Daily goal complete — 加油!'); Track.ev('daily_goal'); }
+  else if(questDone){ SFX.complete(); toast('🏅 Daily quests complete! +30 XP'); Track.ev('daily_quests_done'); }
+  else if(S.activity[d].n===DAILY_GOAL){ SFX.complete(); toast('🎯 Daily goal complete! 加油!'); Track.ev('daily_goal'); }
   checkBadges();
 }
 /* ---------- achievements / badges ---------- */
@@ -203,7 +203,7 @@ function protectStreak(){ const day=864e5;
   const dby=new Date(Date.now()-2*day).toISOString().slice(0,10);
   if(!dayOK(y) && dayOK(dby) && (S.freezes||0)>0){        // yesterday missed but a streak existed
     S.activity[y]={n:0,t:{},frozen:true}; S.freezes--; save();
-    toast('🧊 Streak freeze used — your '+streak()+'-day streak is safe!'); Track.ev('streak_freeze'); } }
+    toast('🧊 Streak freeze used! Your'+streak()+'-day streak is safe!'); Track.ev('streak_freeze'); } }
 const wordsPracticed=()=>Object.keys(S.srs).length;
 
 /* ---------- units: lessons + scenarios share the same engines ---------- */
@@ -233,7 +233,7 @@ function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v});
 /* ---------- dashboard ---------- */
 function paintHome(){
   const h=new Date().getHours(); const nm=S.name?`, ${S.name.split(' ')[0]}`:'';
-  $('#greetSub').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+nm+' — 加油, you\'ve got this.';
+  $('#greetSub').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+nm+', 加油! You\'ve got this.';
   $('#kStreak').innerHTML=`${streak()} <small>days</small>`;
   $('#kWords').innerHTML=`Lv ${xpLevel(S.xp)} <small>${xpInto(S.xp)}/120 XP</small>`;
   const n=Math.min(3,(S.activity[todayKey()]||{n:0}).n);
@@ -252,8 +252,8 @@ function paintHome(){
   // plan
   const t=(S.activity[todayKey()]||{t:{}}).t||{};
   const nxt=nextLesson();
-  const items=[['listen','Listening drill','Lesson '+(nxt?nxt.lesson:1)+' — tap the words you hear','ear',0],
-               ['roleplay','Roleplay','Lesson '+(nxt?nxt.lesson:1)+' — speak or type your side','mic',1],
+  const items=[['listen','Listening drill','Lesson '+(nxt?nxt.lesson:1)+': tap the words you hear','ear',0],
+               ['roleplay','Roleplay','Lesson '+(nxt?nxt.lesson:1)+': speak or type your side','mic',1],
                ['review','Word review','10 quick flashcards','cards',2]];
   const qd=QUESTS.filter(q=>t[q]).length;
   $('#todayPlan').innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
@@ -274,7 +274,7 @@ async function paintLeaderboard(){ const el=$('#lboard'); if(!el)return;
   if(!el.innerHTML)el.innerHTML='<div class="lb-empty">Loading…</div>';
   try{ const k=weekKey(), me=Cloud.user.id;
     const {data}=await Cloud.sb.from('leaderboard').select('user_id,name,avatar,week_xp').eq('week',k).order('week_xp',{ascending:false}).limit(10);
-    if(!data||!data.length){ el.innerHTML='<div class="lb-empty">Be the first this week — earn XP to top the board! 加油</div>'; return; }
+    if(!data||!data.length){ el.innerHTML='<div class="lb-empty">Be the first this week! Earn XP to top the board. 加油</div>'; return; }
     el.innerHTML=data.map((r,i)=>`<div class="lb-row${r.user_id===me?' me':''}">
       <span class="lb-rank r${i+1}">${i+1}</span>
       <span class="tb-av lb-av">${avHtml(r.name,r.avatar)}</span>
@@ -303,13 +303,13 @@ function lessonCard(l){
    +'<span style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span class="lesson-num">'+l.lesson+'</span><span class="tile" style="width:38px;height:38px;margin:0;font-size:19px">'+l.emoji+'</span></span>'
    +'<span class="tz han">'+esc(l.title.zh)+'</span><span class="te">'+esc(l.title.en)+'</span>'
    +'<span class="meta">'+(l.groups&&l.groups.length>1?l.groups.length+' dialogues · ':'')+l.words.length+' words '+(done?'<span class="ok">· done ✓</span>':'')+'<span class="go">'+I.arrow+'</span></span></button>'; }
-function guestLock(){ toast('🔒 Sign in to access lessons'); go('profile'); }
+function guestLock(){ openAuth(); }
 function paintLessons(){
   $$('#levelSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.lv===curLevel()));
   const guest=!Cloud.user;
   if(guest){ $('#lessonsSub').textContent='Create a free account to unlock all lessons and save your progress.'; }
   else { const done=levelLessons().filter(l=>S.doneScen[l.id]).length;
-    $('#lessonsSub').textContent='Level '+curLevel()+' · 15 chapters · '+done+' done — follow the textbook chapter by chapter.'; }
+    $('#lessonsSub').textContent='Level '+curLevel()+' · 15 chapters · '+done+' done. Follow the textbook chapter by chapter.'; }
   const banner=guest?`<div class="guest-banner"><div class="gb-txt"><b>Sign in to access lessons</b><span>New here? Create a free account. Already have one? Sign in.</span></div><button class="btn black" onclick="openAuth()">Sign in / Create account</button></div>`:'';
   $('#lessonGrid').innerHTML=banner+levelLessons().map(lessonCard).join('');
 }
@@ -325,12 +325,12 @@ function scCard(s){ const guest=!Cloud.user; return `<button class="scen${guest?
 function paintLib(){ const cats={};SCEN.forEach(s=>{(cats[s.cat]=cats[s.cat]||[]).push(s);});
   $('#catList').innerHTML=Object.entries(cats).map(([c,l])=>`<div class="cat-h">${esc(c)}</div><div class="sc-grid">${l.map(scCard).join('')}</div>`).join(''); }
 function openScen(id){ const s=findUnit(id); if(!s)return;
-  if(!Cloud.user){ toast('Sign in to access lessons'); go('profile'); return; }
+  if(!Cloud.user){ openAuth(); return; }
   if(LESSONS.indexOf(s)>=0 && !isLessonUnlocked(s)){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===s.id); lessonLocked(ll[i-1]?ll[i-1].lesson:s.lesson-1); return; }
   $('#modal').innerHTML=`<button class="mx" onclick="closeModal()">${I.x}</button>
     <h3><span style="font-size:24px">${s.emoji}</span><span class="han">${esc(s.title.zh)}</span>
       <button class="spk-btn" id="titleSpk" onclick="speakTitle('${s.id}')">${I.spk}</button></h3>
-    <p class="sub">${s.lesson?('Level '+s.level+' · Lesson '+s.lesson+' — '):''}${esc(s.title.py)} — ${esc(s.title.en)}</p>
+    <p class="sub">${s.lesson?('Level '+s.level+' · Lesson '+s.lesson+': '):''}${esc(s.title.py)} · ${esc(s.title.en)}</p>
     <div id="mGroups"></div>
     <div class="modes">
       <button class="mode" onclick="startListen('${s.id}',MG)">${I.ear}Listening</button>
@@ -363,7 +363,7 @@ function burst(){ /* subtle: no confetti in this design; flash the donut instead
 let LD=null;
 function startListen(id,g){ const s=findUnit(id); const grp=unitGroups(s)[g||0];
   LD={s,grp,i:0,score:0,total:grp.lines.length};
-  taskShell(`Listening — ${s.title.en}`,`<div id="ldRoot"></div>`); ldRound(); }
+  taskShell(`Listening · ${s.title.en}`,`<div id="ldRoot"></div>`); ldRound(); }
 function ldRound(){ const {s,grp,i}=LD; if(i>=grp.lines.length)return ldDone();
   setProg(i/grp.lines.length);
   const line=grp.lines[i];
@@ -373,7 +373,7 @@ function ldRound(){ const {s,grp,i}=LD; if(i>=grp.lines.length)return ldDone();
   $('#ldRoot').innerHTML=`<div class="center" style="padding:14px 0 4px">
       <button class="orb" id="ldPlay">${I.play}</button>
       <div class="speed"><button class="btn ghost sm" data-r="0.7">Slow</button><button class="btn ghost sm" data-r="1">Normal</button></div>
-      <div class="note">Tap the words you hear — ${inWords.length} correct</div></div>
+      <div class="note">Tap the words you hear. ${inWords.length} correct</div></div>
     <div class="chips">${chips.map((c,ci)=>`<button class="chip" data-i="${ci}">${esc(c.zh)}</button>`).join('')}</div>
     <div class="fb" id="ldFb"></div>
     <div class="task-cta"><button class="btn black lg" id="ldCheck">Check</button></div>`;
@@ -391,7 +391,7 @@ function ldRound(){ const {s,grp,i}=LD; if(i>=grp.lines.length)return ldDone();
     if(perfect){SFX.good();}else{SFX.bad();const fb=$('#ldFb');fb.classList.add('shake');setTimeout(()=>fb.classList.remove('shake'),350);}
     inWords.forEach(w=>srsTouch(w.zh,perfect));
     $('#ldFb').className='fb '+(perfect?'ok':'no');
-    $('#ldFb').innerHTML=perfect?'Perfect — 很好!':`Answer: <span class="han">${esc(line.zh)}</span> — ${esc(line.en)}`;
+    $('#ldFb').innerHTML=perfect?'Perfect! 很好!':`Answer: <span class="han">${esc(line.zh)}</span> · ${esc(line.en)}`;
     $('#ldCheck').textContent=(LD.i<grp.lines.length-1)?'Next →':'Finish';
     $('#ldCheck').onclick=()=>{LD.i++;ldRound();}; };
 }
@@ -415,7 +415,7 @@ function startStudy(id,g){ const s=findUnit(id); const gs=unitGroups(s); const g
   const bottom=`<div class="task-cta">`+(multi&&!lastG
     ?`<button class="btn black lg" onclick="bumpActivity('study');startStudy('${id}',${gi+1})">Next dialogue ${I.arrow}</button><button class="btn ghost" onclick="bumpActivity('study');toast('Dialogue studied ✓');go(RET)">Done</button>`
     :`<button class="btn black lg" onclick="bumpActivity('study');toast('Dialogue studied ✓');go(RET)">Done studying</button>`)+`</div>`;
-  taskShell(`Dialogue — ${s.title.en}`,topNav+(sceneImg?`<img class="scene-sm" src="${sceneImg}" alt="scene">`:'')+`<div class="chat" style="min-height:unset">${grp.lines.map((d,i)=>`
+  taskShell(`Dialogue · ${s.title.en}`,topNav+(sceneImg?`<img class="scene-sm" src="${sceneImg}" alt="scene">`:'')+`<div class="chat" style="min-height:unset">${grp.lines.map((d,i)=>`
     <div class="msg ${d.r==='A'?'a':'b'}"><div class="zh">${esc(d.zh)}</div>
       ${S.settings.py?`<div class="py">${esc(d.py)}</div>`:''}${S.settings.en?`<div class="en">${esc(d.en)}</div>`:''}
       <div class="pl"><button onclick="playLine('${grp.pre}',${i},'${esc(d.zh)}')">${I.play} Play</button></div></div>`).join('')}</div>`+bottom);
@@ -425,8 +425,8 @@ function startStudy(id,g){ const s=findUnit(id); const gs=unitGroups(s); const g
 let RP=null;
 function startRole(id,g){ const s=findUnit(id); const grp=unitGroups(s)[g||0]; RP={s,grp,lines:grp.lines,pre:grp.pre,step:0,tries:0,wait:false};
   const ai=` · <button class="hint" style="border-style:solid" onclick="startFree('${s.id}')">✨ Free talk (AI)</button>`;
-  taskShell(`Roleplay — ${s.title.en}`,`
-    <div class="sysline">You're the learner — reply by voice or typing. Pinyin or characters both work.${ai}</div>
+  taskShell(`Roleplay · ${s.title.en}`,`
+    <div class="sysline">You're the learner. Reply by voice or typing. Pinyin or characters both work.${ai}</div>
     <div class="chat" id="rpChat"></div>
     <div class="hints" id="rpHints"></div>
     <div class="composer">
@@ -463,16 +463,16 @@ function rpUser(text){ if(RP.wait)return; text=(text||'').trim(); if(!text)retur
   const good=hit/Math.max(1,chars.length)>=0.55||(py&&a.length>3&&a.includes(py.slice(0,Math.min(8,py.length))))||a===zh;
   RP.wait=true;
   setTimeout(()=>{
-    if(good){ SFX.good(); rpSys('<b style="color:var(--ok)">Great — 很好!</b> Model answer:'); rpMsg('A',t,RP.pre,RP.step);
+    if(good){ SFX.good(); rpSys('<b style="color:var(--ok)">Great! 很好!</b> Model answer:'); rpMsg('A',t,RP.pre,RP.step);
       if(!Player.play(`${RP.pre}_d${RP.step}`))TTS.speak(t.zh);
       RP.s.words.forEach(w=>{if(t.zh.includes(w.zh))srsTouch(w.zh,true);});
       RP.step++;RP.tries=0;RP.wait=false;setTimeout(rpAdvance,850); }
     else{ RP.tries++;RP.wait=false;
-      if(RP.tries>=2){ rpSys('Close — here\'s the model answer. Listen and repeat:'); rpMsg('A',t,RP.pre,RP.step);
+      if(RP.tries>=2){ rpSys('Close! Here\'s the model answer. Listen and repeat:'); rpMsg('A',t,RP.pre,RP.step);
         if(!Player.play(`${RP.pre}_d${RP.step}`))TTS.speak(t.zh); RP.step++;RP.tries=0;setTimeout(rpAdvance,1100); }
-      else rpSys(`Almost — try again. Hint: <b>${esc(t.hint||t.py)}</b>`); } },380); }
+      else rpSys(`Almost! Try again. Hint: <b>${esc(t.hint||t.py)}</b>`); } },380); }
 function rpDone(){ setProg(1); SFX.complete(); Track.ev('roleplay_done',{id:RP.s.id}); bumpActivity('roleplay'); S.doneScen[RP.s.id]=true; save();
-  rpSys('<b>Scenario complete — 加油!</b>');
+  rpSys('<b>Scenario complete! 加油!</b>');
   const d=document.createElement('div');d.style.cssText='display:flex;gap:9px;justify-content:center;padding:10px 0';
   d.innerHTML=`<button class="btn black" onclick="go(RET)">Done</button><button class="btn ghost" onclick="startListen('${RP.s.id}')">Listening drill</button>`;
   $('#rpChat').appendChild(d); }
@@ -480,10 +480,10 @@ function rpDone(){ setProg(1); SFX.complete(); Track.ev('roleplay_done',{id:RP.s
 /* ---------- free talk (AI via /api/chat server proxy) ---------- */
 let FT=null;
 function startFree(id){ const s=findUnit(id);
-  if(!Cloud.user){ toast('Sign in first to use AI free talk'); go('profile'); return; }
+  if(!Cloud.user){ openAuth(); return; }
   FT={s,hist:[],busy:false};
-  taskShell(`Free talk — ${s.title.en}`,`
-    <div class="sysline">Open AI conversation — powered by your tutor's AI, HSK 1–2 level.</div>
+  taskShell(`Free talk · ${s.title.en}`,`
+    <div class="sysline">Open AI conversation, powered by your tutor's AI. HSK 1-2 level.</div>
     <div class="chat" id="rpChat"></div>
     <div class="composer">
       <button class="cbtn" id="rpMic">${I.mic}</button>
@@ -517,7 +517,7 @@ async function ftAI(userText){ FT.busy=true; rpSys('<i>thinking…</i>');
     if(r.ok){ const j=await r.json(); out=j.text||''; }
   }catch(e){ out=null; }
   $$('#rpChat .sysline').forEach(x=>{if(x.innerHTML.includes('thinking'))x.remove();});
-  if(!out){ rpSys('AI is unavailable right now — scripted roleplay always works.'); FT.busy=false; return; }
+  if(!out){ rpSys('AI is unavailable right now. Scripted roleplay always works.'); FT.busy=false; return; }
   FT.hist.push({role:'model',parts:[{text:out}]});
   const cleanOut = out.replace(/\*\*/g, '').replace(/\*/g, '').trim();
   const zh=((cleanOut.match(/ZH[:：]\s*(.+)/i)||[])[1]||cleanOut.split('\n')[0]).trim();
@@ -530,13 +530,13 @@ let MISSION=null;
 function missionList(){ return SCEN; }
 function missionPassed(id){ return !!(S.missions&&S.missions[id]&&S.missions[id].passed); }
 function missionUnlocked(i){ const l=missionList(); return i<=0 || missionPassed(l[i-1].id); }
-function missionBrief(s){ return `Have a short conversation to ${s.title.en.toLowerCase()} — reply in Chinese, use the words below, and reach the goal to pass.`; }
+function missionBrief(s){ return `Have a short conversation to ${s.title.en.toLowerCase()}. Reply in Chinese, use the words below, and reach the goal to pass.`; }
 function startMission(id){ const s=findUnit(id); if(!s)return;
-  if(!Cloud.user){ toast('Sign in first to start a mission'); go('profile'); return; }
+  if(!Cloud.user){ openAuth(); return; }
   const words=(s.words||[]).map(w=>w.zh);
   MISSION={s,goal:s.title.en,words,hist:[],busy:false,turns:0};
   const chips=(s.words||[]).slice(0,8).map(w=>`<span class="mw">${esc(w.zh)}<i>${esc(w.py)}</i></span>`).join('');
-  taskShell(`Mission — ${s.title.en}`,`
+  taskShell(`Mission · ${s.title.en}`,`
     <div class="mgoal"><div class="mgoal-h">🎯 Mission</div><div class="mgoal-t">${esc(missionBrief(s))}</div>
       <div class="mwords">${chips}</div></div>
     <div class="chat" id="rpChat"></div>
@@ -557,7 +557,7 @@ async function missionAI(userText){ MISSION.busy=true; rpSys('<i>thinking…</i>
   const sys=`You are 小李, a warm Mandarin tutor running a guided MISSION for an English-speaking HSK 1-2 beginner. Mission goal: ${MISSION.goal}. Play the role for the scenario (shopkeeper, waiter, etc.). Words to practise: ${MISSION.words.join(' ')}. Guide them step by step to complete the goal. RULES: reply with ONE short simplified-Chinese sentence (HSK 1-2 only, max ~12 characters), then pinyin, then a short English gloss. If they make a mistake, gently show the corrected sentence. Keep nudging toward the goal; end with a simple question. Format exactly (no markdown):\nZH: ...\nPY: ...\nEN: ...`;
   let out=null; try{ const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,contents:MISSION.hist.slice(-12)})}); if(r.ok){const j=await r.json();out=j.text||'';} }catch(e){}
   $$('#rpChat .sysline').forEach(x=>{if(x.innerHTML.includes('thinking'))x.remove();});
-  if(!out){ rpSys('AI is unavailable right now — try again in a moment.'); MISSION.busy=false; return; }
+  if(!out){ rpSys('AI is unavailable right now. Try again in a moment.'); MISSION.busy=false; return; }
   MISSION.hist.push({role:'model',parts:[{text:out}]});
   const c=out.replace(/\*+/g,'').trim();
   const zh=((c.match(/ZH[:：]\s*(.+)/i)||[])[1]||c.split('\n')[0]).trim();
@@ -566,7 +566,7 @@ async function missionAI(userText){ MISSION.busy=true; rpSys('<i>thinking…</i>
   rpMsg('A',{zh,py,en}); TTS.speak(zh); MISSION.busy=false; }
 async function gradeMission(){ if(!MISSION)return;
   const userTurns=MISSION.hist.filter(h=>h.role==='user').length-1;  // exclude the (start) trigger
-  if(userTurns<2){ toast('Say a bit more first — have a short chat, then finish.'); return; }
+  if(userTurns<2){ toast('Say a bit more first. Have a short chat, then finish.'); return; }
   const btn=$('#mFinish'); if(btn){btn.disabled=true;btn.textContent='Checking…';}
   rpSys('<i>Checking your conversation…</i>');
   const transcript=MISSION.hist.slice(1).map(h=>{const t=(h.parts&&h.parts[0]&&h.parts[0].text)||''; return (h.role==='user'?'Learner: ':'Tutor: ')+t;}).join('\n').slice(0,3000);
@@ -575,7 +575,7 @@ async function gradeMission(){ if(!MISSION)return;
   try{ const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,contents:[{role:'user',parts:[{text:transcript}]}]})});
     if(r.ok){ const j=await r.json(); const m=(j.text||'').match(/\{[\s\S]*\}/); if(m)v=JSON.parse(m[0]); } }catch(e){}
   $$('#rpChat .sysline').forEach(x=>{if(x.innerHTML.includes('Checking'))x.remove();});
-  if(!v){ v={pass:userTurns>=3, score:userTurns>=3?70:55, used:[], feedback:userTurns>=3?'Nice effort — you kept the conversation going!':'Have a little more conversation, then try again.'}; }
+  if(!v){ v={pass:userTurns>=3, score:userTurns>=3?70:55, used:[], feedback:userTurns>=3?'Nice effort! You kept the conversation going.':'Have a little more conversation, then try again.'}; }
   missionResult(v); }
 function missionResult(v){ const s=MISSION.s, pass=!!v.pass; Track.ev('mission_done',{id:s.id,pass,score:v.score});
   if(pass){ if(!missionPassed(s.id)){ S.missions[s.id]={passed:true,score:v.score||0,date:todayKey()}; S.doneScen[s.id]=true; bumpActivity('mission'); checkBadges(); } save(); SFX.complete(); }
@@ -585,7 +585,7 @@ function missionResult(v){ const s=MISSION.s, pass=!!v.pass; Track.ev('mission_d
     <div class="mresult ${pass?'pass':'fail'}">
       <div class="mres-badge">${pass?(medal?`<span class="bsvg" style="width:104px;height:104px;margin:0 auto;display:block">${medal}</span>`:'🏆'):'💪'}</div>
       <h2>${pass?'Mission complete! 太棒了!':'Almost there!'}</h2>
-      <div class="mres-score">${pass?('+'+(XP_FOR.mission||30)+' XP · score '+(v.score||0)+'/100'):'Keep going — you will get it!'}</div>
+      <div class="mres-score">${pass?('+'+(XP_FOR.mission||30)+' XP · score '+(v.score||0)+'/100'):'Keep going, you will get it!'}</div>
       <p class="mres-fb">${esc(v.feedback||'')}</p>
       <div class="mres-btns">${pass&&next?`<button class="btn black" onclick="startMission('${next.id}')">Next mission →</button>`:''}
         <button class="btn ghost" onclick="startMission('${s.id}')">${pass?'Replay':'Try again'}</button>
@@ -607,7 +607,7 @@ function practiceTab(m){ const tabs={scenarios:'ptScenarios',review:'ptReview'};
   $$('#practiceTabs .vtab').forEach(b=>b.classList.toggle('on',b.dataset.pt===m));
   const t=$('#practiceTitle'),sub=$('#practiceSub');
   if(m==='review'){if(t)t.textContent='Word Review';if(sub)sub.textContent="Spaced review of your level's word list.";paintReviewHome();}
-  else{if(t)t.textContent='Practice';if(sub)sub.textContent='Bonus everyday scenarios — Level 1–2 vocabulary only.';} }
+  else{if(t)t.textContent='Practice';if(sub)sub.textContent='Bonus everyday scenarios. Level 1-2 vocabulary only.';} }
 function writeTab(m){ const show=(id,v)=>{const e=$('#'+id);if(e)e.style.display=v?'':'none';};
   show('wtStroke',m==='stroke'); show('wtComplete',m==='complete');
   $$('#writeTabs .vtab').forEach(b=>b.classList.toggle('on',b.dataset.wt===m));
@@ -676,7 +676,7 @@ function paintReviewHome(){ const due=dueWords();
   root.innerHTML=`<div class="card pad center" style="padding:38px 20px">
     <div class="donut" style="width:84px;height:84px"><svg width="84" height="84"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="42" cy="42" r="34" fill="none" stroke="var(--ink)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${Math.min(1,wordsPracticed()/60)*213} 213" transform="rotate(-90 42 42)"/></svg><div class="tx" style="font-size:13px">${wordsPracticed()}</div></div>
     <h2 class="s" style="margin:4px 0 0">Review session</h2>
-    <div class="note">${due.length?due.length+' words due now':'Nothing due — learn 10 new words'}</div>
+    <div class="note">${due.length?due.length+' words due now':'Nothing due. Learn 10 new words'}</div>
     <button class="btn black lg" onclick="startReview()">Start · 10 cards</button></div>`; }
 function startReview(){ go('practice'); practiceTab('review');
   const due=dueWords(); let q=due.slice(0,10);
@@ -711,12 +711,12 @@ const HZ={w:null,list:[],i:0,started:false,
   load(){ const ch=this.cur(),meta=(HSK.chars||[]).find(c=>c.c===ch)||{};
     $('#hzPy').textContent=meta.py||'';
     const hostWord=(meta.w&&meta.w[0])?ALLWORDS.find(x=>x.w===meta.w[0]):null;
-    $('#hzEn').textContent=hostWord?`${hostWord.w} ${hostWord.p} — ${(hostWord.m||'').split(';')[0]}`:((meta.w&&meta.w[0])?`appears in ${meta.w[0]}`:'');
+    $('#hzEn').textContent=hostWord?`${hostWord.w} ${hostWord.p} · ${(hostWord.m||'').split(';')[0]}`:((meta.w&&meta.w[0])?`appears in ${meta.w[0]}`:'');
     $('#hzTarget').innerHTML='';
     const ink=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
     try{ this.w=HanziWriter.create('hzTarget',ch,{width:246,height:246,padding:10,showCharacter:false,showOutline:false,showHintAfterMisses:2,leniency:HZ_LENIENCY,strokeColor:ink,drawingColor:ink,drawingWidth:16,
       onLoadCharDataError:()=>{this.i++;this.load();}});
-      this.w.quiz({onComplete:()=>{SFX.complete();toast('Character complete — 好!');bumpActivity('write');setTimeout(()=>this.next(),800);}});
+      this.w.quiz({onComplete:()=>{SFX.complete();toast('Character complete! 好!');bumpActivity('write');setTimeout(()=>this.next(),800);}});
     }catch(e){ $('#hzTarget').innerHTML='<div class="han" style="display:flex;align-items:center;justify-content:center;height:100%;font-size:84px">'+ch+'</div>'; } },
   hint(){ this.w&&this.w.showOutline(); },
   animate(){ const self=this; if(!self.w)return; self.w.showCharacter(); self.w.animateCharacter({onComplete:()=>setTimeout(()=>{self.w.hideCharacter();self.w.quiz({onComplete:()=>{toast('Complete!');bumpActivity('write');setTimeout(()=>self.next(),800);}});},500)}); },
@@ -729,7 +729,7 @@ const GAME={lv:1,lesson:1,chars:[],i:0,given:0,wG:null,wQ:null,started:false,bus
   firstLesson(){ const ll=LESSONS.filter(l=>l.level===this.lv); return ll.length?ll[0].lesson:1; },
   fillLessons(){ $$('#gLevelSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.lv===this.lv));
     const ll=LESSONS.filter(l=>l.level===this.lv);
-    $('#gLessonSel').innerHTML=ll.map(l=>'<option value="'+l.lesson+'">Lesson '+l.lesson+' · '+esc(l.title.zh)+' — '+esc(l.title.en)+'</option>').join(''); },
+    $('#gLessonSel').innerHTML=ll.map(l=>'<option value="'+l.lesson+'">Lesson '+l.lesson+' · '+esc(l.title.zh)+' · '+esc(l.title.en)+'</option>').join(''); },
   setLevel(n){ this.lv=n; this.fillLessons(); this.pickLesson(this.firstLesson()); },
   setLesson(n){ this.pickLesson(n); },
   pickLesson(n){ this.lesson=n; $('#gLessonSel').value=String(n);
@@ -916,11 +916,11 @@ const Culture={ topic:null,
     $('#zodTraits').innerHTML=`<b>我属${z.a}</b> — Wǒ shǔ ${z.py}. ${esc(z.t)}`;
     $('#zodRes').classList.add('on'); TTS.speak('我属'+z.a); },
   talk(id){ const t=(window.CULTURE_TOPICS||[]).find(x=>x.id===id); if(!t)return;
-    if(!Cloud.user){ toast('Sign in to talk with your tutor'); go('profile'); return; }
+    if(!Cloud.user){ openAuth(); return; }
     Track.ev('culture_talk',{topic:id}); AITalk.launchCulture(t); },
   complete(id){
     if(this.done()[id]){ toast('Already in your passport'); return; }
-    if(!Cloud.user){ toast('Sign in to save your passport'); go('profile'); return; }
+    if(!Cloud.user){ openAuth(); return; }
     this.done()[id]=true;
     bumpActivity('culture');               // awards XP, runs checkBadges, saves
     Track.ev('culture_done',{topic:id});
@@ -952,7 +952,8 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
       Track.id(this.user.id,{email:this.user.email||'',name:S.name||(this.user.email||''),level:xpLevel(S.xp),streak:streak()});
       Track.ev('sign_in'); pushLeaderboard();
       // Trigger onboarding after FIRST sign-in if not done yet
-      if(!S.onboarded) setTimeout(()=>Onboard.open(),400); }
+      // Temporarily force onboarding for all existing users so they see the new flow
+      setTimeout(()=>Onboard.open(true),400); }
     save(); paintTop(); paintProfile(); paintHome(); paintLeaderboard(); },
   async ensureProfile(){ try{ await this.sb.from('profiles').upsert({id:this.user.id,display_name:S.name,avatar_url:(this.user.user_metadata||{}).avatar_url||null},{onConflict:'id'});}catch(e){} },
   async pull(){ try{ const {data}=await this.sb.from('progress').select('data').eq('user_id',this.user.id).maybeSingle();
@@ -1148,7 +1149,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
           x.fillStyle=g; x.fill(); }
         x.globalCompositeOperation='source-over'; }
       self.raf=requestAnimationFrame(draw); })(t0); },
-  start(){ if(!Cloud.user){ toast('Sign in first to talk with your AI tutor'); go('profile'); return; }
+  start(){ if(!Cloud.user){ openAuth(); return; }
     this._showChooser(false); this.hist=[]; this.busy=false; this.muted=false; this.speaking=false; this.listening=false; this.empties=0;
     this._failed=false; this.mode=null; this._aiText=''; this._userText=''; this._micLvl=0; this._outLvl=0; this._turnPending=false; this._turnId=0;
     this._resumeHandle=null; this._reconnecting=false; this._reconnects=0; this._log=[];

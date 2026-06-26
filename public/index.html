@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>JiaYou — Chinese Practice</title>
+<title>JiaYou - Chinese Practice</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -66,7 +66,7 @@
 
         <button class="aitalk-cta" onclick="go('aitalk')">
           <span class="siri-orb mini is-idle"></span>
-          <span class="aitalk-cta-txt"><b>AI Tutor</b><small>Practice your Chinese with your AI tutor — speak, get corrected, keep going.</small></span>
+          <span class="aitalk-cta-txt"><b>AI Tutor</b><small>Practice your Chinese with your AI tutor. Speak, get corrected, keep going.</small></span>
           <span class="aitalk-cta-go">Start →</span>
         </button>
 
@@ -120,7 +120,7 @@
       <!-- DICTIONARY (own section) -->
       <section class="view" id="v-dict">
         <h1 class="h">Dictionary</h1>
-        <p class="h-sub">Look up any word — search 汉字, pinyin or English.</p>
+        <p class="h-sub">Look up any word. Search 汉字, pinyin or English.</p>
         <div style="max-width:560px">
           <input class="dict-in" id="dictIn" placeholder="Search 汉字, pinyin or English…" autocomplete="off">
           <div id="dictMeta" style="font-size:12.5px;color:var(--mut);font-weight:600;padding:10px 2px"></div>
@@ -140,7 +140,7 @@
           <button class="vtab" data-wt="complete" onclick="writeTab('complete')">Complete</button>
         </div>
         <div id="wtStroke">
-        <p class="h-sub">Draw each character — strokes are checked as you go.</p>
+        <p class="h-sub">Draw each character. Strokes are checked as you go.</p>
         <div class="card pad" style="max-width:560px;margin:0 auto">
           <div class="hzwrap">
             <div class="hzmeta"><div class="p" id="hzPy">—</div><div class="e" id="hzEn">—</div></div>
@@ -156,7 +156,7 @@
         </div><!-- /wtStroke -->
 
         <div id="wtComplete" style="display:none">
-        <p class="h-sub">Part of the character is drawn — write the missing strokes to finish it.</p>
+        <p class="h-sub">Part of the character is drawn. Write the missing strokes to finish it.</p>
         <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px">
           <div class="seg" id="gLevelSeg"><button data-lv="1" onclick="GAME.setLevel(1)">Level 1</button><button data-lv="2" onclick="GAME.setLevel(2)">Level 2</button></div>
           <select id="gLessonSel" class="dict-in" style="max-width:280px" onchange="GAME.setLesson(+this.value)"></select>
@@ -203,7 +203,7 @@
 
         <h2 class="s">Your AI Tutor</h2>
         <div class="card pad">
-          <p class="note" style="margin:0 0 12px">Tell 小李 about you so lessons feel personal — used to greet you by name and add context. All optional.</p>
+          <p class="note" style="margin:0 0 12px">Tell 小李 about you so lessons feel personal. Used to greet you by name and add context. All optional.</p>
           <div class="pfields">
             <label class="pf"><span>Your name (what the tutor calls you)</span><input type="text" id="pfName" placeholder="e.g. 小明 / Tomisin" maxlength="40" autocomplete="off"></label>
             <label class="pf"><span>Where you live / country</span><input type="text" id="pfCountry" placeholder="e.g. Lagos, Nigeria" maxlength="50" autocomplete="off"></label>
@@ -249,7 +249,7 @@
         <div class="at-badge" id="atBadge" hidden></div>
         <div class="at-chooser" id="atChooser">
           <h2 class="at-title">AI Tutor</h2>
-          <p class="at-sub">Practice your Chinese with your AI tutor 小李 — pick a level and topic, then just talk. It replies aloud and gently corrects you.</p>
+          <p class="at-sub">Practice your Chinese with your AI tutor 小李. Pick a level and topic, then just talk. It replies aloud and gently corrects you.</p>
           <div class="at-guest-banner" id="atGuestBanner" style="display:none">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="20" height="20"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
             <div class="at-gb-txt"><b>Sign in to talk with your AI tutor</b><span>New here? Create a free account. Already have one? Sign in.</span></div>
@@ -305,7 +305,7 @@
     <button class="auth-x" onclick="closeAuth()" aria-label="Close"><span class="ic" data-ic="x"></span></button>
     <div class="auth-mark">加油</div>
     <h2 class="auth-h" id="authH">Welcome to JiaYou</h2>
-    <p class="auth-sub" id="authSub">Create a free account or sign back in — your lessons, streak and AI tutor sync across every device.</p>
+    <p class="auth-sub" id="authSub">Create a free account or sign back in. Your lessons, streak and AI tutor sync across every device.</p>
 
     <button class="auth-google" id="authGoogle" onclick="Cloud.google()">
       <svg width="19" height="19" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>

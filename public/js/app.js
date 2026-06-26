@@ -962,25 +962,14 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
       try{ await this.sb.from('progress').upsert({user_id:this.user.id,data:S,updated_at:new Date().toISOString()},{onConflict:'user_id'});}catch(e){} },1200); },
   async google(){ if(!this.sb){toast('Sign-in is not configured yet');return;}
     await this.sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.href.split('#')[0]}}); },
-  async magic(email){ if(!this.sb)return {error:'Sign-in is not configured yet'};
-    try{ const {error}=await this.sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.href.split('#')[0]}});
-      return error?{error:error.message}:{ok:true}; }catch(e){ return {error:String(e.message||e)}; } },
   async out(){ if(this.sb)await this.sb.auth.signOut(); this.user=null; this.authResolved=true; try{store.removeItem('jy_profile');}catch(e){} Track.ev('sign_out'); Track.reset(); paintTop(); paintProfile(); } };
 function cachedProfile(){ try{ return JSON.parse(store.getItem('jy_profile')||'null'); }catch(e){ return null; } }
 function hasLocalSession(){ try{ return Object.keys(localStorage).some(k=>k.startsWith('sb-')&&k.endsWith('-auth-token')); }catch(e){ return false; } }
 // Avatar markup: photo > initials > a neutral person icon (never an emoji).
 function avHtml(name,avatar){ return avatar?`<img src="${esc(avatar)}">`:(name?esc(String(name).trim()[0].toUpperCase()):I.user); }
 function authClick(){ Cloud.user?go('profile'):openAuth(); }
-function openAuth(){ const m=$('#authMsg'); if(m){m.textContent='';m.className='auth-msg';} const e=$('#authEmail'); if(e)e.value='';
-  $('#authBg').hidden=false; Track.ev('auth_open'); }
+function openAuth(){ $('#authBg').hidden=false; Track.ev('auth_open'); }
 function closeAuth(){ $('#authBg').hidden=true; }
-async function sendMagic(ev){ ev.preventDefault(); const email=$('#authEmail').value.trim(); const msg=$('#authMsg'), btn=$('#authMagicBtn');
-  if(!email){return false;} btn.disabled=true; btn.textContent='Sending…'; msg.className='auth-msg'; msg.textContent='';
-  const r=await Cloud.magic(email);
-  btn.disabled=false; btn.textContent='Email me a magic link';
-  if(r&&r.ok){ msg.className='auth-msg ok'; msg.textContent='Check your inbox — we sent a sign-in link to '+email; Track.ev('magic_sent'); }
-  else { msg.className='auth-msg err'; msg.textContent=(r&&r.error)||'Could not send the link. Try Google instead.'; }
-  return false; }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!$('#authBg').hidden)closeAuth(); });
 function paintTop(){ const u=Cloud.user;
   const tbAuth=$('#tbAuth'), tbAv=$('#tbAv');

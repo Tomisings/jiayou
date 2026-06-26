@@ -1071,23 +1071,17 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     $('#atCapToggle').onclick=()=>$('#v-aitalk').classList.toggle('nocaps');
     $('#atInterrupt').onclick=()=>this.interrupt();
     $('#atStart').onclick=()=>this.start();
-    // Mic button: TAP to talk. First tap = AI listens; tap again = send & it replies.
-    // (Hands-free mode: a tap just mutes/unmutes.)
+    // Mic button: tap = mute/unmute (hands-free) · press-and-hold = talk (push-to-talk)
     const mic=$('#atMic');
-    mic.onclick=()=>{
-      if(this.mode!=='live'||!this.session){ if(!this.ptt) this.toggleMute(); return; }
-      if(!this.ptt){ this.toggleMute(); return; }            // hands-free: tap = mute
-      if(!this._talking){                                     // ---- start my turn ----
-        try{this._stopPlayback();}catch(_){} this.speaking=false;
-        try{ this.session.sendRealtimeInput({activityStart:{}}); }catch(_){}
-        this._talking=true; mic.classList.add('hold'); this.listening=true; this._color('listening');
-        $('#atStatus').textContent='Listening… tap to send';
-      } else {                                                // ---- end my turn -> AI replies right away ----
-        try{ this.session.sendRealtimeInput({activityEnd:{}}); }catch(_){}
-        this._talking=false; mic.classList.remove('hold'); this.listening=false;
-        $('#atStatus').textContent='';                        // Live API replies immediately — no "thinking" step
-      }
-    };
+    mic.onclick=()=>{ if(!this.ptt) this.toggleMute(); };
+    const press=(e)=>{ if(!this.ptt||this.mode!=='live'||!this.session)return; e.preventDefault(); try{mic.setPointerCapture(e.pointerId);}catch(_){}
+      try{this._stopPlayback();}catch(_){} this.speaking=false;
+      try{ this.session.sendRealtimeInput({activityStart:{}}); }catch(_){}   // start of my turn
+      this._talking=true; mic.classList.add('hold'); this.listening=true; this._color('listening'); $('#atStatus').textContent='Listening…'; };
+    const release=()=>{ if(!this.ptt||!this._talking)return; this._talking=false; mic.classList.remove('hold');
+      try{ this.session&&this.session.sendRealtimeInput({activityEnd:{}}); }catch(_){} // end of my turn -> AI replies right away
+      this.listening=false; $('#atStatus').textContent=''; };                // Live API replies immediately — no "thinking" step
+    mic.addEventListener('pointerdown',press); mic.addEventListener('pointerup',release); mic.addEventListener('pointercancel',release);
     $('#atSend').onclick=()=>{ const v=$('#atType').value.trim(); if(v){$('#atType').value='';this.userTurn(v);} };
     $('#atType').addEventListener('keydown',e=>{ if(e.key==='Enter'){const v=e.target.value.trim();if(v){e.target.value='';this.userTurn(v);}} });
     $('#atTopics').innerHTML=this.TOPICS.map((t,i)=>`<button class="at-topic ${i===0?'on':''}" data-t="${t[0]}">${esc(t[1])}</button>`).join('');
@@ -1121,7 +1115,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     const orb=$('#atOrb'); if(orb){ const st={listening:'is-listening',thinking:'is-thinking',speaking:'is-speaking'}[s]||'is-idle';
       orb.className='siri-orb '+st; }
     $('#atStatus').textContent={idle:'',connecting:'Connecting',listening:'Listening',thinking:'Thinking',speaking:'Speaking'}[s]||'';
-    if(this.ptt && this.mode==='live' && s==='listening' && !this._talking) $('#atStatus').textContent='Tap to talk';
+    if(this.ptt && this.mode==='live' && s==='listening' && !this._talking) $('#atStatus').textContent='Hold to talk';
     $('#atInterrupt').hidden=(s!=='speaking'); },
   _a(hex,al){ const n=parseInt(hex.slice(1),16); return `rgba(${(n>>16)&255},${(n>>8)&255},${n&255},${al})`; },
   _startWave(){ const c=$('#atWave'); if(!c)return; const x=c.getContext('2d'); const DPR=Math.min(2,window.devicePixelRatio||1);

@@ -343,12 +343,12 @@ nav.mobnav{display:none}
   h1.h{font-size:22px}
   .h-sub{font-size:14px;margin-bottom:18px}
   h2.s{font-size:18px;margin:24px 0 12px}
-  .g3{grid-template-columns:1fr}
-  .kpi{padding:14px 15px;overflow:hidden}
-  .kpi .val{font-size:22px;word-break:break-word}
-  .kpi .val small{font-size:12px}
-  .donut-row{gap:12px}
-  .donut-row>div:last-child{min-width:0;font-size:13px}
+  .kpi{padding:14px 12px;overflow:hidden}
+  .kpi .val{font-size:clamp(18px,5vw,30px);word-break:break-word}
+  .kpi .val small{font-size:clamp(10px,2.8vw,14px)}
+  .kpi .lab{font-size:clamp(11px,3vw,13.5px)}
+  .donut-row{gap:10px}
+  .donut-row>div:last-child{min-width:0;font-size:clamp(11px,3vw,13.5px)}
   .pad{padding:16px}
   .hero .big{font-size:26px}
   .aitalk-cta{flex-wrap:wrap;gap:10px;padding:14px 16px}

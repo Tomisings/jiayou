@@ -697,6 +697,10 @@ function rvDone(){ SFX.complete(); bumpActivity('review');
     <div style="display:flex;gap:9px"><button class="btn black" onclick="startReview()">10 more</button><button class="btn ghost" onclick="go(RET)">Done</button></div></div>`; }
 
 /* ---------- writing ---------- */
+// Stroke-matching leniency for the quizzes. HanziWriter default is 1.0 (strict —
+// "write like a computer"). Higher = accepts more natural handwriting variation in
+// each stroke's shape/length/position. Tune here if it feels too strict / too loose.
+const HZ_LENIENCY=1.6;
 const HZ={w:null,list:[],i:0,started:false,
   ensure(){ if(!this.started){this.list=shuffle((window.HSK&&HSK.chars?HSK.chars:[]).map(c=>c.c));this.started=true;this.load();} },
   cur(){ return this.list[this.i%this.list.length]; },
@@ -706,7 +710,7 @@ const HZ={w:null,list:[],i:0,started:false,
     $('#hzEn').textContent=hostWord?`${hostWord.w} ${hostWord.p} — ${(hostWord.m||'').split(';')[0]}`:((meta.w&&meta.w[0])?`appears in ${meta.w[0]}`:'');
     $('#hzTarget').innerHTML='';
     const ink=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim();
-    try{ this.w=HanziWriter.create('hzTarget',ch,{width:246,height:246,padding:10,showCharacter:false,showOutline:false,showHintAfterMisses:2,strokeColor:ink,drawingColor:ink,drawingWidth:16,
+    try{ this.w=HanziWriter.create('hzTarget',ch,{width:246,height:246,padding:10,showCharacter:false,showOutline:false,showHintAfterMisses:2,leniency:HZ_LENIENCY,strokeColor:ink,drawingColor:ink,drawingWidth:16,
       onLoadCharDataError:()=>{this.i++;this.load();}});
       this.w.quiz({onComplete:()=>{SFX.complete();toast('Character complete — 好!');bumpActivity('write');setTimeout(()=>this.next(),800);}});
     }catch(e){ $('#hzTarget').innerHTML='<div class="han" style="display:flex;align-items:center;justify-content:center;height:100%;font-size:84px">'+ch+'</div>'; } },
@@ -762,7 +766,7 @@ const GAME={lv:1,lesson:1,chars:[],i:0,given:0,wG:null,wQ:null,started:false,bus
           charDataLoader:(c,onC)=>onC(dataG)}));
       }
       this.wQ=HanziWriter.create('gQuiz','Q_'+ch,Object.assign({},opts,{showCharacter:false,showOutline:false,outlineColor:'#d2d6e2',
-        strokeColor:ink,drawingColor:acc,drawingWidth:18,showHintAfterMisses:3,
+        strokeColor:ink,drawingColor:acc,drawingWidth:18,showHintAfterMisses:3,leniency:HZ_LENIENCY,
         charDataLoader:(c,onC)=>onC(dataQ)}));
       this.wQ.quiz({ onCorrectStroke:()=>SFX.pop(), onMistake:()=>SFX.bad(),
         onComplete:()=>{ SFX.complete(); bumpActivity('write'); toast('完成! Character complete'); setTimeout(()=>this.next(),900); } });

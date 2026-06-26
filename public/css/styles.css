@@ -493,9 +493,9 @@ nav.mobnav{display:none}
 /* ---- Siri orb (conic-gradient, app cool jade/teal palette) ---- */
 @property --siri-ang{syntax:"<angle>";inherits:false;initial-value:0deg}
 .siri-orb{
-  --c1:oklch(70% 0.15 255);   /* azure blue — the AI Tutor's signature colour */
-  --c2:oklch(79% 0.13 230);   /* sky / cyan */
-  --c3:oklch(68% 0.16 285);   /* indigo-violet */
+  --c1:oklch(68% 0.16 262);   /* azure blue (#6aa8ff) — the AI Tutor's signature colour */
+  --c2:oklch(73% 0.15 258);   /* lighter blue */
+  --c3:oklch(70% 0.15 292);   /* indigo-violet (#9b8cff) */
   --dur:18s; --sat:1.15; --bri:1; --lvl:0;
   position:relative;display:grid;grid-template-areas:"stack";width:200px;height:200px;border-radius:50%;overflow:hidden;margin:2px auto 6px;
   transform:scale(calc(1 + var(--lvl)*.12));transition:transform .12s ease-out;
@@ -515,10 +515,10 @@ nav.mobnav{display:none}
 @keyframes siriRotate{from{--siri-ang:0deg}to{--siri-ang:360deg}}
 /* states — clearly distinct so you can read what the AI is doing */
 .siri-orb.is-idle{--dur:24s;--sat:.85;--bri:.9}
-/* LISTENING: calm, cool cyan, gentle — "I'm hearing you" */
-.siri-orb.is-listening{--dur:16s;--sat:1.15;--bri:1.02;--c1:oklch(74% 0.13 215);--c2:oklch(84% 0.12 200);--c3:oklch(72% 0.13 250)}
-/* THINKING: deeper indigo, quicker swirl */
-.siri-orb.is-thinking{--dur:7s;--sat:1.25;--bri:1;--c1:oklch(68% 0.15 260);--c3:oklch(66% 0.17 290)}
+/* LISTENING: same blue, just calmer and slower — "I'm hearing you" */
+.siri-orb.is-listening{--dur:17s;--sat:1.0;--bri:.98;--c1:oklch(72% 0.13 260);--c2:oklch(80% 0.12 252);--c3:oklch(72% 0.13 288)}
+/* THINKING: kept for internal use; same blue family */
+.siri-orb.is-thinking{--dur:9s;--sat:1.15;--bri:1;--c1:oklch(70% 0.15 262);--c3:oklch(70% 0.15 292)}
 /* SPEAKING: brighter, faster, and the rainbow sheen comes alive — "I'm talking" */
 .siri-orb.is-speaking{--dur:8s;--sat:1.5;--bri:1.16}
 

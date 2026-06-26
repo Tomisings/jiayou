@@ -1082,10 +1082,10 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
         try{ this.session.sendRealtimeInput({activityStart:{}}); }catch(_){}
         this._talking=true; mic.classList.add('hold'); this.listening=true; this._color('listening');
         $('#atStatus').textContent='Listening… tap to send';
-      } else {                                                // ---- end my turn -> AI replies ----
+      } else {                                                // ---- end my turn -> AI replies right away ----
         try{ this.session.sendRealtimeInput({activityEnd:{}}); }catch(_){}
-        this._talking=false; mic.classList.remove('hold'); this.listening=false; this._color('thinking');
-        $('#atStatus').textContent='Thinking…';
+        this._talking=false; mic.classList.remove('hold'); this.listening=false;
+        $('#atStatus').textContent='';                        // Live API replies immediately — no "thinking" step
       }
     };
     $('#atSend').onclick=()=>{ const v=$('#atType').value.trim(); if(v){$('#atType').value='';this.userTurn(v);} };
@@ -1199,7 +1199,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
         ?`(Begin lesson practice) The learner is practising Lesson ${this._missionLesson.lesson}: ${this._missionLesson.title.en}. Greet them in ONE short sentence, then IMMEDIATELY ask your first simple, direct question that makes them answer using one of this lesson's target words. Keep it short and clear.`
         :'(Begin the lesson) Greet me warmly in simple Mandarin and ask one short opening question about the topic.';
       try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:greet}]}], turnComplete:true}); }catch(e){}
-      this._setBadge('live'); this.listening=true; this._color('thinking');
+      this._setBadge('live'); this.listening=false; this._color('idle'); $('#atStatus').textContent='';
       Track.ev('ai_tutor_start',{topic:this.topic,level:this.level,ptt:this.ptt});
       this._startUsageTimer();
     }catch(e){ if(e&&e.quota){ this._teardownAudio(); this._quotaReached(); return; } this._liveFail(e); }

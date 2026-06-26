@@ -112,11 +112,11 @@ const Player={cur:null,rate:(S.settings.speed||1),
 const TTS={voices:[], _best:null,
   load(){if(!window.speechSynthesis)return;this.voices=speechSynthesis.getVoices().filter(v=>/zh|cmn/i.test(v.lang));
     this._best=this.voices.find(v=>v.name===S.settings.voice)||this.voices.find(v=>/Xiaoxiao|Google.*中文|Tingting|普通话|Mandarin/i.test(v.name))||this.voices[0]||null;
-    // Pre-warm: speak a silent utterance so the engine is ready for the first real call.
-    try{ const w=new SpeechSynthesisUtterance(''); w.lang='zh-CN'; w.volume=0; if(this._best)w.voice=this._best; speechSynthesis.speak(w); }catch(e){}
     const sel=$('#setVoice');if(sel&&this.voices.length){sel.innerHTML='<option value="">Auto (best Chinese)</option>'+this.voices.map(v=>`<option value="${esc(v.name)}" ${v.name===S.settings.voice?'selected':''}>${esc(v.name)}</option>`).join('');}},
-  speak(t,rate=0.85){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=rate;u.volume=1.0;
-    if(this._best)u.voice=this._best; speechSynthesis.speak(u);}catch(e){}}
+  speak(t,rate=0.85){if(!t)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=rate;u.volume=1.0;
+    if(this._best)u.voice=this._best; speechSynthesis.speak(u);
+    // Chrome bug: paused queue after tab switch. Force resume.
+    if(speechSynthesis.paused)speechSynthesis.resume();}catch(e){}}
 };
 if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>TTS.load();
 function sayWord(zh,key){ if(key&&Player.play(key))return; TTS.speak(zh); }

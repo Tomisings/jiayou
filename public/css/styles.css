@@ -483,6 +483,8 @@ nav.mobnav{display:none}
 .view.aitalk{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;background:#07090c;color:#fff;overflow:hidden;font-family:'Inter','Noto Sans SC',system-ui,sans-serif;--at-c:#3a4a6a;--lvl:0}
 .view.aitalk.on{display:flex}
 .at-glow{position:absolute;inset:-25% -10% auto -10%;height:55%;filter:blur(80px);opacity:.32;pointer-events:none;background:radial-gradient(55% 60% at 50% 0%,var(--at-c) 0%,transparent 72%);transition:opacity .6s,background .6s}
+.at-wave{position:absolute;left:0;right:0;bottom:0;width:100%;height:62%;z-index:1;pointer-events:none;display:block;transition:opacity .4s}
+.at-wave.hidden{opacity:0}
 .at-top{position:relative;z-index:3;display:flex;align-items:center;justify-content:space-between;padding:16px 18px}
 .at-icbtn{width:42px;height:42px;border-radius:50%;border:0;background:rgba(255,255,255,.09);color:#fff;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px);cursor:pointer}
 .at-icbtn svg{width:18px;height:18px;stroke-width:2}

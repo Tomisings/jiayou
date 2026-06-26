@@ -667,13 +667,14 @@ function srsTouch(zh,good){ const r=S.srs[zh]=S.srs[zh]||{box:0,due:0};
 function dueWords(){ const now=Date.now(); return Object.entries(S.srs).filter(([k,v])=>v.due<=now).map(([k])=>k); }
 let RV=null;
 function paintReviewHome(){ const due=dueWords();
-  $('#revSub').textContent=`Level ${curLevel()} · ${due.length} due · ${wordsPracticed()} learning · ${WORDLEVEL().length} words`;
-  $('#revRoot').innerHTML=`<div class="card pad center" style="padding:38px 20px">
+  const sub=$('#revSub')||$('#practiceSub'); if(sub&&$('#ptReview')&&$('#ptReview').style.display!=='none') sub.textContent=`Level ${curLevel()} · ${due.length} due · ${wordsPracticed()} learning · ${WORDLEVEL().length} words`;
+  const root=$('#revRoot'); if(!root)return;
+  root.innerHTML=`<div class="card pad center" style="padding:38px 20px">
     <div class="donut" style="width:84px;height:84px"><svg width="84" height="84"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="42" cy="42" r="34" fill="none" stroke="var(--ink)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${Math.min(1,wordsPracticed()/60)*213} 213" transform="rotate(-90 42 42)"/></svg><div class="tx" style="font-size:13px">${wordsPracticed()}</div></div>
     <h2 class="s" style="margin:4px 0 0">Review session</h2>
     <div class="note">${due.length?due.length+' words due now':'Nothing due — learn 10 new words'}</div>
     <button class="btn black lg" onclick="startReview()">Start · 10 cards</button></div>`; }
-function startReview(){ go('words');
+function startReview(){ go('practice'); practiceTab('review');
   const due=dueWords(); let q=due.slice(0,10);
   if(q.length<10)q=q.concat(WORDLEVEL().filter(w=>!S.srs[w.w]).slice(0,10-q.length).map(w=>w.w));
   if(!q.length){toast('All caught up 🎉');return;}

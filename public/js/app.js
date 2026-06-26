@@ -235,7 +235,7 @@ function paintHome(){
   const n=Math.min(3,(S.activity[todayKey()]||{n:0}).n);
   $('#donutTx').textContent=`${n}/3`;
   $('#donutArc').setAttribute('stroke-dasharray',`${188.5*n/3} 188.5`);
-  $('#goalLbl').textContent=n>=3?'done for today 🎉':'activities today';
+  $('#goalLbl').textContent=n>=3?'Complete!':'';
   if(n>=3&&!S._goalCelebrated){S._goalCelebrated=todayKey();}
   if(S._goalCelebrated===todayKey()&&n>=3){const d=$('#donutArc');if(d&&!d._pulsed){d._pulsed=1;d.closest('.donut').classList.add('pulse-ok');}}
   // weekly bars

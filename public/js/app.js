@@ -43,7 +43,8 @@ const I={
  ear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 1 1 12 0c0 3-2 3.5-3.2 5.3-.8 1.2-.8 2.7-2.3 3.5A3.2 3.2 0 0 1 8 17"/><path d="M9.5 10a2.5 2.5 0 0 1 5 0"/></svg>',
  doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>',
  talk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a7 7 0 0 1 7 7c0 2.4-1.3 4-3 5v2a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2c-1.7-1-3-2.6-3-5a7 7 0 0 1 7-7z"/><path d="M9.5 21h5"/></svg>',
- culture:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2"/><ellipse cx="12" cy="12" rx="6" ry="6.5"/><path d="M8.5 5.7h7M8.5 18.3h7"/><path d="M12 19v2"/></svg>'
+ culture:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2"/><ellipse cx="12" cy="12" rx="6" ry="6.5"/><path d="M8.5 5.7h7M8.5 18.3h7"/><path d="M12 19v2"/></svg>',
+ compass:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>'
 };
 function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
@@ -217,7 +218,7 @@ function paintTopNote(){ const el=$('#tbNote'); if(!el)return; const nx=nextLess
   el.innerHTML='<b>'+streak()+'</b>&nbsp;day streak <span class="dotsep"></span> Level '+curLevel()+' · Lesson '+(nx?nx.lesson:1); }
 
 /* ---------- nav ---------- */
-const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['aitalk','AI Tutor','talk'],['practice','Practice','cards'],['dict','Dictionary','dict'],['write','Writing','pen'],['culture','Culture','culture'],['profile','Profile','user']];
+const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['aitalk','AI Tutor','talk'],['practice','Practice','cards'],['essentials','Essentials','compass'],['dict','Dictionary','dict'],['write','Writing','pen'],['culture','Culture','culture'],['profile','Profile','user']];
 function buildNav(){ const mk=NAV.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
   $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mk; }
 let RET='home';
@@ -227,7 +228,7 @@ function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v});
   if(v!=='aitalk' && window.AITalk) AITalk.close();
   $$('.view').forEach(x=>x.classList.remove('on')); const el=$('#v-'+view); if(el)el.classList.add('on');
   $$('#menuD button,#menuM button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
-  if(view==='home'){paintHome();paintLeaderboard();} if(view==='lessons')paintLessons(); if(view==='practice'){paintLib();paintReviewHome();if(v==='words')practiceTab('review');} if(view==='dict'){dictPaint($('#dictIn').value);} if(view==='write'){HZ.ensure();GAME.ensure();if(v==='game')writeTab('complete');} if(view==='culture')Culture.open(); if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
+  if(view==='home'){paintHome();paintLeaderboard();} if(view==='lessons')paintLessons(); if(view==='practice'){paintLib();paintReviewHome();if(v==='words')practiceTab('review');} if(view==='dict'){dictPaint($('#dictIn').value);} if(view==='write'){HZ.ensure();GAME.ensure();if(v==='game')writeTab('complete');} if(view==='culture')Culture.open(); if(view==='essentials')Ess.open(); if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
   window.scrollTo({top:0}); }
 
 /* ---------- dashboard ---------- */
@@ -926,8 +927,70 @@ const Culture={ topic:null,
     Track.ev('culture_done',{topic:id});
     const btn=$('#cDoneBtn'); if(btn){btn.classList.add('is-done'); btn.innerHTML=I.check+'<span>Seal collected · +14 XP</span>';}
     if(window.confetti)try{confetti({particleCount:90,spread:70,origin:{y:.7},colors:['#C8362E','#B8923D','#fff']});}catch(e){}
-    toast('印 Seal collected — +14 XP');
+    toast('印 Seal collected · +14 XP');
   }
+};
+
+/* ============================================================
+   ESSENTIALS (实用) — the practical day-one toolkit
+   ============================================================ */
+const Ess={ topic:null, range:99, num:0,
+  open(){ $('#essTopic').hidden=true; const h=$('#essHome'); h.hidden=false; this.renderHome(); window.scrollTo({top:0}); },
+  renderHome(){
+    const cards=(window.ESSENTIALS||[]).map(t=>`<button class="ctopic" onclick="Ess.openTopic('${t.id}')">
+      <div class="ct-ic ess-ic">${(window.EICONS[t.icon]||'')}</div>
+      <div class="ct-zh">${esc(t.zh)}<span class="py">${esc(t.py)}</span></div>
+      <div class="ct-en">${esc(t.en)}</div>
+      <div class="ct-hook">${esc(t.blurb)}</div></button>`).join('');
+    $('#essHome').innerHTML=`<div class="ess-hero">
+        <div class="eyebrow">实用 · Essentials</div>
+        <h1>Survival toolkit</h1>
+        <p>The day-one practical Chinese most apps skip: counting, time, money, directions and the lines that get you unstuck. Tap any card to learn it with audio.</p>
+      </div>
+      <div class="ctopic-grid">${cards}</div>`;
+  },
+  openTopic(id){ const t=(window.ESSENTIALS||[]).find(x=>x.id===id); if(!t)return; this.topic=t;
+    Track.ev('ess_open',{topic:id}); bumpActivity('study');
+    $('#essHome').hidden=true; const v=$('#essTopic'); v.hidden=false;
+    const intro=(t.intro||[]).map(p=>`<p>${this._mark(p)}</p>`).join('');
+    const rows=(t.rows||[]).map(r=>`<div class="cphrase" onclick="TTS.speak('${esc(r.z)}')">
+      <div class="z">${esc(r.z)}</div><div class="meta"><div class="p">${esc(r.p)}</div><div class="e">${esc(r.e)}</div></div>
+      <div class="play">${I.spk}</div></div>`).join('');
+    const trainer=t.trainer==='numbers'?this._numberTrainer():'';
+    v.innerHTML=`<div class="ctv">
+      <button class="ctv-back" onclick="Ess.open()">${I.arrowL}<span>Back to Essentials</span></button>
+      <div class="ess-tv-hero">
+        <div class="ct-ic">${(window.EICONS[t.icon]||'')}</div>
+        <div><div class="zh">${esc(t.zh)}</div><div class="py">${esc(t.py)} · ${esc(t.en)}</div></div>
+      </div>
+      <div class="ctv-sec ctv-story">${intro}</div>
+      ${trainer}
+      <div class="ctv-sec"><div class="lbl">Key words · tap to hear</div>${rows}</div>
+      ${t.tip?`<div class="ess-tip">${this._mark(t.tip)}</div>`:''}
+    </div>`;
+    if(t.trainer==='numbers') this.newNum(); window.scrollTo({top:0});
+  },
+  _mark(s){ let h=esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>'); h=h.replace(/([一-鿿]+)/g,'<span class="han">$1</span>'); return h; },
+  _numberTrainer(){ const ranges=[[10,'0–10'],[99,'0–99'],[999,'0–999'],[9999,'0–9,999']];
+    return `<div class="ctv-sec"><div class="lbl">Number trainer · drill any number</div>
+      <div class="ess-numwrap">
+        <div class="ess-numseg" id="essNumSeg">${ranges.map(r=>`<button class="${r[0]===this.range?'on':''}" onclick="Ess.setRange(${r[0]})">${r[1]}</button>`).join('')}</div>
+        <div class="ess-num" id="essNumNumeral">—</div>
+        <div class="ess-num-cn han" id="essNumCN">—</div>
+        <div class="ess-num-btns">
+          <button class="btn ghost" onclick="Ess.speakNum()">${I.spk}Hear it</button>
+          <button class="btn black" onclick="Ess.newNum()">New number ${I.arrow}</button>
+        </div>
+        <div class="ess-num-hint">See the number, say it out loud in Chinese, then check.</div>
+      </div></div>`;
+  },
+  setRange(r){ this.range=r;
+    $$('#essNumSeg button').forEach(b=>{ const v=+((b.getAttribute('onclick')||'').match(/\d+/)||[0])[0]; b.classList.toggle('on',v===r); });
+    this.newNum(); },
+  newNum(){ const max=this.range; this.num=Math.floor(Math.random()*(max+1));
+    const cn=window.numToCN(this.num); const ne=$('#essNumNumeral'), ce=$('#essNumCN');
+    if(ne)ne.textContent=this.num.toLocaleString('en-US'); if(ce)ce.textContent=cn; },
+  speakNum(){ TTS.speak(window.numToCN(this.num)); }
 };
 
 /* ---------- supabase ---------- */

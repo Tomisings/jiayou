@@ -673,6 +673,47 @@ nav.mobnav{display:none}
 @media(max-width:480px){.auth-card{padding:30px 22px 20px}}
 
 /* ============================================================
+   ESSENTIALS (实用) — practical toolkit (neutral ink theme)
+   reuses .ctopic / .cphrase / .ctv from Culture below
+   ============================================================ */
+/* remap the reused Culture component vars to a neutral/accent palette here */
+#v-essentials{--cred:var(--accent);--cred-deep:var(--accent);--cred-soft:var(--accent-soft);
+  --gold:var(--mut);--gold-soft:var(--line2);--gold-line:var(--line);--paper:var(--bg)}
+.ess-hero{position:relative;overflow:hidden;border-radius:var(--r-lg);padding:30px 28px;margin-bottom:26px;
+  background:var(--hero);color:var(--hero-ink);border:1px solid transparent}
+.ess-hero .eyebrow{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--hero-mut)}
+.ess-hero h1{font-size:30px;font-weight:800;letter-spacing:-.01em;margin:8px 0 4px}
+.ess-hero p{margin:0;font-size:14.5px;max-width:52ch;color:var(--hero-mut);line-height:1.55}
+#v-essentials .ctopic .ct-ic.ess-ic{color:var(--accent);background:var(--accent-soft)}
+#v-essentials .ctopic:hover{border-color:var(--mut2);box-shadow:0 6px 22px rgba(12,13,16,.08)}
+.ess-tv-hero{display:flex;align-items:center;gap:14px;margin-bottom:8px}
+.ess-tv-hero .ct-ic{width:50px;height:50px;border-radius:13px;display:flex;align-items:center;justify-content:center;color:var(--accent);background:var(--accent-soft);flex:none}
+.ess-tv-hero .ct-ic svg{width:26px;height:26px}
+.ess-tv-hero .zh{font-family:'Noto Sans SC';font-weight:800;font-size:28px;line-height:1}
+.ess-tv-hero .py{font-size:13.5px;color:var(--mut);font-weight:600;margin-top:3px}
+#v-essentials .ctv-story p{font-size:15px;line-height:1.7;color:var(--ink2);margin:0 0 12px}
+#v-essentials .ctv-sec .lbl{color:var(--accent)}
+#v-essentials .ctv-sec .lbl::after{background:var(--line)}
+.ess-tip{background:var(--accent-soft);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:12px;padding:13px 15px;font-size:13.5px;line-height:1.55;color:var(--ink2);margin-bottom:28px}
+/* number trainer */
+.ess-numwrap{background:var(--hero);color:var(--hero-ink);border-radius:16px;padding:22px;text-align:center}
+.ess-numseg{display:inline-flex;gap:4px;background:rgba(255,255,255,.08);border-radius:999px;padding:4px;margin-bottom:18px;flex-wrap:wrap;justify-content:center}
+.ess-numseg button{border-radius:999px;padding:7px 14px;font-size:12.5px;font-weight:600;color:var(--hero-mut);border:0;background:none;cursor:pointer;white-space:nowrap}
+.ess-numseg button.on{background:#fff;color:#0b0d10}
+.ess-num{font-size:54px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.ess-num-cn{font-size:34px;font-weight:700;margin-top:10px;min-height:42px;color:#fff}
+.ess-num-btns{display:flex;gap:10px;justify-content:center;margin-top:18px;flex-wrap:wrap}
+.ess-num-btns .btn.ghost{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);color:#fff}
+.ess-num-btns .btn svg{width:16px;height:16px;display:inline-block;vertical-align:-3px;margin-right:6px}
+.ess-num-btns .btn.black svg{margin:0 0 0 6px}
+.ess-num-hint{font-size:12.5px;color:var(--hero-mut);margin-top:14px}
+@media(max-width:560px){
+  .ess-hero{padding:24px 18px}.ess-hero h1{font-size:24px}
+  .ess-num{font-size:44px}.ess-num-cn{font-size:28px}
+  .ess-tv-hero .zh{font-size:24px}
+}
+
+/* ============================================================
    CULTURE (文化) — cinnabar-red + gold sub-theme, scoped to .cult
    ============================================================ */
 .cult{

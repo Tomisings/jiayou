@@ -42,13 +42,14 @@ const I={
  chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V9M10 20V4M16 20v-8M21 20H3.5"/></svg>',
  ear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 10a6 6 0 1 1 12 0c0 3-2 3.5-3.2 5.3-.8 1.2-.8 2.7-2.3 3.5A3.2 3.2 0 0 1 8 17"/><path d="M9.5 10a2.5 2.5 0 0 1 5 0"/></svg>',
  doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>',
- talk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a7 7 0 0 1 7 7c0 2.4-1.3 4-3 5v2a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2c-1.7-1-3-2.6-3-5a7 7 0 0 1 7-7z"/><path d="M9.5 21h5"/></svg>'
+ talk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a7 7 0 0 1 7 7c0 2.4-1.3 4-3 5v2a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2c-1.7-1-3-2.6-3-5a7 7 0 0 1 7-7z"/><path d="M9.5 21h5"/></svg>',
+ culture:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2"/><ellipse cx="12" cy="12" rx="6" ry="6.5"/><path d="M8.5 5.7h7M8.5 18.3h7"/><path d="M12 19v2"/></svg>'
 };
 function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
 
 /* ---------- state ---------- */
-const DEF={activity:{},srs:{},doneScen:{},missions:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,wk:{k:'',xp:0},questBonus:'',badges:[],freezes:2,onboarded:false,placement:'',profile:{cname:'',country:'',about:''}};
+const DEF={activity:{},srs:{},doneScen:{},missions:{},culture:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,wk:{k:'',xp:0},questBonus:'',badges:[],freezes:2,onboarded:false,placement:'',profile:{cname:'',country:'',about:''}};
 let S=JSON.parse(store.getItem('jiayou2')||'null')||structuredClone(DEF);
 S.settings=Object.assign(structuredClone(DEF.settings),S.settings||{});
 const save=()=>{store.setItem('jiayou2',JSON.stringify(S));Cloud.push();};
@@ -137,7 +138,7 @@ function listenOnce(onText,onEnd,onInterim){ if(!SR){toast('Voice needs Chrome �
   return r; }
 
 /* ---------- progress ---------- */
-const XP_FOR={study:12,lesson:15,dialogue:15,listen:10,roleplay:20,freetalk:20,aitutor:25,review:8,write:10,game:10,mission:30};
+const XP_FOR={study:12,lesson:15,dialogue:15,listen:10,roleplay:20,freetalk:20,aitutor:25,review:8,write:10,game:10,mission:30,culture:14};
 const DAILY_GOAL=3;
 const QUESTS=['listen','roleplay','review'];   // the three daily quests
 function xpLevel(xp){ return Math.floor((xp||0)/120)+1; }       // 120 XP per level
@@ -176,6 +177,9 @@ const BADGES=[
   {id:'write',  s:'bdg-brush',  e:'✍️', t:'Calligrapher',       d:'Write a character',         ok:()=>didActivity('write')},
   {id:'mission1',s:'bdg-speech',e:'🎖️', t:'Mission cleared',    d:'Pass your first AI mission',ok:()=>Object.values(S.missions||{}).some(m=>m&&m.passed)},
   {id:'mission5',s:'bdg-trophy',e:'🥇', t:'Mission master',     d:'Pass 5 AI missions',        ok:()=>Object.values(S.missions||{}).filter(m=>m&&m.passed).length>=5},
+  {id:'culture1',s:'bdg-seal',  e:'印', t:'Culture explorer',   d:'Collect your first culture seal', ok:()=>(S.culture&&Object.keys(S.culture).length>=1)},
+  {id:'culture5',s:'bdg-seal',  e:'印', t:'Culture buff',       d:'Collect 5 culture seals',   ok:()=>(S.culture&&Object.keys(S.culture).length>=5)},
+  {id:'cultureAll',s:'bdg-trophy',e:'文', t:'Cultural passport', d:'Collect every culture seal',ok:()=>(window.CULTURE_TOPICS&&S.culture&&Object.keys(S.culture).length>=window.CULTURE_TOPICS.length)},
 ];
 function checkBadges(silent){ S.badges=S.badges||[]; const fresh=[];
   for(const b of BADGES){ if(!S.badges.includes(b.id)){ try{ if(b.ok()){ S.badges.push(b.id); fresh.push(b); } }catch(e){} } }
@@ -213,7 +217,7 @@ function paintTopNote(){ const el=$('#tbNote'); if(!el)return; const nx=nextLess
   el.innerHTML='<b>'+streak()+'</b>&nbsp;day streak <span class="dotsep"></span> Level '+curLevel()+' · Lesson '+(nx?nx.lesson:1); }
 
 /* ---------- nav ---------- */
-const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['aitalk','AI Tutor','talk'],['practice','Practice','cards'],['dict','Dictionary','dict'],['write','Writing','pen'],['profile','Profile','user']];
+const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['aitalk','AI Tutor','talk'],['practice','Practice','cards'],['dict','Dictionary','dict'],['write','Writing','pen'],['culture','Culture','culture'],['profile','Profile','user']];
 function buildNav(){ const mk=NAV.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
   $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mk; }
 let RET='home';
@@ -223,7 +227,7 @@ function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v});
   if(v!=='aitalk' && window.AITalk) AITalk.close();
   $$('.view').forEach(x=>x.classList.remove('on')); const el=$('#v-'+view); if(el)el.classList.add('on');
   $$('#menuD button,#menuM button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
-  if(view==='home'){paintHome();paintLeaderboard();} if(view==='lessons')paintLessons(); if(view==='practice'){paintLib();paintReviewHome();if(v==='words')practiceTab('review');} if(view==='dict'){dictPaint($('#dictIn').value);} if(view==='write'){HZ.ensure();GAME.ensure();if(v==='game')writeTab('complete');} if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
+  if(view==='home'){paintHome();paintLeaderboard();} if(view==='lessons')paintLessons(); if(view==='practice'){paintLib();paintReviewHome();if(v==='words')practiceTab('review');} if(view==='dict'){dictPaint($('#dictIn').value);} if(view==='write'){HZ.ensure();GAME.ensure();if(v==='game')writeTab('complete');} if(view==='culture')Culture.open(); if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
   window.scrollTo({top:0}); }
 
 /* ---------- dashboard ---------- */
@@ -774,9 +778,157 @@ const GAME={lv:1,lesson:1,chars:[],i:0,given:0,wG:null,wQ:null,started:false,bus
   outline(){ if(this.wQ)this.wQ.showOutline(); },
   reveal(){ if(this.wQ){ this.wQ.showCharacter(); this.wQ.animateCharacter(); } },
   speak(){ TTS.speak(this.cur()); },
-  shuffle(){ if(this.chars.length<2)return; this.chars=shuffle(this.chars.slice()); this.i=0; this.load(); toast('Shuffled 🔀'); },
+  shuffle(){ if(this.chars.length<2)return; this.chars=shuffle(this.chars.slice()); this.i=0; this.load(); toast('Shuffled'); },
   skip(){ this.i++; this.load(); },
   next(){ this.i++; this.load(); } };
+
+/* ============================================================
+   CULTURE (文化) — the Cultural Passport experience
+   ============================================================ */
+const ZODIAC=[
+  {a:'鼠',n:'Rat',py:'shǔ',t:'Quick-witted, resourceful and charming.'},
+  {a:'牛',n:'Ox',py:'niú',t:'Diligent, dependable and strong-willed.'},
+  {a:'虎',n:'Tiger',py:'hǔ',t:'Brave, confident and competitive.'},
+  {a:'兔',n:'Rabbit',py:'tù',t:'Gentle, elegant and kind-hearted.'},
+  {a:'龙',n:'Dragon',py:'lóng',t:'Bold, ambitious and full of energy — the luckiest sign.'},
+  {a:'蛇',n:'Snake',py:'shé',t:'Wise, graceful and deeply intuitive.'},
+  {a:'马',n:'Horse',py:'mǎ',t:'Free-spirited, energetic and warm.'},
+  {a:'羊',n:'Goat',py:'yáng',t:'Calm, creative and compassionate.'},
+  {a:'猴',n:'Monkey',py:'hóu',t:'Clever, playful and curious.'},
+  {a:'鸡',n:'Rooster',py:'jī',t:'Observant, hard-working and honest.'},
+  {a:'狗',n:'Dog',py:'gǒu',t:'Loyal, sincere and protective.'},
+  {a:'猪',n:'Pig',py:'zhū',t:'Generous, easy-going and sincere.'} ];
+const NUMS={1:['ok','一 yī — neutral, just “one”.'],2:['lucky','二 èr — “good things come in pairs”. 好事成双!'],
+  3:['ok','三 sān — fine; sounds a little like 生 (life/growth).'],
+  4:['unlucky','<b>四 sì</b> sounds like 死 (sǐ, “death”) — widely avoided. Many buildings skip the 4th floor.'],
+  5:['ok','五 wǔ — neutral; appears in 我 (wǒ) puns like 520 “I love you”.'],
+  6:['lucky','<b>六 liù</b> sounds like 溜 (smooth) — everything goes smoothly. 六六大顺!'],
+  7:['ok','七 qī — okay; linked to togetherness and the Qixi “Chinese Valentine’s”.'],
+  8:['lucky','<b>八 bā</b> sounds like 发 (fā, “to get rich”) — the luckiest number of all.'],
+  9:['lucky','九 jiǔ sounds like 久 (long-lasting) — loved for weddings.'],
+  0:['ok','零 líng — neutral, completeness.'] };
+
+const Culture={ topic:null,
+  done(){ return S.culture||(S.culture={}); },
+  count(){ return Object.keys(this.done()).length; },
+  open(){ $('#cultureTopic').hidden=true; const h=$('#cultureHome'); h.hidden=false; this.renderHome(); window.scrollTo({top:0}); },
+  renderHome(){
+    const total=(window.CULTURE_TOPICS||[]).length, got=this.count();
+    const seals=(window.CULTURE_TOPICS||[]).map(t=>`<div class="pseal ${this.done()[t.id]?'on':''}" title="${esc(t.en)}">${this.done()[t.id]?esc(t.seal):'·'}</div>`).join('');
+    const hero=`<div class="cult-hero">
+      <div class="han-watermark">文化</div>
+      <div class="eyebrow">文化 · Culture</div>
+      <h1>The Cultural Passport</h1>
+      <p>China isn’t just a language — it’s festivals, food, customs and stories. Explore each one, collect its seal, then talk about it with your tutor.</p>
+      <div class="passport">
+        <div class="passport-stat"><b>${got}<span style="opacity:.6;font-size:14px">/${total}</span></b><span>Seals collected</span></div>
+        <div class="passport-seals">${seals}</div>
+      </div></div>`;
+    const chapters=(window.CULTURE_CHAPTERS||[]).map(ch=>{
+      const topics=(window.CULTURE_TOPICS||[]).filter(t=>t.ch===ch.id);
+      if(!topics.length)return'';
+      const cards=topics.map(t=>{
+        const d=this.done()[t.id];
+        return `<button class="ctopic" onclick="Culture.openTopic('${t.id}')">
+          ${d?`<div class="ct-done">${esc(t.seal)}</div>`:''}
+          <div class="ct-ic">${(window.CICONS[t.icon]||'')}</div>
+          <div class="ct-zh">${esc(t.zh)}<span class="py">${esc(t.py)}</span></div>
+          <div class="ct-en">${esc(t.en)}</div>
+          <div class="ct-hook">${esc(t.hook)}</div></button>`;
+      }).join('');
+      return `<div class="cult-chapter">
+        <div class="cult-chead">
+          <div class="chic">${(window.CICONS[ch.icon]||'')}</div>
+          <div><h2>${esc(ch.zh)}<span class="py">${esc(ch.py)} · ${esc(ch.en)}</span></h2><p>${esc(ch.blurb)}</p></div>
+        </div>
+        <div class="ctopic-grid">${cards}</div></div>`;
+    }).join('');
+    $('#cultureHome').innerHTML=hero+chapters;
+  },
+  openTopic(id){ const t=(window.CULTURE_TOPICS||[]).find(x=>x.id===id); if(!t)return; this.topic=t;
+    Track.ev('culture_open',{topic:id});
+    $('#cultureHome').hidden=true; const v=$('#cultureTopic'); v.hidden=false;
+    const d=this.done()[id];
+    const story=t.story.map(p=>`<p>${this._mark(p)}</p>`).join('');
+    const phrases=t.phrases.map(ph=>`<div class="cphrase" onclick="TTS.speak('${esc(ph.z)}')">
+      <div class="z">${esc(ph.z)}</div><div class="meta"><div class="p">${esc(ph.p)}</div><div class="e">${esc(ph.e)}</div></div>
+      <div class="play">${I.spk}</div></div>`).join('');
+    const facts=t.facts.map(f=>`<div class="cfact"><div class="dot">知</div><div>${this._mark(f)}</div></div>`).join('');
+    v.innerHTML=`<div class="ctv">
+      <button class="ctv-back" onclick="Culture.open()">${I.arrowL}<span>Back to passport</span></button>
+      <div class="ctv-hero">
+        <div class="han-watermark">${esc(t.seal)}</div>
+        <div class="ct-ic">${(window.CICONS[t.icon]||'')}</div>
+        <div class="zh">${esc(t.zh)}</div><div class="py">${esc(t.py)}</div><div class="en">${esc(t.en)}</div>
+        <div class="hook">${esc(t.hook)}</div>
+      </div>
+      <div class="ctv-sec ctv-story"><div class="lbl">The Story</div>${story}</div>
+      <div class="ctv-sec"><div class="lbl">Say it</div>${phrases}</div>
+      <div class="ctv-sec"><div class="lbl">Did you know</div>${facts}</div>
+      <div class="ctv-sec"><div class="lbl">Try it</div><div id="cHands">${this._hands(t)}</div></div>
+      <div class="ctalk" onclick="Culture.talk('${t.id}')">
+        <div class="tk-ic">${(window.CICONS.chat)}</div>
+        <div><b>Talk about it with your tutor</b><span>Have a simple Chinese chat about ${esc(t.en)}</span></div>
+        <div class="tk-go">Start →</div></div>
+      <button class="cdone-btn ${d?'is-done':''}" id="cDoneBtn" onclick="Culture.complete('${t.id}')">
+        ${d?I.check+'<span>Seal collected</span>':'<span>Mark explored · stamp my passport</span>'}</button>
+    </div>`;
+    this._wireHands(t); window.scrollTo({top:0});
+  },
+  _mark(s){ // bold any CJK runs and **bold** markers for emphasis
+    let h=esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+    h=h.replace(/([一-鿿]+)/g,'<span class="han">$1</span>');
+    return h; },
+  _hands(t){ const h=t.hands||{type:'none'};
+    if(h.type==='envelope') return `<div class="chands"><div class="ch-title">Tap the red envelope to open it</div>
+      <div class="envelope" id="envEl"><div class="env-body"><div class="seal-coin">福</div></div><div class="env-amt" id="envAmt"></div><div class="env-flap"></div></div>
+      <div class="env-note" id="envNote">A 红包 is given with both hands. It’s the blessing that counts — not the amount.</div></div>`;
+    if(h.type==='numbers') return `<div class="chands"><div class="ch-title">Tap a number — is it lucky?</div>
+      <div class="numgrid" id="numGrid">${[1,2,3,4,5,6,7,8,9].map(n=>`<button class="numbtn" data-n="${n}">${n}</button>`).join('')}</div>
+      <div class="num-note" id="numNote">In China, numbers carry luck through how they <i>sound</i>. Tap one to find out.</div></div>`;
+    if(h.type==='zodiac') return `<div class="chands"><div class="ch-title">Which animal are you? Enter your birth year</div>
+      <div class="zod-row"><input id="zodYear" type="number" inputmode="numeric" placeholder="e.g. 1998" value=""><button class="btn black" onclick="Culture.zodiac()">Reveal</button></div>
+      <div class="zod-result" id="zodRes"><div class="zod-animal" id="zodAnimal"></div><div class="zod-name" id="zodName"></div><div class="zod-traits" id="zodTraits"></div></div></div>`;
+    if(h.type==='fu') return `<div class="chands"><div class="ch-title">Tap 福 to flip it — and learn the trick</div>
+      <div class="envelope" id="fuEl" style="height:130px"><div class="env-body" style="background:linear-gradient(160deg,var(--cred),var(--cred-deep))"><div class="seal-coin" id="fuChar" style="width:64px;height:64px;font-size:34px;transition:transform .4s">福</div></div></div>
+      <div class="env-note" id="fuNote">Many families paste 福 (fú, “fortune”) <b>upside-down</b> on the door. Tap it.</div></div>`;
+    if(h.type==='quiz') return `<div class="chands" style="text-align:left">
+      <div class="cquiz-q">${esc(h.q)}</div>
+      <div class="cquiz-opts" id="quizOpts">${h.opts.map((o,i)=>`<button class="cqopt" data-i="${i}">${esc(o)}</button>`).join('')}</div>
+      <div class="cquiz-ok" id="quizOk">${esc(h.ok||'对!')}</div></div>`;
+    return ''; },
+  _wireHands(t){ const h=t.hands||{};
+    if(h.type==='envelope'){ const el=$('#envEl'); if(el)el.onclick=()=>{ if(el.classList.contains('open'))return; el.classList.add('open');
+      const amts=['¥88','¥168','¥520','¥666','¥888']; const a=amts[Math.floor(Math.random()*amts.length)];
+      $('#envAmt').textContent=a; $('#envNote').innerHTML='You got <b>'+a+'</b>! Notice — lucky amounts with <b class="han">8</b> (发, wealth). Never an amount with <b class="han">4</b>. Say <b class="han">谢谢</b>!'; SFX&&SFX.pop&&SFX.pop(); }; }
+    if(h.type==='fu'){ const el=$('#fuEl'),c=$('#fuChar'); if(el)el.onclick=()=>{ const f=c.style.transform==='rotate(180deg)'; c.style.transform=f?'rotate(0deg)':'rotate(180deg)';
+      $('#fuNote').innerHTML=f?'Tap it again to flip 福 upside-down.':'Upside-down 福 = 福<b>倒</b> (dào), and 倒 sounds like 到 (dào, “arrives”). So fortune has <b>arrived</b>! 福到了!'; SFX&&SFX.pop&&SFX.pop(); }; }
+    if(h.type==='numbers'){ const g=$('#numGrid'); if(g)g.querySelectorAll('.numbtn').forEach(b=>b.onclick=()=>{
+      const n=+b.dataset.n, info=NUMS[n]||['ok','']; g.querySelectorAll('.numbtn').forEach(x=>x.classList.remove('lucky','unlucky'));
+      b.classList.add(info[0]==='lucky'?'lucky':info[0]==='unlucky'?'unlucky':''); $('#numNote').innerHTML=info[1]; TTS.speak(b.textContent); }); }
+    if(h.type==='quiz'){ const box=$('#quizOpts'); if(box)box.querySelectorAll('.cqopt').forEach(b=>b.onclick=()=>{
+      if(box.dataset.done)return; const i=+b.dataset.i; if(i===h.a){ b.classList.add('right'); box.dataset.done='1'; $('#quizOk').classList.add('on'); SFX&&SFX.good&&SFX.good(); }
+      else { b.classList.add('wrong'); SFX&&SFX.bad&&SFX.bad(); } }); }
+  },
+  zodiac(){ const y=parseInt($('#zodYear').value,10); if(!y||y<1900||y>2100){toast('Enter a year like 1998');return;}
+    const z=ZODIAC[((y-4)%12+12)%12]; $('#zodAnimal').textContent=z.a;
+    $('#zodName').innerHTML=`${z.n} <span class="han">${z.a}</span><span class="py">${z.py}</span>`;
+    $('#zodTraits').innerHTML=`<b>我属${z.a}</b> — Wǒ shǔ ${z.py}. ${esc(z.t)}`;
+    $('#zodRes').classList.add('on'); TTS.speak('我属'+z.a); },
+  talk(id){ const t=(window.CULTURE_TOPICS||[]).find(x=>x.id===id); if(!t)return;
+    if(!Cloud.user){ toast('Sign in to talk with your tutor'); go('profile'); return; }
+    Track.ev('culture_talk',{topic:id}); AITalk.launchCulture(t); },
+  complete(id){
+    if(this.done()[id]){ toast('Already in your passport'); return; }
+    if(!Cloud.user){ toast('Sign in to save your passport'); go('profile'); return; }
+    this.done()[id]=true;
+    bumpActivity('culture');               // awards XP, runs checkBadges, saves
+    Track.ev('culture_done',{topic:id});
+    const btn=$('#cDoneBtn'); if(btn){btn.classList.add('is-done'); btn.innerHTML=I.check+'<span>Seal collected · +14 XP</span>';}
+    if(window.confetti)try{confetti({particleCount:90,spread:70,origin:{y:.7},colors:['#C8362E','#B8923D','#fff']});}catch(e){}
+    toast('印 Seal collected — +14 XP');
+  }
+};
 
 /* ---------- supabase ---------- */
 const Cloud={ sb:null,user:null,t:null,authResolved:false,
@@ -788,8 +940,10 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
   async onAuth(){ this.authResolved=true; if(this.user){ S.name=(this.user.user_metadata&&this.user.user_metadata.full_name)||this.user.email||'';
       try{ store.setItem('jy_profile',JSON.stringify({name:S.name,email:this.user.email||'',avatar:(this.user.user_metadata||{}).avatar_url||''})); }catch(e){}
       // Preserve local progress (onboarding, placement, XP) — merge into cloud data
-      const localOnboarded=S.onboarded, localMissions=S.missions, localDone=S.doneScen, localXp=S.xp, localBadges=S.badges;
+      const localOnboarded=S.onboarded, localMissions=S.missions, localDone=S.doneScen, localXp=S.xp, localBadges=S.badges, localCulture=S.culture;
       await this.pull();
+      // Always merge any local culture seals into cloud (collected before sign-in)
+      if(localCulture){ S.culture=S.culture||{}; Object.assign(S.culture,localCulture); }
       // If cloud doesn't have onboarding done but local does, keep local placement progress
       if(localOnboarded&&!S.onboarded){ S.onboarded=true; S.xp=Math.max(S.xp||0,localXp||0);
         Object.assign(S.doneScen,localDone||{}); Object.assign(S.missions||{},localMissions||{});
@@ -886,8 +1040,8 @@ const Hist={ KEY:'jy_ait_sessions', MEM:'jy_ait_memory',
   memory(){ return store.getItem(this.MEM)||''; },
   setMemory(m){ if(m) store.setItem(this.MEM,String(m).slice(0,600)); } };
 
-const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'free', lessonId:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
-  TOPICS:[['free','✨ Free chat'],['greet','👋 Greetings'],['family','👨‍👩‍👧 Family'],['food','🍏 Food & drink'],['shop','🛍️ Shopping'],['way','📍 Directions']],
+const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'free', lessonId:null, cultureCtx:'', cultureVocab:null, _pendingCulture:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
+  TOPICS:[['free','Free chat'],['greet','Greetings'],['family','Family'],['food','Food & drink'],['shop','Shopping'],['way','Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
     this.ptt = S.settings.ptt!==false; // default push-to-talk
     this._wire(); this.closeHistory(); this._showChooser(true); this._color('idle');
@@ -901,7 +1055,13 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
       $('#atNote').innerHTML='';
       const st=$('#atStart'); if(st){st.disabled=true;st.style.display='none';}
       const gb=$('#atGuestBanner'); if(gb)gb.style.display='';
-    } },
+    }
+    // A culture "Talk about it" launch jumps straight into the conversation.
+    if(this._pendingCulture){ const t=this._pendingCulture; this._pendingCulture=null;
+      this.cultureCtx=t.ai+' Use ONLY simple HSK 1 words and keep each turn to one short sentence.';
+      this.cultureVocab=(t.phrases||[]).map(p=>p.z); this.talkMode='free'; this.topic='free';
+      if(signedIn){ this._showChooser(false); $('#atNote').innerHTML='文化 · '+esc(t.en); setTimeout(()=>this.start(),250); }
+    } else { this.cultureCtx=''; this.cultureVocab=null; } },
   _wire(){ if(this._wired)return; this._wired=true;
     $('#atBack').onclick=()=>this.close(); $('#atEnd').onclick=()=>this.close();
     $('#atCapToggle').onclick=()=>$('#v-aitalk').classList.toggle('nocaps');
@@ -1077,12 +1237,17 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, talkMode:'fre
     $('#atAi').innerHTML='<span class="ai-zh han">明天见！</span><span class="ai-py">míngtiān jiàn!</span><span class="ai-en">You\'ve used your 10 free minutes of AI Tutor today. It resets tomorrow — see you then!</span>'; },
   // The HSK words the learner is studying — sent so the tutor grounds in their vocab.
   _vocab(){ try{
+    // Culture "talk about it": focus on that topic's key phrases
+    if(this.cultureCtx&&this.cultureVocab&&this.cultureVocab.length) return this.cultureVocab;
     // In mission mode, focus on the lesson's new words
     if(this.talkMode==='mission'&&this._missionWords&&this._missionWords.length) return this._missionWords;
     const all=(window.HSK&&HSK.words)?HSK.words:[]; const seen={},out=[];
     for(const w of all){ if(!w.w)continue; if(this.level===1&&(w.lv||w.h)!==1)continue; if(!seen[w.w]){ seen[w.w]=1; out.push(w.w); } }
     return out.slice(0,400); }catch(e){ return []; } },
-  _missionContext(){ if(this.talkMode!=='mission'||!this._missionLesson)return '';
+  // Launch the tutor straight into a culture conversation about a topic.
+  launchCulture(t){ this._pendingCulture=t; go('aitalk'); },
+  _missionContext(){ if(this.cultureCtx) return this.cultureCtx;
+    if(this.talkMode!=='mission'||!this._missionLesson)return '';
     const l=this._missionLesson; const wds=(l.words||[]).map(w=>w.zh+' ('+w.py+') '+w.en).join(', ');
     return 'MISSION MODE — Lesson '+l.lesson+': '+l.title.en+'. The learner must practise these new words in conversation: '+wds+'. Steer the conversation to use each word. After 5-6 turns, tell the learner they did well and which words they used.'; },
   // Mint a token + open a Live session. resumeHandle != null reconnects; attempt

@@ -1342,7 +1342,7 @@ HOW TO RUN IT:
     const inRate=ctx.sampleRate;
     sp.onaudioprocess=(e)=>{ if(this.ended||!this.session)return;
       // Push-to-talk: only send while the mic button is held. Hands-free: send unless muted.
-      if(this.ptt){ if(!this._pttHeld)return; } else if(this.muted){ return; }
+      if(this.ptt){ if(!this._talking)return; } else if(this.muted){ return; }
       const inp=e.inputBuffer.getChannelData(0); let sum=0; for(let i=0;i<inp.length;i++)sum+=inp[i]*inp[i];
       const rms=Math.sqrt(sum/inp.length); this._micLvl=Math.max(this._micLvl,Math.min(1,rms*4));
       // Hands-free soft echo gate (suppresses the tutor's own voice leaking back through

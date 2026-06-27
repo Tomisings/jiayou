@@ -1242,7 +1242,15 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     if(!this._pyFn){ import('https://esm.sh/pinyin-pro@3').then(pp=>{ this._pyFn=pp.pinyin; }).catch(()=>{}); }
     try{
       // 1) Mic permission first (so a denial fails fast into the fallback).
-      this.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1,echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+      // IMPORTANT (mobile): echoCancellation/noiseSuppression put the mic stream into the
+      // phone's "voice-call" audio mode, which routes the tutor's voice to the quiet EARPIECE
+      // instead of the loud main speaker. Push-to-talk doesn't need that processing (the mic is
+      // gated and playback stops while you hold to talk), so we turn it OFF to keep the loud
+      // speaker. Hands-free keeps it on (it needs echo cancellation to avoid hearing itself).
+      const micProc = this.ptt
+        ? { channelCount:1, echoCancellation:false, noiseSuppression:false, autoGainControl:false }
+        : { channelCount:1, echoCancellation:true,  noiseSuppression:true,  autoGainControl:true  };
+      this.stream=await navigator.mediaDevices.getUserMedia({audio:micProc});
       if(this.ended)return this._teardownAudio();
       this._initPlayback();
       // 2) Open the Live session. Retry across keys (attempt++) if a connect is

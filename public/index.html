@@ -126,14 +126,6 @@
         <div id="ptSpeak" style="display:none">
           <div id="spkRoot"></div>
         </div>
-        <div class="mob-links" id="mobLinks">
-          <h2 class="s" style="margin-top:30px">More tools</h2>
-          <div class="mob-links-grid">
-            <button class="mob-link" onclick="go('essentials')"><span class="ml-ic" data-ic="compass"></span><span>Essentials</span></button>
-            <button class="mob-link" onclick="go('dict')"><span class="ml-ic" data-ic="dict"></span><span>Dictionary</span></button>
-            <button class="mob-link" onclick="go('write')"><span class="ml-ic" data-ic="pen"></span><span>Writing</span></button>
-          </div>
-        </div>
       </section>
 
       <!-- DICTIONARY (own section) -->
@@ -358,6 +350,13 @@
 </div>
 
 <nav class="mobnav" id="menuM"></nav>
+<div class="more-sheet" id="moreSheet" hidden onclick="if(event.target===this)closeMore()">
+  <div class="more-card">
+    <div class="more-handle"></div>
+    <h3 class="more-title">More</h3>
+    <div class="more-grid" id="moreSheetGrid"></div>
+  </div>
+</div>
 <div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()"><div class="modal" id="modal"></div></div>
 <div class="onboard-bg" id="onboardBg" hidden><div class="onboard" id="onboardCard"></div></div>
 

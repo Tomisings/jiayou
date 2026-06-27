@@ -46,7 +46,8 @@ const I={
  culture:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2"/><ellipse cx="12" cy="12" rx="6" ry="6.5"/><path d="M8.5 5.7h7M8.5 18.3h7"/><path d="M12 19v2"/></svg>',
  compass:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>',
  bulb:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.2 1 2.5h6c0-1.3.3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>',
- plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>'
+ plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
+ grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="5" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="5" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="19" r="1.6"/><circle cx="12" cy="19" r="1.6"/><circle cx="19" cy="19" r="1.6"/></svg>'
 };
 function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
@@ -226,11 +227,15 @@ function paintTopNote(){ const el=$('#tbNote'); if(!el)return; const nx=nextLess
 
 /* ---------- nav ---------- */
 const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['aitalk','AI Tutor','talk'],['practice','Practice','cards'],['essentials','Essentials','compass'],['dict','Dictionary','dict'],['write','Writing','pen'],['culture','Culture','culture'],['profile','Profile','user']];
-const NAV_MOB=[['home','Home','home'],['lessons','Lessons','book'],['aitalk','Tutor','talk'],['practice','Practice','cards'],['culture','Culture','culture'],['profile','Profile','user']];
+const NAV_MOB=[['home','Home','home'],['lessons','Lessons','book'],['aitalk','Tutor','talk'],['practice','Practice','cards'],['more','More','grid']];
+const NAV_MORE=[['culture','Culture','culture'],['essentials','Essentials','compass'],['dict','Dictionary','dict'],['write','Writing','pen'],['profile','Profile','user']];
 function buildNav(){ const mk=NAV.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
-  const mm=NAV_MOB.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
+  const mm=NAV_MOB.map(([v,l,i])=>`<button data-v="${v}" onclick="${v==='more'?'openMore()':`go('${v}')`}">${I[i]}<span>${l}</span></button>`).join('');
   $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mm;
+  const ms=$('#moreSheetGrid'); if(ms) ms.innerHTML=NAV_MORE.map(([v,l,i])=>`<button class="more-item" onclick="closeMore();go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
   $$('.ml-ic[data-ic]').forEach(el=>{el.innerHTML=I[el.dataset.ic]||'';}); }
+function openMore(){ const s=$('#moreSheet'); if(s)s.hidden=false; }
+function closeMore(){ const s=$('#moreSheet'); if(s)s.hidden=true; }
 let RET='home';
 function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v});
   const map={words:'practice',game:'write'};

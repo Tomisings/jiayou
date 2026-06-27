@@ -505,14 +505,17 @@ nav.mobnav{display:none}
 .vtab.on{background:var(--pill);color:var(--pill-ink)}
 
 /* AI Talk dashboard CTA */
-/* mobile quick-links to pages not in the bottom nav */
-.mob-links{display:none}
-@media(max-width:920px){.mob-links{display:block}}
-.mob-links-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
-.mob-link{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;transition:.14s;font-size:13px;font-weight:600;color:var(--ink)}
-.mob-link:hover{border-color:var(--accent);background:var(--accent-soft)}
-.mob-link .ml-ic{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent)}
-.mob-link .ml-ic svg{width:20px;height:20px;stroke-width:1.8}
+/* mobile "More" bottom sheet */
+.more-sheet{position:fixed;inset:0;z-index:60;background:rgba(10,11,14,.5);backdrop-filter:blur(4px);display:flex;align-items:flex-end;animation:fade .2s}
+.more-sheet[hidden]{display:none}
+.more-card{width:100%;background:var(--card);border-top-left-radius:22px;border-top-right-radius:22px;padding:10px 18px calc(22px + env(safe-area-inset-bottom));box-shadow:0 -10px 40px rgba(0,0,0,.25);animation:sheetUp .28s cubic-bezier(.2,.9,.3,1.1)}
+@keyframes sheetUp{from{transform:translateY(100%)}to{transform:none}}
+.more-handle{width:38px;height:4px;border-radius:99px;background:var(--line);margin:4px auto 12px}
+.more-title{font-size:16px;font-weight:800;margin:0 0 14px;text-align:center}
+.more-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.more-item{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 8px;border-radius:14px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-size:12.5px;font-weight:600;color:var(--ink)}
+.more-item:hover{border-color:var(--accent);background:var(--accent-soft)}
+.more-item svg{width:24px;height:24px;color:var(--accent);stroke-width:1.7}
 /* tutor profile saved view */
 .tp-saved{display:flex;flex-direction:column;gap:10px}
 .tp-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px}

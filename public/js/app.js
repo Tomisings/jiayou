@@ -226,8 +226,10 @@ function paintTopNote(){ const el=$('#tbNote'); if(!el)return; const nx=nextLess
 
 /* ---------- nav ---------- */
 const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['aitalk','AI Tutor','talk'],['practice','Practice','cards'],['essentials','Essentials','compass'],['dict','Dictionary','dict'],['write','Writing','pen'],['culture','Culture','culture'],['profile','Profile','user']];
+const NAV_MOB=[['home','Home','home'],['lessons','Lessons','book'],['aitalk','Tutor','talk'],['practice','Practice','cards'],['culture','Culture','culture'],['profile','Profile','user']];
 function buildNav(){ const mk=NAV.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
-  $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mk; }
+  const mm=NAV_MOB.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
+  $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mm; }
 let RET='home';
 function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v});
   const map={words:'practice',game:'write'};
@@ -449,7 +451,7 @@ function startStudy(id,g){ const s=findUnit(id); const gs=unitGroups(s); const g
 /* ---------- roleplay ---------- */
 let RP=null;
 function startRole(id,g){ const s=findUnit(id); const grp=unitGroups(s)[g||0]; RP={s,grp,lines:grp.lines,pre:grp.pre,step:0,tries:0,wait:false};
-  const ai=` · <button class="hint" style="border-style:solid" onclick="startFree('${s.id}')">✨ Free talk (AI)</button>`;
+  const ai=` · <button class="hint" style="border-style:solid" onclick="startFree('${s.id}')">Free talk (AI)</button>`;
   taskShell(`Roleplay · ${s.title.en}`,`
     <div class="sysline">You're the learner. Reply by voice or typing. Pinyin or characters both work.${ai}</div>
     <div class="chat" id="rpChat"></div>
@@ -768,7 +770,7 @@ function rvRound(){ if(RV.i>=RV.q.length)return rvDone();
   const zh=RV.q[RV.i],w=ALLWORDS.find(x=>x.w===zh)||{w:zh,p:'',m:''};
   $('#revRoot').innerHTML=`<div class="note" style="text-align:center">${RV.i+1} / ${RV.q.length}</div>
     <div class="fcstage"><div class="fcard" id="fc" onclick="this.classList.toggle('flip');SFX.flip()">
-      <div class="fface"><div class="bigzh">${esc(w.w)}</div><div class="note">tap to flip</div>
+      <div class="fface"><div class="bigzh">${esc(w.w)}</div><div class="fc-hint">${esc(w.p)}</div><div class="note">tap to flip</div>
         <button class="btn ghost sm" onclick="event.stopPropagation();TTS.speak('${esc(w.w)}')">Hear it</button></div>
       <div class="fface back"><div class="bigzh" style="font-size:38px">${esc(w.w)}</div>
         <div class="bpy">${esc(w.p)}</div><div class="ben">${esc(w.m)}</div></div></div></div>

@@ -1722,17 +1722,17 @@ Only include REAL mistakes in corrections (max 4); if they spoke well, return an
     const btn=$('.atr-addfix'); if(btn){ btn.textContent='Added to your review deck'; btn.disabled=true; }
     toast('Added '+added+' to your review deck'); Track.ev('fixes_added',{n:added}); },
   // Scaffolding: when stuck, suggest 2-3 short things the learner could say next.
-  async suggest(){ if(this._suggesting||this.mode!=='live')return; const box=$('#atSuggest'); if(!box)return;
-    this._suggesting=true; box.hidden=false; box.innerHTML='<div class="at-sug-load">Thinking of replies…</div>';
+  async suggest(){ if(this._suggesting||this.ended)return; const box=$('#atSuggest'); if(!box)return;
+    this._suggesting=true; box.hidden=false; box.innerHTML='<div class="at-sug-load">Finding suggestions…</div>';
     try{
       const recent=(this._log||[]).slice(-6).map(x=>x.r==='u'?('Learner: '+x.t):('Tutor: '+(x.zh||''))).join('\n');
       const sys=`Help an HSK ${this.level===1?'1':'1-2'} beginner who is stuck in a Mandarin conversation. Suggest 3 SHORT, natural things THEY (the learner) could say next, in simple HSK ${this.level===1?'1':'1-2'} Chinese. Reply ONLY compact JSON: [{"zh":"汉字","py":"pinyin","en":"english"}]`;
       const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,contents:[{role:'user',parts:[{text:recent||'(the tutor just greeted them)'}]}]})});
       let arr=[]; if(r.ok){ const j=await r.json(); let raw=(j.text||'').trim().replace(/^```json?/i,'').replace(/```$/,'').trim(); try{arr=JSON.parse(raw);}catch(_){} }
       this._sugg=(Array.isArray(arr)?arr:[]).slice(0,3);
-      if(!this._sugg.length){ box.innerHTML='<div class="at-sug-load">Just try a few words — you can do it!</div>'; setTimeout(()=>{box.hidden=true;},2500); this._suggesting=false; return; }
+      if(!this._sugg.length){ box.innerHTML='<div class="at-sug-load">Just try a few words!</div>'; setTimeout(()=>{box.hidden=true;},2500); this._suggesting=false; return; }
       box.innerHTML=this._sugg.map((s,i)=>`<button class="at-sug" onclick="AITalk.useSuggestion(${i})"><span class="han">${esc(s.zh||'')}</span><span class="sg-py">${esc(s.py||'')}</span><span class="sg-en">${esc(s.en||'')}</span></button>`).join('');
-    }catch(e){ box.hidden=true; }
+    }catch(e){ box.innerHTML='<div class="at-sug-load">Could not load suggestions</div>'; setTimeout(()=>{box.hidden=true;},2000); }
     this._suggesting=false; },
   useSuggestion(i){ const s=(this._sugg||[])[i]; if(!s)return; const zh=String(s.zh||''); if(!zh)return;
     const box=$('#atSuggest'); if(box)box.hidden=true;

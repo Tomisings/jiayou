@@ -1048,7 +1048,7 @@ const Ess={ topic:null, range:99, num:0,
     const rows=(t.rows||[]).map(r=>`<div class="cphrase" onclick="TTS.speak('${esc(r.z)}')">
       <div class="z">${esc(r.z)}</div><div class="meta"><div class="p">${esc(r.p)}</div><div class="e">${esc(r.e)}</div></div>
       <div class="play">${I.spk}</div></div>`).join('');
-    const trainer=t.trainer==='numbers'?this._numberTrainer():'';
+    const trainer=t.trainer==='numbers'?this._numberTrainer():t.trainer==='time'?this._revealTrainer('time','Time trainer · read any clock time'):t.trainer==='money'?this._revealTrainer('money','Price trainer · read any price'):'';
     v.innerHTML=`<div class="ctv">
       <button class="ctv-back" onclick="Ess.open()">${I.arrowL}<span>Back to Essentials</span></button>
       <div class="ess-tv-hero">
@@ -1060,7 +1060,10 @@ const Ess={ topic:null, range:99, num:0,
       <div class="ctv-sec"><div class="lbl">Key words · tap to hear</div>${rows}</div>
       ${t.tip?`<div class="ess-tip">${this._mark(t.tip)}</div>`:''}
     </div>`;
-    if(t.trainer==='numbers') this.newNum(); window.scrollTo({top:0});
+    if(t.trainer==='numbers') this.newNum();
+    else if(t.trainer==='time') this.newReveal('time');
+    else if(t.trainer==='money') this.newReveal('money');
+    window.scrollTo({top:0});
   },
   _mark(s){ let h=esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>'); h=h.replace(/([一-鿿]+)/g,'<span class="han">$1</span>'); return h; },
   _numberTrainer(){ const ranges=[[10,'0–10'],[99,'0–99'],[999,'0–999'],[9999,'0–9,999']];
@@ -1082,7 +1085,30 @@ const Ess={ topic:null, range:99, num:0,
   newNum(){ const max=this.range; this.num=Math.floor(Math.random()*(max+1));
     const cn=window.numToCN(this.num); const ne=$('#essNumNumeral'), ce=$('#essNumCN');
     if(ne)ne.textContent=this.num.toLocaleString('en-US'); if(ce)ce.textContent=cn; },
-  speakNum(){ TTS.speak(window.numToCN(this.num)); }
+  speakNum(){ TTS.speak(window.numToCN(this.num)); },
+  // Time/price "see it -> say it -> reveal" trainer.
+  _revealTrainer(kind,label){ return `<div class="ctv-sec"><div class="lbl">${esc(label)}</div>
+    <div class="ess-numwrap">
+      <div class="ess-num" id="essRevQ">—</div>
+      <div class="ess-num-cn han" id="essRevA" style="opacity:0">—</div>
+      <div class="ess-num-btns">
+        <button class="btn ghost" id="essRevShow" onclick="Ess.revealAns()">Show answer</button>
+        <button class="btn ghost" onclick="Ess.speakReveal()">${I.spk}Hear it</button>
+        <button class="btn black" onclick="Ess.newReveal('${kind}')">Next ${I.arrow}</button>
+      </div>
+      <div class="ess-num-hint">Read it aloud in Chinese, then check.</div>
+    </div></div>`; },
+  _timeCN(h,m){ const d=window.numToCN; let s=d(h)+'点'; if(m===0)return s; if(m===30)return s+'半';
+    return s+(m<10?'零'+d(m):d(m))+'分'; },
+  _moneyCN(y,mao){ const d=window.numToCN; let s=d(y)+'块'; if(mao)s+=d(mao)+'毛'; return s; },
+  newReveal(kind){ this._revKind=kind;
+    if(kind==='time'){ const h=1+Math.floor(Math.random()*12); const mins=[0,5,10,15,20,30,40,45,50]; const m=mins[Math.floor(Math.random()*mins.length)];
+      this._revAns=this._timeCN(h,m); this._revQ=h+':'+String(m).padStart(2,'0'); }
+    else { const y=1+Math.floor(Math.random()*200); const mao=Math.random()<0.4?(1+Math.floor(Math.random()*9)):0;
+      this._revAns=this._moneyCN(y,mao); this._revQ='¥'+y+(mao?('.'+mao):''); }
+    const q=$('#essRevQ'),a=$('#essRevA'); if(q)q.textContent=this._revQ; if(a){a.textContent=this._revAns;a.style.opacity='0';} },
+  revealAns(){ const a=$('#essRevA'); if(a)a.style.opacity='1'; },
+  speakReveal(){ const a=$('#essRevA'); if(a)a.style.opacity='1'; if(this._revAns)TTS.speak(this._revAns); }
 };
 
 /* ---------- supabase ---------- */

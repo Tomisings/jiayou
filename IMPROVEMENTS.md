@@ -23,7 +23,7 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 ## Phase C — Per-feature depth
 - [x] C1. Dashboard **smart next-action** CTA (Review N due / Continue Lesson X)
 - [ ] C2. Lessons: **grammar notes** + **end-of-lesson check** before unlocking next
-- [ ] C3. Essentials: interactive **Time / Money / Measure** trainers + quiz per toolkit
+- [x] C3. Essentials: interactive **Time / Money / Measure** trainers + quiz per toolkit
 - [x] C4. Culture: short **quiz per topic**, award seal only on pass
 - [ ] C5. Practice: surface **weak words**; add **typing/recall** mode (not just flip)
 - [x] C6. Dictionary: **example sentences** + **save to my deck**

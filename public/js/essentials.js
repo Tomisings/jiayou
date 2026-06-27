@@ -52,7 +52,7 @@ window.ESSENTIALS = [
       {z:'一千',p:'yìqiān',e:'1,000'},{z:'一万',p:'yíwàn',e:'10,000'} ],
     tip:'Tip: 一 (yī) changes tone in speech — yìbǎi, yìqiān — but stays 一 in writing.' },
 
-  { id:'time', icon:'clock', zh:'时间', py:'Shíjiān', en:'Time & Dates',
+  { id:'time', icon:'clock', zh:'时间', py:'Shíjiān', en:'Time & Dates', trainer:'time',
     blurb:'Tell the time, name the days, say today / tomorrow / yesterday.',
     intro:[
       'Time uses 点 (diǎn, “o’clock”) and 分 (fēn, “minutes”). 三点 = 3:00, 三点十五分 = 3:15. “Half past” is 半 (bàn): 三点半 = 3:30.',
@@ -68,7 +68,7 @@ window.ESSENTIALS = [
       {z:'几月几号',p:'jǐ yuè jǐ hào',e:'What’s the date?'} ],
     tip:'Tip: the week is literally numbered — 星期一 “week-one” = Monday. Easy!' },
 
-  { id:'money', icon:'coin', zh:'钱', py:'Qián', en:'Money & Shopping',
+  { id:'money', icon:'coin', zh:'钱', py:'Qián', en:'Money & Shopping', trainer:'money',
     blurb:'Ask the price, understand it, and say it’s too expensive.',
     intro:[
       'Prices use 块 (kuài) in speech for the main unit (元 yuán in writing): 五块 = ¥5. Small change is 毛 (máo): 五块五 = ¥5.50.',

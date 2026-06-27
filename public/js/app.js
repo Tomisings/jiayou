@@ -1184,7 +1184,15 @@ const Hist={ KEY:'jy_ait_sessions', MEM:'jy_ait_memory',
   memory(){ return store.getItem(this.MEM)||''; },
   setMemory(m){ if(m) store.setItem(this.MEM,String(m).slice(0,600)); } };
 
-const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:false, talkMode:'free', lessonId:null, speed:'slow', voice:'Aoede', cultureCtx:'', cultureVocab:null, _pendingCulture:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
+const ROLEPLAYS=[
+  {id:'rp_coffee',zh:'咖啡店',en:'Order at a coffee shop',role:'You are a friendly barista at a Chinese coffee shop. Greet the customer and help them order a drink, ask hot or cold, take payment.',goal:'Order a drink and ask the price',words:['咖啡','茶','多少钱','谢谢','要','热','冰']},
+  {id:'rp_directions',zh:'问路',en:'Ask for directions',role:'You are a helpful local on the street. The learner is lost and asks you how to get somewhere (e.g. the station, toilet, a shop). Give simple directions.',goal:'Ask where a place is and understand left/right/straight',words:['在哪儿','怎么走','左','右','直走','谢谢','请问']},
+  {id:'rp_restaurant',zh:'餐厅',en:'Order food at a restaurant',role:'You are a waiter at a small Chinese restaurant. Greet the diner, recommend a dish, take their order, ask spicy or not.',goal:'Order food and a drink',words:['菜单','我要','米饭','水','好吃','辣','买单']},
+  {id:'rp_shopping',zh:'买东西',en:'Buy something at a shop',role:'You are a shopkeeper. The learner wants to buy something (fruit, clothes). State prices, let them bargain a little.',goal:'Ask the price and buy an item',words:['多少钱','太贵了','便宜一点','我要','这个','谢谢']},
+  {id:'rp_friend',zh:'交朋友',en:'Meet a new friend',role:'You are a friendly Chinese student meeting the learner for the first time. Ask their name, where they are from, what they like.',goal:'Introduce yourself and ask their name',words:['你好','你叫什么名字','我叫','你是哪国人','认识你很高兴']},
+  {id:'rp_hotel',zh:'酒店',en:'Check in at a hotel',role:'You are a hotel receptionist. Help the guest check in, ask their name, give them a room number, mention breakfast time.',goal:'Check in and ask about breakfast',words:['你好','我要','房间','几号','早饭','几点','谢谢']}
+];
+const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:false, talkMode:'free', lessonId:null, scenId:null, speed:'slow', voice:'Aoede', cultureCtx:'', cultureVocab:null, _pendingCulture:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
   TOPICS:[['free','Free chat'],['greet','Greetings'],['family','Family'],['food','Food & drink'],['shop','Shopping'],['way','Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
     this.speed=S.settings.aiSpeed||'slow'; this.voice=S.settings.aiVoice||'Aoede';
@@ -1242,21 +1250,25 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     $$('#atEngSeg button').forEach(b=>b.onclick=()=>{ this.englishHelp=b.dataset.en==='1'; $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atSpeedSeg button').forEach(b=>b.onclick=()=>{ this.speed=b.dataset.sp; S.settings.aiSpeed=this.speed; save(); $$('#atSpeedSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atVoiceSeg button').forEach(b=>b.onclick=()=>{ this.voice=b.dataset.v; S.settings.aiVoice=this.voice; save(); $$('#atVoiceSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
-    $$('#atModeSeg button').forEach(b=>b.onclick=()=>{ this.talkMode=b.dataset.mode; $$('#atModeSeg button').forEach(x=>x.classList.toggle('on',x===b));
-      const lr=$('#atLessonRow'),tp=$('#atTopics'); if(lr)lr.style.display=this.talkMode==='mission'?'flex':'none'; if(tp)tp.style.display=this.talkMode==='free'?'flex':'none';
-      if(this.talkMode==='mission') this._fillLessons(); });
+    $$('#atModeSeg button').forEach(b=>b.onclick=()=>{ this.talkMode=b.dataset.mode; $$('#atModeSeg button').forEach(x=>x.classList.toggle('on',x===b)); this._modeRows(); });
     const ls=$('#atLessonSel'); if(ls) ls.onchange=()=>{this.lessonId=ls.value;};
+    const ss=$('#atScenSel'); if(ss) ss.onchange=()=>{this.scenId=ss.value;};
     const hb=$('#atHistBack'),hc=$('#atHistClose'); if(hb)hb.onclick=()=>this._renderHistList(); if(hc)hc.onclick=()=>this.closeHistory(); },
   _fillLessons(){ const sel=$('#atLessonSel'); if(!sel)return; const ll=LESSONS.filter(l=>l.level===this.level&&isLessonUnlocked(l));
     sel.innerHTML=ll.map(l=>`<option value="${l.id}">L${l.lesson}: ${esc(l.title.en)}</option>`).join('');
     if(ll.length) this.lessonId=sel.value; },
+  _fillScenarios(){ const sel=$('#atScenSel'); if(!sel)return;
+    sel.innerHTML=ROLEPLAYS.map(r=>`<option value="${r.id}">${esc(r.zh)} · ${esc(r.en)}</option>`).join('');
+    if(!this.scenId)this.scenId=ROLEPLAYS[0].id; sel.value=this.scenId; this.scenId=sel.value; },
+  _modeRows(){ const m=this.talkMode; const lr=$('#atLessonRow'),sr=$('#atScenRow'),tp=$('#atTopics');
+    if(lr)lr.style.display=m==='mission'?'flex':'none'; if(sr)sr.style.display=m==='roleplay'?'flex':'none'; if(tp)tp.style.display=m==='free'?'flex':'none';
+    if(m==='mission')this._fillLessons(); if(m==='roleplay')this._fillScenarios(); },
   _showChooser(b){ $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.lv===this.level));
     $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',(x.dataset.en==='1')===this.englishHelp));
     $$('#atSpeedSeg button').forEach(x=>x.classList.toggle('on',x.dataset.sp===this.speed));
     $$('#atVoiceSeg button').forEach(x=>x.classList.toggle('on',x.dataset.v===this.voice));
     $$('#atModeSeg button').forEach(x=>x.classList.toggle('on',x.dataset.mode===this.talkMode));
-    const lr=$('#atLessonRow'),tp=$('#atTopics'); if(lr)lr.style.display=this.talkMode==='mission'?'flex':'none'; if(tp)tp.style.display=this.talkMode==='free'?'flex':'none';
-    if(this.talkMode==='mission') this._fillLessons();
+    this._modeRows();
     $('#atChooser').style.display=b?'':'none'; $('#atLive').style.display=b?'none':'flex';
     const wv=$('#atWave'); if(wv){ if(b)wv.classList.remove('hidden'); else wv.classList.add('hidden'); } },
   _setBadge(mode){ const el=$('#atBadge'); if(!el)return;
@@ -1311,9 +1323,10 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     this._resumeHandle=null; this._reconnecting=false; this._reconnects=0; this._log=[];
     this._admin=false; this._remaining=null; this._reportedSec=0; this._usedStart=0; clearInterval(this._usageTimer);
     // Resolve mission lesson words if in mission mode
-    this._missionLesson=null; this._missionWords=[];
+    this._missionLesson=null; this._missionWords=[]; this._roleplay=null;
     if(this.talkMode==='mission'&&this.lessonId){ const ls=findUnit(this.lessonId);
       if(ls){ this._missionLesson=ls; this._missionWords=(ls.words||[]).map(w=>w.zh); } }
+    if(this.talkMode==='roleplay'){ this._roleplay=ROLEPLAYS.find(r=>r.id===this.scenId)||ROLEPLAYS[0]; }
     $('#atMic').classList.remove('muted'); $('#atUser').hidden=true; $('#atAi').innerHTML=''; $('#atNote').textContent=''; { const sg=$('#atSuggest'); if(sg){sg.hidden=true;sg.innerHTML='';} }
     $('#atTypeRow').style.display='none';
     // Create + unlock the AudioContext NOW, inside the user-gesture (the Start tap),
@@ -1353,7 +1366,9 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
       await this._ensureRunning();
       if(this.ended)return this.close();
       // Kick off: ask the tutor to greet first.
-      const greet=this.talkMode==='mission'&&this._missionLesson
+      const greet=this.talkMode==='roleplay'&&this._roleplay
+        ?`(Begin the role-play) Stay in character and open the scene in ONE short, simple Mandarin sentence to get the learner started.`
+        :this.talkMode==='mission'&&this._missionLesson
         ?`(Begin lesson practice) The learner is practising Lesson ${this._missionLesson.lesson}: ${this._missionLesson.title.en}. Greet them in ONE short sentence, then IMMEDIATELY ask your first simple, direct question that makes them answer using one of this lesson's target words. Keep it short and clear.`
         :'(Begin the lesson) Greet me warmly in simple Mandarin and ask one short opening question about the topic.';
       try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:greet}]}], turnComplete:true}); }catch(e){}
@@ -1388,12 +1403,15 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     if(this.cultureCtx&&this.cultureVocab&&this.cultureVocab.length) return this.cultureVocab;
     // In mission mode, focus on the lesson's new words
     if(this.talkMode==='mission'&&this._missionWords&&this._missionWords.length) return this._missionWords;
+    if(this.talkMode==='roleplay'&&this._roleplay) return this._roleplay.words;
     const all=(window.HSK&&HSK.words)?HSK.words:[]; const seen={},out=[];
     for(const w of all){ if(!w.w)continue; if(this.level===1&&(w.lv||w.h)!==1)continue; if(!seen[w.w]){ seen[w.w]=1; out.push(w.w); } }
     return out.slice(0,400); }catch(e){ return []; } },
   // Launch the tutor straight into a culture conversation about a topic.
   launchCulture(t){ this._pendingCulture=t; go('aitalk'); },
   _missionContext(){ if(this.cultureCtx) return this.cultureCtx;
+    if(this.talkMode==='roleplay'&&this._roleplay){ const r=this._roleplay;
+      return `ROLE-PLAY MODE. ${r.role}\nStay fully in character the whole time — do NOT break role to teach. The learner's GOAL is: ${r.goal}. Helpful words: ${r.words.join(' ')}. Keep your Mandarin to HSK ${this.level===1?'1':'1-2'} and ONE short sentence per turn. Gently guide them toward the goal; if they make a real mistake, model the correct line briefly in character, then continue. When they complete the goal, react naturally and warmly wrap up the scene.`; }
     if(this.talkMode!=='mission'||!this._missionLesson)return '';
     const l=this._missionLesson; const wds=(l.words||[]).map(w=>w.zh+' ('+w.py+') '+w.en).join('; ');
     return `LESSON PRACTICE MODE (strict). You are quizzing the learner on Lesson ${l.lesson}: ${l.title.en} (${l.title.zh}). Below are the EXACT new words they just learned. Your ONE job is to make them actively PRODUCE each of these words by asking simple, direct questions, one at a time:
@@ -1581,7 +1599,7 @@ HOW TO RUN IT:
   // End the conversation and show a learning report card (words used, corrections,
   // what to practice next) instead of just dropping the user back home.
   async endWithReport(){
-    const log=(this._log||[]).slice();
+    const log=(this._log||[]).slice(); const rp=this._roleplay;
     if(this.mode!=='live' || log.length<2){ this.close(); return; }
     // Stop the live session + audio, but stay on the AI screen to show the card.
     this._flushUsage();
@@ -1592,23 +1610,32 @@ HOW TO RUN IT:
     const rep=$('#atReport'); if(!rep){ go('home'); return; }
     rep.hidden=false;
     rep.innerHTML=`<div class="atr-inner"><div class="atr-loading"><div class="atr-spin"></div><p>Reviewing your conversation…</p></div></div>`;
-    let data=null; try{ data=await this._analyze(log); }catch(e){ data=null; }
-    this._renderReport(data, log);
+    let data=null; try{ data=await this._analyze(log, rp); }catch(e){ data=null; }
+    this._renderReport(data, log, rp);
   },
-  async _analyze(log){
+  async _analyze(log, rp){
     const text=log.map(x=>x.r==='u'?('Learner: '+x.t):('Tutor: '+(x.zh||'')+(x.en?(' ('+x.en+')'):''))).join('\n').slice(0,3000);
+    const goalLine=rp?`\nThis was a ROLE-PLAY. The learner's goal was: "${rp.goal}". Also return "passed": true if they broadly achieved the goal in Mandarin (be encouraging/lenient for a beginner), else false.`:'';
     const sys=`You are a Mandarin tutor reviewing a short HSK 1-2 practice conversation. The "Learner" lines are the student (a beginner). Analyse ONLY the learner's Mandarin. Reply with ONLY compact JSON, no markdown:
 {"words":["汉字 the learner USED correctly, max 8"],
  "corrections":[{"said":"what the learner said wrong (their words)","should":"the corrected Mandarin","note":"one short English reason (e.g. word order, wrong measure word, tone)"}],
- "practice":"one short, specific, encouraging English tip on what to practise next"}
-Only include REAL mistakes in corrections (max 4); if they spoke well, return an empty corrections array. Keep everything short.`;
+ "practice":"one short, specific, encouraging English tip on what to practise next"${rp?',\n "passed": true or false':''}}
+Only include REAL mistakes in corrections (max 4); if they spoke well, return an empty corrections array. Keep everything short.${goalLine}`;
     const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,contents:[{role:'user',parts:[{text}]}]})});
     if(!r.ok) throw new Error('analyze'); const j=await r.json();
     let raw=(j.text||'').trim().replace(/^```json?/i,'').replace(/```$/,'').trim();
     return JSON.parse(raw);
   },
-  _renderReport(data, log){ const rep=$('#atReport'); if(!rep)return;
+  _renderReport(data, log, rp){ const rep=$('#atReport'); if(!rep)return;
     const userTurns=log.filter(x=>x.r==='u').length;
+    // Role-play: grade pass/fail on the goal, award + mark done.
+    let rpBanner='';
+    if(rp){ const passed=!!(data&&data.passed);
+      if(passed && !(S.missions&&S.missions[rp.id]&&S.missions[rp.id].passed)){ S.missions=S.missions||{}; S.missions[rp.id]={passed:true,date:todayKey()}; bumpActivity('mission'); checkBadges(); save(); if(window.confetti)try{confetti({particleCount:80,spread:65,origin:{y:.6}});}catch(e){} }
+      rpBanner=`<div class="atr-rp ${passed?'pass':'fail'}">
+        <div class="atr-rp-tag">${passed?'Mission complete':'Almost there'}</div>
+        <div class="atr-rp-goal">Goal: ${esc(rp.en)}</div>
+        <div class="atr-rp-msg">${passed?'You reached the goal — '+(XP_FOR.mission||30)+' XP!':'Not quite — give it another go!'}</div></div>`; }
     const words=(data&&Array.isArray(data.words))?data.words.filter(w=>this._hasHan(w)).slice(0,8):[];
     const fixes=(data&&Array.isArray(data.corrections))?data.corrections.filter(c=>c&&c.should).slice(0,4):[];
     this._lastFixes=fixes;
@@ -1624,9 +1651,9 @@ Only include REAL mistakes in corrections (max 4); if they spoke well, return an
     const practice=(data&&data.practice)?`<div class="atr-practice"><span class="atr-lbl">Practise next</span>${esc(data.practice)}</div>`:'';
     rep.innerHTML=`<div class="atr-inner">
       <div class="atr-top"><div class="atr-badge">${(window.BADGE_SVG&&window.BADGE_SVG['bdg-speech'])||''}</div>
-        <h2>Nice conversation!</h2>
+        <h2>${rp?esc(rp.en):'Nice conversation!'}</h2>
         <p class="atr-meta">${userTurns} turns spoken · +${XP_FOR.aitutor||25} XP</p></div>
-      ${wordChips}${fixList}${practice}
+      ${rpBanner}${wordChips}${fixList}${practice}
       <button class="btn black lg atr-done" onclick="AITalk.close()">Done</button>
     </div>`;
   },

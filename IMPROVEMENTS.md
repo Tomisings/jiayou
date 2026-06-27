@@ -7,7 +7,7 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 - [x] A2. **Mistakes → review deck** (pipe corrections into SRS so real errors become cards)
 - [x] A3. **Scaffolding** — 2–3 tappable suggested replies when stuck
 - [x] A4. **Speed control** — let users pick slower / normal / native tutor speed
-- [ ] A5. **Graded role-play missions** — order coffee / ask directions, pass-fail at end
+- [x] A5. **Graded role-play missions** — order coffee / ask directions, pass-fail at end
 - [ ] A6. **Repeat-after-me** drills — show phrase, say it, score
 - [x] A7. **Pick a voice/persona** for the tutor
 

@@ -684,6 +684,13 @@ nav.mobnav{display:none}
 .atr-clean{text-align:center;color:#7fe3a8;font-size:15px;font-weight:600;padding:8px 0}
 .atr-practice{background:rgba(106,168,255,.1);border:1px solid rgba(106,168,255,.25);border-radius:12px;padding:14px 16px;margin-top:22px;font-size:14px;line-height:1.55;color:#dbe5f2}
 .atr-practice .atr-lbl{color:#6aa8ff;display:block;margin-bottom:5px}
+.atr-rp{border-radius:14px;padding:16px 18px;margin-top:20px;text-align:center}
+.atr-rp.pass{background:rgba(47,143,94,.14);border:1px solid rgba(47,143,94,.4)}
+.atr-rp.fail{background:rgba(224,88,76,.12);border:1px solid rgba(224,88,76,.35)}
+.atr-rp-tag{font-size:13px;font-weight:800;letter-spacing:.05em;text-transform:uppercase}
+.atr-rp.pass .atr-rp-tag{color:#7fe3a8}.atr-rp.fail .atr-rp-tag{color:#f0a0a0}
+.atr-rp-goal{font-size:13px;color:#aeb6c2;margin-top:5px}
+.atr-rp-msg{font-size:14px;color:#fff;margin-top:6px;font-weight:600}
 .atr-done{margin-top:26px;width:100%}
 /* mistakes review (flashcards) */
 .mistakes-ic{width:42px;height:42px;border-radius:11px;background:var(--bad-soft);color:var(--bad);display:flex;align-items:center;justify-content:center;flex:none}

@@ -1132,10 +1132,10 @@ const Hist={ KEY:'jy_ait_sessions', MEM:'jy_ait_memory',
   memory(){ return store.getItem(this.MEM)||''; },
   setMemory(m){ if(m) store.setItem(this.MEM,String(m).slice(0,600)); } };
 
-const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:false, talkMode:'free', lessonId:null, speed:'slow', cultureCtx:'', cultureVocab:null, _pendingCulture:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
+const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:false, talkMode:'free', lessonId:null, speed:'slow', voice:'Aoede', cultureCtx:'', cultureVocab:null, _pendingCulture:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
   TOPICS:[['free','Free chat'],['greet','Greetings'],['family','Family'],['food','Food & drink'],['shop','Shopping'],['way','Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
-    this.speed=S.settings.aiSpeed||'slow';
+    this.speed=S.settings.aiSpeed||'slow'; this.voice=S.settings.aiVoice||'Aoede';
     { const rep=$('#atReport'); if(rep)rep.hidden=true; }
     this.ptt = S.settings.ptt!==false; // default push-to-talk
     this._wire(); this.closeHistory(); this._showChooser(true); this._color('idle');
@@ -1189,6 +1189,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     $$('#atLevelSeg button').forEach(b=>b.onclick=()=>{ this.level=+b.dataset.lv; $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atEngSeg button').forEach(b=>b.onclick=()=>{ this.englishHelp=b.dataset.en==='1'; $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atSpeedSeg button').forEach(b=>b.onclick=()=>{ this.speed=b.dataset.sp; S.settings.aiSpeed=this.speed; save(); $$('#atSpeedSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
+    $$('#atVoiceSeg button').forEach(b=>b.onclick=()=>{ this.voice=b.dataset.v; S.settings.aiVoice=this.voice; save(); $$('#atVoiceSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atModeSeg button').forEach(b=>b.onclick=()=>{ this.talkMode=b.dataset.mode; $$('#atModeSeg button').forEach(x=>x.classList.toggle('on',x===b));
       const lr=$('#atLessonRow'),tp=$('#atTopics'); if(lr)lr.style.display=this.talkMode==='mission'?'flex':'none'; if(tp)tp.style.display=this.talkMode==='free'?'flex':'none';
       if(this.talkMode==='mission') this._fillLessons(); });
@@ -1200,6 +1201,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
   _showChooser(b){ $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.lv===this.level));
     $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',(x.dataset.en==='1')===this.englishHelp));
     $$('#atSpeedSeg button').forEach(x=>x.classList.toggle('on',x.dataset.sp===this.speed));
+    $$('#atVoiceSeg button').forEach(x=>x.classList.toggle('on',x.dataset.v===this.voice));
     $$('#atModeSeg button').forEach(x=>x.classList.toggle('on',x.dataset.mode===this.talkMode));
     const lr=$('#atLessonRow'),tp=$('#atTopics'); if(lr)lr.style.display=this.talkMode==='mission'?'flex':'none'; if(tp)tp.style.display=this.talkMode==='free'?'flex':'none';
     if(this.talkMode==='mission') this._fillLessons();
@@ -1355,7 +1357,7 @@ HOW TO RUN IT:
   // shifts which Gemini key/project is used (for connect-time failover).
   async _openSession(resumeHandle,attempt){
     const mc=this._missionContext();
-    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp,memory:Hist.memory(),profile:(S.profile||{}),ptt:this.ptt,speed:this.speed,mission:mc||undefined,attempt:attempt||0})});
+    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp,memory:Hist.memory(),profile:(S.profile||{}),ptt:this.ptt,speed:this.speed,voice:this.voice,mission:mc||undefined,attempt:attempt||0})});
     if(r.status===403){ const e=new Error('quota'); e.quota=true; throw e; }
     if(!r.ok) throw new Error('token '+r.status);
     const j=await r.json(); const token=j.token, model=j.model;

@@ -128,6 +128,8 @@ export async function POST(req: NextRequest) {
   const p = body?.profile && typeof body.profile === 'object' ? body.profile : {};
   const profile = { cname: clean(p.cname, 40), country: clean(p.country, 50), about: clean(p.about, 120) };
   const mission = typeof body?.mission === 'string' ? body.mission.slice(0, 800) : '';
+  const VOICES = ['Aoede', 'Kore', 'Puck', 'Charon', 'Fenrir', 'Leda'];
+  const voice = VOICES.includes(body?.voice) ? body.voice : 'Aoede';
 
   const expire = new Date(Date.now() + 30 * 60 * 1000).toISOString();          // token valid 30 min
   const newSessionExpire = new Date(Date.now() + 2 * 60 * 1000).toISOString(); // must start session within 2 min
@@ -153,7 +155,7 @@ export async function POST(req: NextRequest) {
                 inputAudioTranscription: {},
                 outputAudioTranscription: {},
                 systemInstruction: sys,
-                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Aoede' } } },
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
                 // Keep long lessons alive past the 15-min cap, and survive brief drops.
                 contextWindowCompression: { slidingWindow: {} },
                 sessionResumption: {},

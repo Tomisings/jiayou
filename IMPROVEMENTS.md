@@ -9,7 +9,7 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 - [x] A4. **Speed control** — let users pick slower / normal / native tutor speed
 - [ ] A5. **Graded role-play missions** — order coffee / ask directions, pass-fail at end
 - [ ] A6. **Repeat-after-me** drills — show phrase, say it, score
-- [ ] A7. **Pick a voice/persona** for the tutor
+- [x] A7. **Pick a voice/persona** for the tutor
 
 ## Phase B — Profile / Settings restructure + production basics
 - [ ] B1. Section/tab the Profile (Account · Stats · Personalize · Settings)

@@ -8,7 +8,7 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 - [x] A3. **Scaffolding** — 2–3 tappable suggested replies when stuck
 - [x] A4. **Speed control** — let users pick slower / normal / native tutor speed
 - [x] A5. **Graded role-play missions** — order coffee / ask directions, pass-fail at end
-- [ ] A6. **Repeat-after-me** drills — show phrase, say it, score
+- [x] A6. **Repeat-after-me** drills — show phrase, say it, score
 - [x] A7. **Pick a voice/persona** for the tutor
 
 ## Phase B — Profile / Settings restructure + production basics

@@ -699,6 +699,15 @@ nav.mobnav{display:none}
 .fix-tag.ok{color:var(--ok)}
 .fix-said{font-size:21px;font-weight:700;margin:10px 0;color:var(--ink)}
 .fix-note{font-size:13px;color:var(--mut);margin:10px 0;line-height:1.5;max-width:38ch}
+/* speaking drill */
+.spk-card{padding:32px 20px;max-width:460px;margin:0 auto}
+.spk-prog{font-size:12px;font-weight:700;color:var(--mut);margin-bottom:14px}
+.spk-zh{font-size:clamp(34px,10vw,48px);font-weight:800;line-height:1.1}
+.spk-py{font-size:16px;color:var(--accent);font-weight:600;margin-top:6px}
+.spk-en{font-size:15px;color:var(--mut);margin:2px 0 18px}
+.spk-card .btn{margin:5px auto}.spk-card .btn svg{width:17px;height:17px;display:inline-block;vertical-align:-3px;margin-right:7px}
+.spk-fb{min-height:22px;margin:12px 0 4px;font-weight:600;font-size:14px}
+.spk-fb.correct{color:var(--ok)}.spk-fb.wrong{color:var(--bad)}
 
 /* ============================================================
    AUTH popup

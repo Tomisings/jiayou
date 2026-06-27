@@ -626,12 +626,41 @@ function paintMissions(){ const el=$('#missionGrid'); if(!el)return; const list=
 
 /* ---------- dictionary (built-in words + public CC-CEDICT) ---------- */
 let lastDictQuery='',dictSearchTimeout=null;
-function practiceTab(m){ const tabs={scenarios:'ptScenarios',review:'ptReview'};
+function practiceTab(m){ const tabs={scenarios:'ptScenarios',review:'ptReview',speak:'ptSpeak'};
   Object.entries(tabs).forEach(([k,id])=>{const e=$('#'+id);if(e)e.style.display=k===m?'':'none';});
   $$('#practiceTabs .vtab').forEach(b=>b.classList.toggle('on',b.dataset.pt===m));
   const t=$('#practiceTitle'),sub=$('#practiceSub');
   if(m==='review'){if(t)t.textContent='Word Review';if(sub)sub.textContent="Spaced review of your level's word list.";paintReviewHome();}
+  else if(m==='speak'){if(t)t.textContent='Speaking';if(sub)sub.textContent='Hear it, then say it back. Build the muscle memory.';SPK.start();}
   else{if(t)t.textContent='Practice';if(sub)sub.textContent='Bonus everyday scenarios. Level 1-2 vocabulary only.';} }
+// Repeat-after-me pronunciation drill.
+const SPK={ pool:[], i:0,
+  _pool(){ const phr=(window.ESSENTIALS||[]).flatMap(t=>(t.rows||[]).filter(r=>r.z&&r.z.length<=6));
+    const words=(WORDLEVEL()||[]).filter(w=>w.w&&w.w.length<=4).map(w=>({z:w.w,p:w.p||'',e:(w.m||'').split(';')[0]}));
+    return shuffle(phr.concat(words)).slice(0,40); },
+  start(){ this.pool=this._pool(); this.i=0; this.render(); },
+  cur(){ return this.pool[this.i%(this.pool.length||1)]; },
+  render(){ const root=$('#spkRoot'); if(!root)return; const c=this.cur(); if(!c){root.innerHTML='<div class="empty">No phrases yet.</div>';return;}
+    root.innerHTML=`<div class="card pad center spk-card">
+      <div class="spk-prog">${(this.i%this.pool.length)+1} / ${this.pool.length}</div>
+      <div class="spk-zh han">${esc(c.z)}</div><div class="spk-py">${esc(c.p)}</div><div class="spk-en">${esc(c.e)}</div>
+      <button class="btn ghost" onclick="SPK.hear()">${I.spk}Hear it</button>
+      <button class="btn black lg" id="spkRec" onclick="SPK.rec()">${I.mic}Say it</button>
+      <div class="spk-fb" id="spkFb"></div>
+      <button class="btn ghost sm" onclick="SPK.next()">Skip →</button></div>`; },
+  hear(){ TTS.speak(this.cur().z); },
+  rec(){ const c=this.cur(); const btn=$('#spkRec'), fb=$('#spkFb');
+    if(!SR){ this._fallback(); return; }
+    if(btn){btn.innerHTML=I.mic+'Listening…';btn.disabled=true;} if(fb){fb.textContent='';fb.className='spk-fb';}
+    let got='';
+    listenOnce(t=>{got=(t||'').trim();},()=>{ if(btn){btn.innerHTML=I.mic+'Say it';btn.disabled=false;}
+      const ok=got&&(got.includes(c.z)||c.z.includes(got)||norm(got)===norm(c.z));
+      if(ok){ SFX.good(); if(fb){fb.textContent='Nice — that sounded right!';fb.className='spk-fb correct';} bumpActivity('study'); setTimeout(()=>this.next(),1000); }
+      else if(got){ if(fb){fb.textContent='Heard "'+got+'". Try again.';fb.className='spk-fb wrong';} }
+      else { this._fallback(); } },null); },
+  _fallback(){ const fb=$('#spkFb'); if(fb){ fb.className='spk-fb'; fb.innerHTML='<div class="ob-fb-msg">Could not hear you clearly.</div><button class="btn ghost sm" onclick="SPK.selfOk()">I said it</button>'; } },
+  selfOk(){ SFX.good(); bumpActivity('study'); this.next(); },
+  next(){ this.i++; this.render(); } };
 function writeTab(m){ const show=(id,v)=>{const e=$('#'+id);if(e)e.style.display=v?'':'none';};
   show('wtStroke',m==='stroke'); show('wtComplete',m==='complete');
   $$('#writeTabs .vtab').forEach(b=>b.classList.toggle('on',b.dataset.wt===m));

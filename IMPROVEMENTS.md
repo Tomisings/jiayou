@@ -33,7 +33,7 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 - [x] D1. **Empty / loading / error states** across lists
 - [x] D2. **Accessibility** pass (ARIA labels, focus, contrast, keyboard)
 - [x] D3. **PWA** — manifest + service worker (installable, basic offline shell)
-- [ ] D4. Performance check (CDN/script audit)
+- [x] D4. Performance check (CDN/script audit)
 - [ ] D5. (Later/backend) Reminders/notifications · i18n · automated tests · free handwriting
 
 ## Notes / decisions

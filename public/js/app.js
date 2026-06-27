@@ -383,7 +383,7 @@ function openScen(id){ const s=findUnit(id); if(!s)return;
 function paintGroups(s){ const gs=unitGroups(s); const el=$('#mGroups'); if(!el)return;
   const img=imgSrc(gs[MG].img);
   el.innerHTML=(gs.length>1?('<div class="gchips">'+gs.map((g,i)=>'<button class="gchip '+(i===MG?'on':'')+'" onclick="MG='+i+';paintGroups(findUnit(\''+s.id+'\'))">Dialogue '+(i+1)+'</button>').join('')+'</div>'):'')
-    +(img?'<img class="scene" src="'+img+'" alt="scene">':''); }
+    +(img?'<img class="scene" src="'+img+'" alt="scene" loading="lazy" decoding="async">':''); }
 function closeModal(){ $('#modalBg').classList.remove('on'); }
 function speakTitle(id){ const s=findUnit(id); if(!s)return; const b=$('#titleSpk'); if(b){b.classList.add('playing');setTimeout(()=>b.classList.remove('playing'),1600);}
   const g0=unitGroups(s)[0];
@@ -453,7 +453,7 @@ function startStudy(id,g){ const s=findUnit(id); const gs=unitGroups(s); const g
   const bottom=`<div class="task-cta">`+(multi&&!lastG
     ?`<button class="btn black lg" onclick="bumpActivity('study');startStudy('${id}',${gi+1})">Next dialogue ${I.arrow}</button><button class="btn ghost" onclick="bumpActivity('study');toast('Dialogue studied ✓');go(RET)">Done</button>`
     :`<button class="btn black lg" onclick="bumpActivity('study');toast('Dialogue studied ✓');go(RET)">Done studying</button>`)+`</div>`;
-  taskShell(`Dialogue · ${s.title.en}`,topNav+(sceneImg?`<img class="scene-sm" src="${sceneImg}" alt="scene">`:'')+`<div class="chat" style="min-height:unset">${grp.lines.map((d,i)=>`
+  taskShell(`Dialogue · ${s.title.en}`,topNav+(sceneImg?`<img class="scene-sm" src="${sceneImg}" alt="scene" loading="lazy" decoding="async">`:'')+`<div class="chat" style="min-height:unset">${grp.lines.map((d,i)=>`
     <div class="msg ${d.r==='A'?'a':'b'}"><div class="zh">${esc(d.zh)}</div>
       ${S.settings.py?`<div class="py">${esc(d.py)}</div>`:''}${S.settings.en?`<div class="en">${esc(d.en)}</div>`:''}
       <div class="pl"><button onclick="playLine('${grp.pre}',${i},'${esc(d.zh)}')">${I.play} Play</button></div></div>`).join('')}</div>`+bottom);

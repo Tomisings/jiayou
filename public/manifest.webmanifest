@@ -1,0 +1,15 @@
+{
+  "name": "JiaYou — Chinese Practice",
+  "short_name": "JiaYou",
+  "description": "Learn Mandarin Chinese (HSK 1–2) with guided lessons, a live AI tutor, culture and a practical toolkit.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F4F5",
+  "theme_color": "#101113",
+  "categories": ["education"],
+  "icons": [
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

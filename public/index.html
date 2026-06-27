@@ -126,6 +126,14 @@
         <div id="ptSpeak" style="display:none">
           <div id="spkRoot"></div>
         </div>
+        <div class="mob-links" id="mobLinks">
+          <h2 class="s" style="margin-top:30px">More tools</h2>
+          <div class="mob-links-grid">
+            <button class="mob-link" onclick="go('essentials')"><span class="ml-ic" data-ic="compass"></span><span>Essentials</span></button>
+            <button class="mob-link" onclick="go('dict')"><span class="ml-ic" data-ic="dict"></span><span>Dictionary</span></button>
+            <button class="mob-link" onclick="go('write')"><span class="ml-ic" data-ic="pen"></span><span>Writing</span></button>
+          </div>
+        </div>
       </section>
 
       <!-- DICTIONARY (own section) -->
@@ -202,80 +210,92 @@
         <div id="cultureTopic" hidden></div>
       </section>
 
-      <!-- PROFILE -->
+      <!-- PROFILE (tabbed) -->
       <section class="view" id="v-profile">
         <h1 class="h">Profile</h1>
         <p class="h-sub" id="profMail">Progress is saved on this device</p>
+        <div class="card pad" id="authBox" style="margin-bottom:16px"></div>
 
-        <div class="grid g3" style="margin-bottom:14px">
-          <div class="card kpi"><div class="lab">Streak</div><div class="val" id="pStreak">0</div></div>
-          <div class="card kpi"><div class="lab">XP</div><div class="val" id="pActs">0</div></div>
-          <div class="card kpi"><div class="lab">Words</div><div class="val" id="pWords">0</div></div>
+        <div class="vtabs" id="profTabs">
+          <button class="vtab on" data-pf="stats" onclick="profTab('stats')">Stats</button>
+          <button class="vtab" data-pf="tutor" onclick="profTab('tutor')">Tutor</button>
+          <button class="vtab" data-pf="settings" onclick="profTab('settings')">Settings</button>
+          <button class="vtab" data-pf="account" onclick="profTab('account')">Account</button>
         </div>
 
-        <div class="card pad" id="authBox" style="margin-bottom:14px"></div>
+        <!-- STATS -->
+        <div id="pfStats">
+          <div class="grid g3" style="margin-bottom:14px">
+            <div class="card kpi"><div class="lab">Streak</div><div class="val" id="pStreak">0</div></div>
+            <div class="card kpi"><div class="lab">XP</div><div class="val" id="pActs">0</div></div>
+            <div class="card kpi"><div class="lab">Words</div><div class="val" id="pWords">0</div></div>
+          </div>
+          <h2 class="s">Achievements</h2>
+          <div class="card pad"><div class="badge-grid" id="badges"></div></div>
+        </div>
 
-        <h2 class="s">Achievements</h2>
-        <div class="card pad"><div class="badge-grid" id="badges"></div></div>
-
-        <h2 class="s">Your AI Tutor</h2>
-        <div class="card pad">
-          <p class="note" style="margin:0 0 12px">Tell 小李 about you so lessons feel personal. Used to greet you by name and add context. All optional.</p>
-          <div class="pfields">
-            <label class="pf"><span>Your name (what the tutor calls you)</span><input type="text" id="pfName" placeholder="e.g. 小明 / Tomisin" maxlength="40" autocomplete="off"></label>
-            <label class="pf"><span>Where you live / country</span><input type="text" id="pfCountry" placeholder="e.g. Lagos, Nigeria" maxlength="50" autocomplete="off"></label>
-            <label class="pf"><span>About you (optional)</span><input type="text" id="pfAbout" placeholder="e.g. a student who loves football" maxlength="120" autocomplete="off"></label>
-            <button class="btn black" onclick="saveTutorProfile()">Save</button>
+        <!-- TUTOR personalisation -->
+        <div id="pfTutor" style="display:none">
+          <div class="card pad">
+            <p class="note" style="margin:0 0 12px">Tell 小李 about you so lessons feel personal. Used to greet you by name and add context. All optional.</p>
+            <div class="pfields">
+              <label class="pf"><span>Your name (what the tutor calls you)</span><input type="text" id="pfName" placeholder="e.g. 小明 / Tomisin" maxlength="40" autocomplete="off"></label>
+              <label class="pf"><span>Where you live / country</span><input type="text" id="pfCountry" placeholder="e.g. Lagos, Nigeria" maxlength="50" autocomplete="off"></label>
+              <label class="pf"><span>About you (optional)</span><input type="text" id="pfAbout" placeholder="e.g. a student who loves football" maxlength="120" autocomplete="off"></label>
+              <button class="btn black" onclick="saveTutorProfile()">Save</button>
+            </div>
           </div>
         </div>
 
-        <h2 class="s">Settings</h2>
-        <div class="card pad">
-          <div class="prow"><div><div class="k">Level</div><div class="d">Caps lessons, dialogues and reviews</div></div>
-            <select id="setLevel"><option value="1">Level 1</option><option value="2">Level 2</option></select></div>
-          <div class="prow"><div><div class="k">AI Tutor mic</div><div class="d">Push to talk (hold the mic button) or hands-free</div></div>
-            <select id="setMic"><option value="ptt">Push to talk</option><option value="free">Hands-free</option></select></div>
-          <div class="prow"><div><div class="k">Beginner intro</div><div class="d">Replay the tones &amp; survival-phrases primer</div></div>
-            <button class="btn ghost sm" onclick="Onboard.open(true)">Replay</button></div>
-          <div class="prow"><div><div class="k">Dark mode</div><div class="d">Switch between light and dark theme</div></div>
-            <label class="switch"><input type="checkbox" id="setDark"><i></i></label></div>
-          <div class="prow"><div><div class="k">Sounds</div><div class="d">Success chimes and completion sounds</div></div>
-            <label class="switch"><input type="checkbox" id="setSfx" checked><i></i></label></div>
-          <div class="prow"><div><div class="k">Vibration</div><div class="d">Haptic taps on mobile</div></div>
-            <label class="switch"><input type="checkbox" id="setVib" checked><i></i></label></div>
-          <div class="prow"><div><div class="k">Show pinyin</div><div class="d">Under Chinese text</div></div>
-            <label class="switch"><input type="checkbox" id="setPy" checked><i></i></label></div>
-          <div class="prow"><div><div class="k">Show English</div><div class="d">Translations in dialogues</div></div>
-            <label class="switch"><input type="checkbox" id="setEn" checked><i></i></label></div>
-          <div class="prow"><div><div class="k">Voice speed</div><div class="d">Playback speed for all dialogue & word audio</div></div>
-            <select id="setSpeed"><option value="0.8">Slower</option><option value="0.9">Slow</option><option value="1">Normal</option><option value="1.1">Fast</option></select></div>
-          <div class="prow"><div><div class="k">Speech voice</div><div class="d">Browser voice for words without studio audio</div></div>
-            <select id="setVoice"><option value="">Auto (best Chinese)</option></select></div>
+        <!-- SETTINGS -->
+        <div id="pfSettings" style="display:none">
+          <div class="card pad">
+            <div class="prow"><div><div class="k">Level</div><div class="d">Caps lessons, dialogues and reviews</div></div>
+              <select id="setLevel"><option value="1">Level 1</option><option value="2">Level 2</option></select></div>
+            <div class="prow"><div><div class="k">AI Tutor mic</div><div class="d">Push to talk or hands-free</div></div>
+              <select id="setMic"><option value="ptt">Push to talk</option><option value="free">Hands-free</option></select></div>
+            <div class="prow"><div><div class="k">Beginner intro</div><div class="d">Replay the tones and survival phrases</div></div>
+              <button class="btn ghost sm" onclick="Onboard.open(true)">Replay</button></div>
+            <div class="prow"><div><div class="k">Dark mode</div><div class="d">Switch between light and dark theme</div></div>
+              <label class="switch"><input type="checkbox" id="setDark"><i></i></label></div>
+            <div class="prow"><div><div class="k">Sounds</div><div class="d">Success chimes and completion sounds</div></div>
+              <label class="switch"><input type="checkbox" id="setSfx" checked><i></i></label></div>
+            <div class="prow"><div><div class="k">Vibration</div><div class="d">Haptic taps on mobile</div></div>
+              <label class="switch"><input type="checkbox" id="setVib" checked><i></i></label></div>
+            <div class="prow"><div><div class="k">Show pinyin</div><div class="d">Under Chinese text</div></div>
+              <label class="switch"><input type="checkbox" id="setPy" checked><i></i></label></div>
+            <div class="prow"><div><div class="k">Show English</div><div class="d">Translations in dialogues</div></div>
+              <label class="switch"><input type="checkbox" id="setEn" checked><i></i></label></div>
+            <div class="prow"><div><div class="k">Voice speed</div><div class="d">Playback speed for dialogue and word audio</div></div>
+              <select id="setSpeed"><option value="0.8">Slower</option><option value="0.9">Slow</option><option value="1">Normal</option><option value="1.1">Fast</option></select></div>
+            <div class="prow"><div><div class="k">Speech voice</div><div class="d">Browser voice for words without studio audio</div></div>
+              <select id="setVoice"><option value="">Auto (best Chinese)</option></select></div>
+          </div>
         </div>
 
-        <h2 class="s">Account &amp; data</h2>
-        <div class="card pad">
-          <div class="prow"><div><div class="k">Export my data</div><div class="d">Download your progress as a file</div></div>
-            <button class="btn ghost sm" onclick="exportData()">Export</button></div>
-          <div class="prow"><div><div class="k">Reset progress</div><div class="d">Clear all progress on this device</div></div>
-            <button class="btn ghost sm" onclick="resetProgress()">Reset</button></div>
-          <div class="prow" id="delAcctRow" style="display:none"><div><div class="k">Delete account</div><div class="d">Permanently remove your account &amp; data</div></div>
-            <button class="btn ghost sm" style="color:var(--bad)" onclick="deleteAccount()">Delete</button></div>
+        <!-- ACCOUNT -->
+        <div id="pfAccount" style="display:none">
+          <div class="card pad">
+            <div class="prow"><div><div class="k">Export my data</div><div class="d">Download your progress as a file</div></div>
+              <button class="btn ghost sm" onclick="exportData()">Export</button></div>
+            <div class="prow"><div><div class="k">Reset progress</div><div class="d">Clear all progress on this device</div></div>
+              <button class="btn ghost sm" onclick="resetProgress()">Reset</button></div>
+            <div class="prow" id="delAcctRow" style="display:none"><div><div class="k">Delete account</div><div class="d">Permanently remove your account and data</div></div>
+              <button class="btn ghost sm" style="color:var(--bad)" onclick="deleteAccount()">Delete</button></div>
+          </div>
+          <h2 class="s">About and support</h2>
+          <div class="card pad">
+            <div class="prow"><div><div class="k">Help and feedback</div><div class="d">Questions, bugs or ideas</div></div>
+              <a class="btn ghost sm" href="mailto:todukoya704@gmail.com?subject=JiaYou%20feedback">Contact</a></div>
+            <div class="prow"><div><div class="k">Privacy</div><div class="d">How your data is handled</div></div>
+              <button class="btn ghost sm" onclick="showPolicy('privacy')">View</button></div>
+            <div class="prow"><div><div class="k">Terms</div><div class="d">Terms of use</div></div>
+              <button class="btn ghost sm" onclick="showPolicy('terms')">View</button></div>
+            <div class="prow"><div><div class="k">Version</div><div class="d">JiaYou (beta)</div></div>
+              <span class="note" id="appVer">1.0.0</span></div>
+          </div>
+          <div class="side-cred" style="text-align:center;padding:22px 0 0">Created with love by <b>Tomisin Odukoya</b> · <a href="https://www.linkedin.com/in/tomisin-odukoya" target="_blank" rel="noopener noreferrer">LinkedIn</a><br>Dialogue audio: Gemini studio voices · strokes: HanziWriter · data: open HSK sets</div>
         </div>
-
-        <h2 class="s">About &amp; support</h2>
-        <div class="card pad">
-          <div class="prow"><div><div class="k">Help &amp; feedback</div><div class="d">Questions, bugs or ideas</div></div>
-            <a class="btn ghost sm" href="mailto:todukoya704@gmail.com?subject=JiaYou%20feedback">Contact</a></div>
-          <div class="prow"><div><div class="k">Privacy</div><div class="d">How your data is handled</div></div>
-            <button class="btn ghost sm" onclick="showPolicy('privacy')">View</button></div>
-          <div class="prow"><div><div class="k">Terms</div><div class="d">Terms of use</div></div>
-            <button class="btn ghost sm" onclick="showPolicy('terms')">View</button></div>
-          <div class="prow"><div><div class="k">Version</div><div class="d">JiaYou (beta)</div></div>
-            <span class="note" id="appVer">1.0.0</span></div>
-        </div>
-
-        <div class="side-cred" style="text-align:center;padding:22px 0 0">Created with love by <b>Tomisin Odukoya</b> · <a href="https://www.linkedin.com/in/tomisin-odukoya" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><br>Dialogue audio: Gemini studio voices · strokes: HanziWriter · data: open HSK sets</div>
       </section>
 
       <!-- AI TALK (live voice) -->

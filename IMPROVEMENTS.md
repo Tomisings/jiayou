@@ -12,7 +12,7 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 - [x] A7. **Pick a voice/persona** for the tutor
 
 ## Phase B — Profile / Settings restructure + production basics
-- [ ] B1. Section/tab the Profile (Account · Stats · Personalize · Settings)
+- [x] B1. Section/tab the Profile (Account · Stats · Personalize · Settings)
 - [x] B2. Fix the **Level** selector (derive from progress / read-only, no unlock bypass)
 - [x] B3. Update **Sounds** copy (click SFX removed); verify **Vibration** actually fires
 - [x] B4. **Dark mode** toggle in Settings too

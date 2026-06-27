@@ -229,7 +229,8 @@ const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['aitalk','A
 const NAV_MOB=[['home','Home','home'],['lessons','Lessons','book'],['aitalk','Tutor','talk'],['practice','Practice','cards'],['culture','Culture','culture'],['profile','Profile','user']];
 function buildNav(){ const mk=NAV.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
   const mm=NAV_MOB.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
-  $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mm; }
+  $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mm;
+  $$('.ml-ic[data-ic]').forEach(el=>{el.innerHTML=I[el.dataset.ic]||'';}); }
 let RET='home';
 function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v});
   const map={words:'practice',game:'write'};
@@ -1191,6 +1192,9 @@ function openModalCard(title, body){ const bg=$('#authBg'); // reuse the modal s
     <h2 class="auth-h" style="margin-bottom:12px">${esc(title)}</h2><p style="font-size:13.5px;line-height:1.6;color:var(--ink2);margin:0">${esc(body)}</p></div>`;
   card.onclick=(e)=>{if(e.target===card)card.remove();};
   document.body.appendChild(card); card.querySelector('[data-ic]').innerHTML=I.x; }
+function profTab(m){ const tabs={stats:'pfStats',tutor:'pfTutor',settings:'pfSettings',account:'pfAccount'};
+  Object.entries(tabs).forEach(([k,id])=>{const e=$('#'+id);if(e)e.style.display=k===m?'':'none';});
+  $$('#profTabs .vtab').forEach(b=>b.classList.toggle('on',b.dataset.pf===m)); }
 function saveTutorProfile(){ const cl=(s,n)=>String(s||'').replace(/\s+/g,' ').trim().slice(0,n);
   S.profile={cname:cl($('#pfName').value,40),country:cl($('#pfCountry').value,50),about:cl($('#pfAbout').value,120)};
   save(); toast('Saved — your tutor knows you now'); }

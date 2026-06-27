@@ -505,6 +505,14 @@ nav.mobnav{display:none}
 .vtab.on{background:var(--pill);color:var(--pill-ink)}
 
 /* AI Talk dashboard CTA */
+/* mobile quick-links to pages not in the bottom nav */
+.mob-links{display:none}
+@media(max-width:920px){.mob-links{display:block}}
+.mob-links-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.mob-link{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;border-radius:14px;border:1px solid var(--line);background:var(--card);cursor:pointer;transition:.14s;font-size:13px;font-weight:600;color:var(--ink)}
+.mob-link:hover{border-color:var(--accent);background:var(--accent-soft)}
+.mob-link .ml-ic{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent)}
+.mob-link .ml-ic svg{width:20px;height:20px;stroke-width:1.8}
 .smartnext{width:100%;display:flex;align-items:center;gap:13px;text-align:left;padding:14px 16px;margin:0 0 14px;border-radius:14px;
   border:1px solid var(--line);background:var(--card);box-shadow:var(--sh);cursor:pointer;font-family:inherit;transition:.15s}
 .smartnext:hover{border-color:var(--accent);box-shadow:0 4px 16px rgba(47,82,54,.10)}

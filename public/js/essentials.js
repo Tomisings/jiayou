@@ -13,7 +13,8 @@ window.EICONS = {
   grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
   compass:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>',
   life:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3v5.5M12 15.5V21M3 12h5.5M15.5 12H21"/></svg>',
-  star:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6L20.5 9.4l-4.3 4 1 6L12 16.8 6.8 19.4l1-6-4.3-4 5.9-.8z"/></svg>'
+  star:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6L20.5 9.4l-4.3 4 1 6L12 16.8 6.8 19.4l1-6-4.3-4 5.9-.8z"/></svg>',
+  grammar:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h10M4 17h7"/><path d="M15.5 15.5l2 2 3.5-3.5"/></svg>'
 };
 
 // Numerals -> Chinese (handles 0 .. 99,999). The single most useful utility
@@ -128,5 +129,22 @@ window.ESSENTIALS = [
       {z:'这个用中文怎么说',p:'zhège yòng zhōngwén zěnme shuō',e:'How do you say this in Chinese?'},
       {z:'救命',p:'jiùmìng',e:'Help! (emergency)'},
       {z:'我需要帮助',p:'wǒ xūyào bāngzhù',e:'I need help'} ],
-    tip:'Tip: 怎么说 (zěnme shuō, “how to say”) turns the world into your dictionary — point and ask.' }
+    tip:'Tip: 怎么说 (zěnme shuō, “how to say”) turns the world into your dictionary — point and ask.' },
+
+  { id:'grammar', icon:'grammar', zh:'语法', py:'Yǔfǎ', en:'Grammar Basics',
+    blurb:'The handful of patterns that unlock HSK 1–2 sentences.',
+    intro:[
+      'Chinese grammar is refreshingly simple: no verb conjugation, no plurals, no tenses. You just put words in the right ORDER and add small particles. Master these few patterns and you can build most beginner sentences.',
+      'The core order is Subject + Time + Place + Verb + Object: 我明天在家吃饭 = “I tomorrow at-home eat”.'
+    ],
+    rows:[
+      {z:'我是学生',p:'wǒ shì xuéshēng',e:'A 是 B — “A is B”. 是 (shì) links two nouns: I am a student.'},
+      {z:'这是我的书',p:'zhè shì wǒ de shū',e:'的 (de) shows possession: 我的 = my. wǒ-de shū = my book.'},
+      {z:'你好吗？',p:'nǐ hǎo ma?',e:'吗 (ma) turns a statement into a yes/no question. Add it to the end.'},
+      {z:'我不喝茶',p:'wǒ bù hē chá',e:'不 (bù) negates: “I don’t drink tea”. Use 没 (méi) for the past.'},
+      {z:'我吃了',p:'wǒ chī le',e:'了 (le) marks a completed action: “I ate / I’ve eaten”.'},
+      {z:'你叫什么名字？',p:'nǐ jiào shénme míngzi?',e:'Question words (什么 what, 谁 who, 哪儿 where) sit where the answer goes — no reordering.'},
+      {z:'我有两个朋友',p:'wǒ yǒu liǎng ge péngyou',e:'Number + measure word + noun: 两个朋友. Use 两 (not 二) before measure words.'},
+      {z:'我想去中国',p:'wǒ xiǎng qù zhōngguó',e:'想 (xiǎng) + verb = “want to …”. 我想去 = I want to go.'} ],
+    tip:'Tip: there are no tenses — time words (今天/明天/昨天) do the job. Put them right after the subject.' }
 ];

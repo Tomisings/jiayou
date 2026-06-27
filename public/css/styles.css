@@ -308,6 +308,11 @@ h2.s{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:30px 0 14px}
 .dict-r .z{font-family:'Noto Sans SC';font-weight:700;font-size:19px;min-width:80px}
 .dict-r .p{color:var(--mut);font-size:13px;min-width:110px;font-weight:600}
 .dict-r .e{color:var(--mut);font-size:13.5px;flex:1}
+.dict-r .z{cursor:pointer}
+.dict-save{width:28px;height:28px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;flex:none;cursor:pointer;transition:.14s}
+.dict-save svg{width:15px;height:15px;stroke-width:2}
+.dict-save:hover{border-color:var(--ink);color:var(--ink)}
+.dict-save.on{background:var(--accent);border-color:var(--accent);color:#fff}
 /* segmented level control */
 .seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;gap:2px}
 .seg button{border-radius:999px;padding:8px 18px;font-size:13.5px;font-weight:600;color:var(--mut);transition:.15s}
@@ -924,6 +929,7 @@ nav.mobnav{display:none}
 .ctalk .tk-go{margin-left:auto;font-weight:700;font-size:13.5px;white-space:nowrap}
 .cdone-btn{width:100%;border:0;border-radius:13px;background:var(--ink);color:var(--card);font-weight:700;font-size:15px;padding:15px;cursor:pointer;margin-bottom:30px;display:flex;align-items:center;justify-content:center;gap:9px}
 .cdone-btn.is-done{background:var(--cred-soft);color:var(--cred);border:1px solid var(--gold-line)}
+.cdone-btn.locked{background:var(--line2);color:var(--mut);cursor:not-allowed}
 .cdone-btn svg{width:18px;height:18px;stroke-width:2.4}
 
 /* subtle site-wide Chinese touch: red seal on the brand mark */

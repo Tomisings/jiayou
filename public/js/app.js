@@ -45,7 +45,8 @@ const I={
  talk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a7 7 0 0 1 7 7c0 2.4-1.3 4-3 5v2a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2c-1.7-1-3-2.6-3-5a7 7 0 0 1 7-7z"/><path d="M9.5 21h5"/></svg>',
  culture:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2"/><ellipse cx="12" cy="12" rx="6" ry="6.5"/><path d="M8.5 5.7h7M8.5 18.3h7"/><path d="M12 19v2"/></svg>',
  compass:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>',
- bulb:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.2 1 2.5h6c0-1.3.3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>'
+ bulb:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.2 1 2.5h6c0-1.3.3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>',
+ plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>'
 };
 function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
@@ -682,7 +683,7 @@ async function dictPaint(q){
   
   const render=(isLoading)=>{
     meta.textContent=rows.length?`${rows.length} result${rows.length>1?'s':''}${isLoading?' · searching...':''}`:(isLoading?'Searching...':'No results found');
-    res.innerHTML=rows.map(r=>`<div class="dict-r" onclick="TTS.speak('${esc(r.z)}')"><span class="z">${esc(r.z)}</span><span class="p">${esc(r.p||'')}</span><span class="e">${esc(r.e||'')}</span><span class="spk-btn" style="width:26px;height:26px">${I.spk}</span></div>`).join('');
+    res.innerHTML=rows.map(r=>{const saved=!!(S.srs&&S.srs[r.z]); return `<div class="dict-r"><span class="z" onclick="TTS.speak('${esc(r.z)}')">${esc(r.z)}</span><span class="p">${esc(r.p||'')}</span><span class="e">${esc(r.e||'')}</span><button class="dict-save${saved?' on':''}" title="Save to review" onclick="event.stopPropagation();saveDictWord('${esc(r.z)}',this)">${saved?I.check:I.plus}</button><span class="spk-btn" style="width:26px;height:26px" onclick="TTS.speak('${esc(r.z)}')">${I.spk}</span></div>`;}).join('');
   };
   
   render(Cloud.sb?true:false);
@@ -715,6 +716,10 @@ async function dictPaint(q){
   },150);
 }
 document.addEventListener('input',e=>{ if(e.target.id==='dictIn') dictPaint(e.target.value); });
+function saveDictWord(zh,btn){ if(!zh)return; S.srs=S.srs||{};
+  if(S.srs[zh]){ toast('Already in your review deck'); return; }
+  S.srs[zh]={box:0,due:Date.now()}; save();
+  if(btn){ btn.classList.add('on'); btn.innerHTML=I.check; } toast('Saved to review · 加油'); Track.ev('dict_save',{w:zh}); }
 
 /* ---------- words / SRS ---------- */
 const ALLWORDS=(window.HSK&&HSK.words?HSK.words:[]).filter(w=>w.w&&w.p);
@@ -921,10 +926,10 @@ const Culture={ topic:null,
     }).join('');
     $('#cultureHome').innerHTML=hero+chapters;
   },
-  openTopic(id){ const t=(window.CULTURE_TOPICS||[]).find(x=>x.id===id); if(!t)return; this.topic=t;
+  openTopic(id){ const t=(window.CULTURE_TOPICS||[]).find(x=>x.id===id); if(!t)return; this.topic=t; this._quizOk=false;
     Track.ev('culture_open',{topic:id});
     $('#cultureHome').hidden=true; const v=$('#cultureTopic'); v.hidden=false;
-    const d=this.done()[id];
+    const d=this.done()[id]; const needsQuiz=t.hands&&t.hands.type==='quiz'&&!d;
     const story=t.story.map(p=>`<p>${this._mark(p)}</p>`).join('');
     const phrases=t.phrases.map(ph=>`<div class="cphrase" onclick="TTS.speak('${esc(ph.z)}')">
       <div class="z">${esc(ph.z)}</div><div class="meta"><div class="p">${esc(ph.p)}</div><div class="e">${esc(ph.e)}</div></div>
@@ -946,8 +951,8 @@ const Culture={ topic:null,
         <div class="tk-ic">${(window.CICONS.chat)}</div>
         <div><b>Talk about it with your tutor</b><span>Have a simple Chinese chat about ${esc(t.en)}</span></div>
         <div class="tk-go">Start →</div></div>
-      <button class="cdone-btn ${d?'is-done':''}" id="cDoneBtn" onclick="Culture.complete('${t.id}')">
-        ${d?I.check+'<span>Seal collected</span>':'<span>Mark explored · stamp my passport</span>'}</button>
+      <button class="cdone-btn ${d?'is-done':''} ${needsQuiz?'locked':''}" id="cDoneBtn" onclick="Culture.complete('${t.id}')">
+        ${d?I.check+'<span>Seal collected</span>':(needsQuiz?'<span>Pass the quiz above to collect the seal</span>':'<span>Mark explored · stamp my passport</span>')}</button>
     </div>`;
     this._wireHands(t); window.scrollTo({top:0});
   },
@@ -983,7 +988,8 @@ const Culture={ topic:null,
       const n=+b.dataset.n, info=NUMS[n]||['ok','']; g.querySelectorAll('.numbtn').forEach(x=>x.classList.remove('lucky','unlucky'));
       b.classList.add(info[0]==='lucky'?'lucky':info[0]==='unlucky'?'unlucky':''); $('#numNote').innerHTML=info[1]; TTS.speak(b.textContent); }); }
     if(h.type==='quiz'){ const box=$('#quizOpts'); if(box)box.querySelectorAll('.cqopt').forEach(b=>b.onclick=()=>{
-      if(box.dataset.done)return; const i=+b.dataset.i; if(i===h.a){ b.classList.add('right'); box.dataset.done='1'; $('#quizOk').classList.add('on'); SFX&&SFX.good&&SFX.good(); }
+      if(box.dataset.done)return; const i=+b.dataset.i; if(i===h.a){ b.classList.add('right'); box.dataset.done='1'; $('#quizOk').classList.add('on'); this._quizOk=true; SFX&&SFX.good&&SFX.good();
+        const db=$('#cDoneBtn'); if(db&&!this.done()[t.id]){ db.classList.remove('locked'); db.innerHTML='<span>Mark explored · stamp my passport</span>'; } }
       else { b.classList.add('wrong'); SFX&&SFX.bad&&SFX.bad(); } }); }
   },
   zodiac(){ const y=parseInt($('#zodYear').value,10); if(!y||y<1900||y>2100){toast('Enter a year like 1998');return;}
@@ -997,6 +1003,8 @@ const Culture={ topic:null,
   complete(id){
     if(this.done()[id]){ toast('Already in your passport'); return; }
     if(!Cloud.user){ openAuth(); return; }
+    const t=(window.CULTURE_TOPICS||[]).find(x=>x.id===id);
+    if(t&&t.hands&&t.hands.type==='quiz'&&!this._quizOk){ toast('Answer the quiz above first'); return; }
     this.done()[id]=true;
     bumpActivity('culture');               // awards XP, runs checkBadges, saves
     Track.ev('culture_done',{topic:id});

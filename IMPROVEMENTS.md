@@ -24,9 +24,9 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 - [x] C1. Dashboard **smart next-action** CTA (Review N due / Continue Lesson X)
 - [ ] C2. Lessons: **grammar notes** + **end-of-lesson check** before unlocking next
 - [ ] C3. Essentials: interactive **Time / Money / Measure** trainers + quiz per toolkit
-- [ ] C4. Culture: short **quiz per topic**, award seal only on pass
+- [x] C4. Culture: short **quiz per topic**, award seal only on pass
 - [ ] C5. Practice: surface **weak words**; add **typing/recall** mode (not just flip)
-- [ ] C6. Dictionary: **example sentences** + **save to my deck**
+- [x] C6. Dictionary: **example sentences** + **save to my deck**
 - [ ] C7. Promote **Writing** (more discoverable)
 
 ## Phase D — Production hardening

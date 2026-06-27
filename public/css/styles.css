@@ -665,9 +665,14 @@ nav.mobnav{display:none}
 .at-ctrl.at-side{width:auto;height:42px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.12);gap:6px;font-size:11.5px;font-weight:700;letter-spacing:.03em;color:#aeb6c2}
 .at-ctrl.at-side svg{width:17px;height:17px}
 .at-ctrl.at-side:hover{background:rgba(255,255,255,.22);color:#fff}
-.at-suggest{display:flex;flex-direction:column;gap:8px;width:100%;max-width:440px;margin:0 auto 14px;max-height:40vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px}
+.at-suggest{position:absolute;left:50%;transform:translateX(-50%);bottom:120px;z-index:6;
+  display:flex;flex-direction:column;gap:8px;width:calc(100% - 28px);max-width:440px;
+  max-height:48vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:8px;
+  background:rgba(12,13,16,.82);backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,.12);border-radius:16px}
 .at-suggest[hidden]{display:none}
 .at-sug-load{color:#9aa3b2;font-size:13px;text-align:center;padding:8px}
+.at-sug-close{align-self:flex-end;width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.1);color:#cdd4df;display:flex;align-items:center;justify-content:center;border:0;cursor:pointer;margin-bottom:2px}
+.at-sug-close svg{width:15px;height:15px;stroke-width:2}
 .at-sug{display:flex;flex-direction:column;gap:2px;text-align:left;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:10px 14px;cursor:pointer;transition:.14s}
 .at-sug:hover{background:rgba(255,255,255,.16)}
 .at-sug .han{font-size:18px;font-weight:700;color:#fff}

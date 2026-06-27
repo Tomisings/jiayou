@@ -64,6 +64,8 @@
           </div></div>
         </div>
 
+        <div id="smartNext"></div>
+
         <button class="aitalk-cta" onclick="go('aitalk')">
           <span class="siri-orb mini is-idle"></span>
           <span class="aitalk-cta-txt"><b>AI Tutor</b><small>Practice your Chinese with your AI tutor. Speak, get corrected, keep going.</small></span>
@@ -226,7 +228,9 @@
             <select id="setMic"><option value="ptt">Push to talk</option><option value="free">Hands-free</option></select></div>
           <div class="prow"><div><div class="k">Beginner intro</div><div class="d">Replay the tones &amp; survival-phrases primer</div></div>
             <button class="btn ghost sm" onclick="Onboard.open(true)">Replay</button></div>
-          <div class="prow"><div><div class="k">Sounds</div><div class="d">Clicks, success chimes, completion</div></div>
+          <div class="prow"><div><div class="k">Dark mode</div><div class="d">Switch between light and dark theme</div></div>
+            <label class="switch"><input type="checkbox" id="setDark"><i></i></label></div>
+          <div class="prow"><div><div class="k">Sounds</div><div class="d">Success chimes and completion sounds</div></div>
             <label class="switch"><input type="checkbox" id="setSfx" checked><i></i></label></div>
           <div class="prow"><div><div class="k">Vibration</div><div class="d">Haptic taps on mobile</div></div>
             <label class="switch"><input type="checkbox" id="setVib" checked><i></i></label></div>
@@ -238,6 +242,28 @@
             <select id="setSpeed"><option value="0.8">Slower</option><option value="0.9">Slow</option><option value="1">Normal</option><option value="1.1">Fast</option></select></div>
           <div class="prow"><div><div class="k">Speech voice</div><div class="d">Browser voice for words without studio audio</div></div>
             <select id="setVoice"><option value="">Auto (best Chinese)</option></select></div>
+        </div>
+
+        <h2 class="s">Account &amp; data</h2>
+        <div class="card pad">
+          <div class="prow"><div><div class="k">Export my data</div><div class="d">Download your progress as a file</div></div>
+            <button class="btn ghost sm" onclick="exportData()">Export</button></div>
+          <div class="prow"><div><div class="k">Reset progress</div><div class="d">Clear all progress on this device</div></div>
+            <button class="btn ghost sm" onclick="resetProgress()">Reset</button></div>
+          <div class="prow" id="delAcctRow" style="display:none"><div><div class="k">Delete account</div><div class="d">Permanently remove your account &amp; data</div></div>
+            <button class="btn ghost sm" style="color:var(--bad)" onclick="deleteAccount()">Delete</button></div>
+        </div>
+
+        <h2 class="s">About &amp; support</h2>
+        <div class="card pad">
+          <div class="prow"><div><div class="k">Help &amp; feedback</div><div class="d">Questions, bugs or ideas</div></div>
+            <a class="btn ghost sm" href="mailto:todukoya704@gmail.com?subject=JiaYou%20feedback">Contact</a></div>
+          <div class="prow"><div><div class="k">Privacy</div><div class="d">How your data is handled</div></div>
+            <button class="btn ghost sm" onclick="showPolicy('privacy')">View</button></div>
+          <div class="prow"><div><div class="k">Terms</div><div class="d">Terms of use</div></div>
+            <button class="btn ghost sm" onclick="showPolicy('terms')">View</button></div>
+          <div class="prow"><div><div class="k">Version</div><div class="d">JiaYou (beta)</div></div>
+            <span class="note" id="appVer">1.0.0</span></div>
         </div>
 
         <div class="side-cred" style="text-align:center;padding:22px 0 0">Created with love by <b>Tomisin Odukoya</b> · <a href="https://www.linkedin.com/in/tomisin-odukoya" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a><br>Dialogue audio: Gemini studio voices · strokes: HanziWriter · data: open HSK sets</div>

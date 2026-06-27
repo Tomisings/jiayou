@@ -13,15 +13,15 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 
 ## Phase B — Profile / Settings restructure + production basics
 - [ ] B1. Section/tab the Profile (Account · Stats · Personalize · Settings)
-- [ ] B2. Fix the **Level** selector (derive from progress / read-only, no unlock bypass)
-- [ ] B3. Update **Sounds** copy (click SFX removed); verify **Vibration** actually fires
-- [ ] B4. **Dark mode** toggle in Settings too
-- [ ] B5. **Achievement progress** hints (e.g. "18/25 words")
+- [x] B2. Fix the **Level** selector (derive from progress / read-only, no unlock bypass)
+- [x] B3. Update **Sounds** copy (click SFX removed); verify **Vibration** actually fires
+- [x] B4. **Dark mode** toggle in Settings too
+- [x] B5. **Achievement progress** hints (e.g. "18/25 words")
 - [ ] B6. Add **Help/FAQ, Contact, Privacy, Terms, App version**
-- [ ] B7. **Delete account** + **Export my data**
+- [x] B7. **Delete account** + **Export my data**
 
 ## Phase C — Per-feature depth
-- [ ] C1. Dashboard **smart next-action** CTA (Review N due / Continue Lesson X)
+- [x] C1. Dashboard **smart next-action** CTA (Review N due / Continue Lesson X)
 - [ ] C2. Lessons: **grammar notes** + **end-of-lesson check** before unlocking next
 - [ ] C3. Essentials: interactive **Time / Money / Measure** trainers + quiz per toolkit
 - [ ] C4. Culture: short **quiz per topic**, award seal only on pass

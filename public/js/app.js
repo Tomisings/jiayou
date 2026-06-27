@@ -62,6 +62,7 @@ function applyTheme(){ document.documentElement.dataset.theme=S.settings.theme;
 function toggleTheme(){ S.settings.theme=S.settings.theme==='dark'?'light':'dark'; save(); applyTheme(); }
 $('#themeBtn').onclick=toggleTheme; $('#themeBtnM').onclick=toggleTheme;
 
+function haptic(p){ try{ if(S.settings.vib!==false && navigator.vibrate) navigator.vibrate(p||12); }catch(e){} }
 /* ---------- sfx: tiny WebAudio synth + haptics (zero assets) ---------- */
 const SFX={ctx:null,
   on(){ return S.settings.sfx!==false; },
@@ -75,11 +76,11 @@ const SFX={ctx:null,
     g.gain.setValueAtTime(0.0001,t0); g.gain.exponentialRampToValueAtTime(vol||0.12,t0+0.012);
     g.gain.exponentialRampToValueAtTime(0.0001,t0+dur);
     o.connect(g).connect(c.destination); o.start(t0); o.stop(t0+dur+0.05); },
-  click(){ if(!this.on())return; this.tone(1300,0.045,'triangle',0.06); this.vib(8); },
-  flip(){ if(!this.on())return; this.tone(660,0.07,'sine',0.07,0,880); this.vib(6); },
-  good(){ if(!this.on())return; this.tone(523,0.09,'sine',0.10); this.tone(659,0.12,'sine',0.10,0.07); this.vib(25); },
-  bad(){ if(!this.on())return; this.tone(196,0.16,'square',0.05,0,160); this.vib([15,40,15]); },
-  complete(){ if(!this.on())return; [523,659,784,1047].forEach((f,i)=>this.tone(f,0.14,'sine',0.10,i*0.09)); this.vib([20,40,20,40,40]); },
+  click(){ this.vib(8); if(!this.on())return; this.tone(1300,0.045,'triangle',0.06); },
+  flip(){ this.vib(6); if(!this.on())return; this.tone(660,0.07,'sine',0.07,0,880); },
+  good(){ this.vib(25); if(!this.on())return; this.tone(523,0.09,'sine',0.10); this.tone(659,0.12,'sine',0.10,0.07); },
+  bad(){ this.vib([15,40,15]); if(!this.on())return; this.tone(196,0.16,'square',0.05,0,160); },
+  complete(){ this.vib([20,40,20,40,40]); if(!this.on())return; [523,659,784,1047].forEach((f,i)=>this.tone(f,0.14,'sine',0.10,i*0.09)); },
   pop(){ if(!this.on())return; this.tone(880,0.05,'sine',0.06,0,1100); }
 };
 // Click SFX removed — was annoying on every button tap. SFX.good/bad/complete still
@@ -183,6 +184,10 @@ const BADGES=[
   {id:'culture5',s:'bdg-seal',  e:'印', t:'Culture buff',       d:'Collect 5 culture seals',   ok:()=>(S.culture&&Object.keys(S.culture).length>=5)},
   {id:'cultureAll',s:'bdg-trophy',e:'文', t:'Cultural passport', d:'Collect every culture seal',ok:()=>(window.CULTURE_TOPICS&&S.culture&&Object.keys(S.culture).length>=window.CULTURE_TOPICS.length)},
 ];
+function badgeProgress(b){ const wp=wordsPracticed(),st=streak(),lv=xpLevel(S.xp),
+    mc=Object.values(S.missions||{}).filter(m=>m&&m.passed).length, cu=(S.culture?Object.keys(S.culture).length:0);
+  const map={words25:[wp,25],words100:[wp,100],streak3:[st,3],streak7:[st,7],streak30:[st,30],lvl5:[lv,5],lvl10:[lv,10],mission5:[mc,5],culture5:[cu,5]};
+  const m=map[b.id]; return m?(Math.min(m[0],m[1])+'/'+m[1]):''; }
 function checkBadges(silent){ S.badges=S.badges||[]; const fresh=[];
   for(const b of BADGES){ if(!S.badges.includes(b.id)){ try{ if(b.ok()){ S.badges.push(b.id); fresh.push(b); } }catch(e){} } }
   if(fresh.length){ save(); if(!silent)fresh.forEach(b=>{ SFX.complete(); toast(b.e+' Badge unlocked: '+b.t); Track.ev('badge',{id:b.id}); }); }
@@ -233,9 +238,24 @@ function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v});
   window.scrollTo({top:0}); }
 
 /* ---------- dashboard ---------- */
+function paintSmartNext(){ const el=$('#smartNext'); if(!el)return;
+  if(!Cloud.user){ el.innerHTML=''; return; }
+  const due=dueWords().length, fixes=(S.fixes||[]).length, nxt=nextLesson();
+  const nextLessonOpen=nxt&&isLessonUnlocked(nxt)&&!S.doneScen[nxt.id];
+  let c=null;
+  if(due>=5) c={ic:'cards',t:`Review ${due} due word${due===1?'':'s'}`,s:'Spaced review keeps them in long-term memory',go:"startReview()"};
+  else if(nextLessonOpen) c={ic:'book',t:`Continue Lesson ${nxt.lesson}`,s:esc(nxt.title.en),go:`openScen('${nxt.id}')`};
+  else if(fixes>=1) c={ic:'target',t:`Fix ${fixes} past mistake${fixes===1?'':'s'}`,s:'Corrections from your AI tutor chats',go:"go('practice');practiceTab('review')"};
+  else if(due>=1) c={ic:'cards',t:`Review ${due} word${due===1?'':'s'}`,s:'A quick refresh',go:"startReview()"};
+  else c={ic:'talk',t:'Talk with your AI tutor',s:'5 minutes of speaking beats an hour of tapping',go:"go('aitalk')"};
+  el.innerHTML=`<button class="smartnext" onclick="${c.go}">
+    <span class="sn-ic">${I[c.ic]||I.target}</span>
+    <span class="sn-tx"><span class="sn-eyebrow">Recommended for you</span><b>${c.t}</b><small>${c.s}</small></span>
+    <span class="sn-go">${I.arrow}</span></button>`; }
 function paintHome(){
   const h=new Date().getHours(); const nm=S.name?`, ${S.name.split(' ')[0]}`:'';
   $('#greetSub').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+nm+', 加油! You\'ve got this.';
+  paintSmartNext();
   $('#kStreak').innerHTML=`${streak()} <small>days</small>`;
   $('#kWords').innerHTML=`Lv ${xpLevel(S.xp)} <small>${xpInto(S.xp)}/120 XP</small>`;
   const n=Math.min(3,(S.activity[todayKey()]||{n:0}).n);
@@ -1096,22 +1116,54 @@ function paintProfile(){ $('#pStreak').textContent=streak();
        <div class="note" style="text-align:center">Sign in to sync your progress across devices — guest mode needs nothing.</div></div>`;
   const bel=$('#badges'); if(bel){ checkBadges(true); const got=S.badges||[]; const SVG=window.BADGE_SVG||{};
     bel.innerHTML=BADGES.map(b=>{const u=got.includes(b.id); const icon=SVG[b.s]?`<span class="bsvg">${SVG[b.s]}</span>`:`<span class="be">${b.e}</span>`;
-      return `<div class="badge${u?' got':''}">${icon}<span class="bt">${esc(b.t)}</span><span class="bd">${u?'Unlocked':esc(b.d)}</span></div>`;}).join('')
-      +`<div class="badge-note">🧊 ${S.freezes||0} streak freeze${(S.freezes||0)===1?'':'s'} available · protects a missed day</div>`; }
+      const prog=u?'':badgeProgress(b); const sub=u?'Unlocked':(prog?(prog+' · '+esc(b.d)):esc(b.d));
+      return `<div class="badge${u?' got':''}">${icon}<span class="bt">${esc(b.t)}</span><span class="bd">${sub}</span></div>`;}).join('')
+      +`<div class="badge-note">${S.freezes||0} streak freeze${(S.freezes||0)===1?'':'s'} available · protects a missed day</div>`; }
   const pf=S.profile||{}; if($('#pfName'))$('#pfName').value=pf.cname||''; if($('#pfCountry'))$('#pfCountry').value=pf.country||''; if($('#pfAbout'))$('#pfAbout').value=pf.about||'';
   $('#setPy').checked=!!S.settings.py; $('#setEn').checked=!!S.settings.en; $('#setSpeed').value=String(S.settings.speed||1);
   $('#setSfx').checked=S.settings.sfx!==false; $('#setVib').checked=S.settings.vib!==false;
+  if($('#setDark'))$('#setDark').checked=S.settings.theme==='dark';
   if($('#setMic'))$('#setMic').value=(S.settings.ptt!==false)?'ptt':'free';
-  const lv=$('#setLevel'); if(lv)lv.value=String(curLevel()); }
+  const lv=$('#setLevel'); if(lv)lv.value=String(curLevel());
+  const dr=$('#delAcctRow'); if(dr)dr.style.display=Cloud.user?'flex':'none'; }
+// Level 2 is only selectable once HSK 1 is complete (placement pass or all lessons done).
+function level2Unlocked(){ const h1=LESSONS.filter(x=>x.level===1); return h1.length>0 && h1.every(x=>S.doneScen[x.id]); }
+function exportData(){ try{ const blob=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='jiayou-progress.json'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000); toast('Your data was exported'); }catch(e){ toast('Export failed'); } }
+function resetProgress(){ if(!confirm('Reset ALL progress on this device? This cannot be undone.'))return;
+  S=structuredClone(DEF); S.settings=Object.assign(structuredClone(DEF.settings),{theme:document.documentElement.dataset.theme}); save();
+  toast('Progress reset'); paintProfile(); paintHome(); paintLessons(); go('home'); }
+async function deleteAccount(){ if(!Cloud.user){toast('Not signed in');return;}
+  if(!confirm('Permanently delete your account and all saved data? This cannot be undone.'))return;
+  try{ if(Cloud.sb){ await Cloud.sb.from('progress').delete().eq('user_id',Cloud.user.id);
+    try{ await Cloud.sb.from('leaderboard').delete().eq('user_id',Cloud.user.id); }catch(e){}
+    try{ await Cloud.sb.from('profiles').delete().eq('id',Cloud.user.id); }catch(e){} }
+    S=structuredClone(DEF); try{store.removeItem('jiayou2');}catch(e){}
+    await Cloud.out(); toast('Account data deleted'); go('home');
+  }catch(e){ toast('Could not delete — email support'); } }
+function showPolicy(which){ const t=which==='privacy'
+  ? {h:'Privacy', b:'JiaYou stores your learning progress (lessons, words, streak, AI-tutor history) to sync it across your devices. We use Google sign-in for your account and PostHog for anonymous product analytics. Your AI-tutor audio is processed by Google Gemini to power the conversation and is not sold or shared. You can export or delete your data anytime from Settings. Questions: todukoya704@gmail.com.'}
+  : {h:'Terms', b:'JiaYou is an educational app for learning Mandarin, provided as-is during beta with no warranty. The AI tutor can make mistakes — verify important information. Don\'t misuse the service or attempt to disrupt it. Beta features may change. By using JiaYou you accept these terms. Contact: todukoya704@gmail.com.'};
+  openModalCard(t.h, t.b); }
+function openModalCard(title, body){ const bg=$('#authBg'); // reuse the modal shell
+  const card=document.createElement('div'); card.className='auth-bg'; card.id='policyBg';
+  card.innerHTML=`<div class="auth-card" style="text-align:left;max-width:440px"><button class="auth-x" onclick="this.closest('.auth-bg').remove()"><span class="ic" data-ic="x"></span></button>
+    <h2 class="auth-h" style="margin-bottom:12px">${esc(title)}</h2><p style="font-size:13.5px;line-height:1.6;color:var(--ink2);margin:0">${esc(body)}</p></div>`;
+  card.onclick=(e)=>{if(e.target===card)card.remove();};
+  document.body.appendChild(card); card.querySelector('[data-ic]').innerHTML=I.x; }
 function saveTutorProfile(){ const cl=(s,n)=>String(s||'').replace(/\s+/g,' ').trim().slice(0,n);
   S.profile={cname:cl($('#pfName').value,40),country:cl($('#pfCountry').value,50),about:cl($('#pfAbout').value,120)};
   save(); toast('Saved — your tutor knows you now'); }
 // Note: the old saveSb()/saveGem() key-entry handlers were removed — Supabase config
 // is baked in via js/config.js and the Gemini key lives server-side behind /api/chat.
 document.addEventListener('change',e=>{
-  if(e.target.id==='setLevel'){setLevel(+e.target.value);}
+  if(e.target.id==='setLevel'){ const n=+e.target.value;
+    if(n===2 && !level2Unlocked()){ e.target.value='1'; toast('Finish all Level 1 lessons to unlock Level 2'); return; }
+    setLevel(n); }
+  if(e.target.id==='setDark'){ S.settings.theme=e.target.checked?'dark':'light'; save(); applyTheme(); }
   if(e.target.id==='setSfx'){S.settings.sfx=e.target.checked;save();}
-  if(e.target.id==='setVib'){S.settings.vib=e.target.checked;save();}
+  if(e.target.id==='setVib'){S.settings.vib=e.target.checked;save(); if(e.target.checked)haptic();}
   if(e.target.id==='setPy'){S.settings.py=e.target.checked;save();}
   if(e.target.id==='setEn'){S.settings.en=e.target.checked;save();}
   if(e.target.id==='setVoice'){S.settings.voice=e.target.value;save();}

@@ -44,7 +44,8 @@ const I={
  doc:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><path d="M9 12h6M9 16h6"/></svg>',
  talk:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a7 7 0 0 1 7 7c0 2.4-1.3 4-3 5v2a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-2c-1.7-1-3-2.6-3-5a7 7 0 0 1 7-7z"/><path d="M9.5 21h5"/></svg>',
  culture:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v2"/><ellipse cx="12" cy="12" rx="6" ry="6.5"/><path d="M8.5 5.7h7M8.5 18.3h7"/><path d="M12 19v2"/></svg>',
- compass:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>'
+ compass:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>',
+ bulb:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.2 1 2.5h6c0-1.3.3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>'
 };
 function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
@@ -1131,9 +1132,10 @@ const Hist={ KEY:'jy_ait_sessions', MEM:'jy_ait_memory',
   memory(){ return store.getItem(this.MEM)||''; },
   setMemory(m){ if(m) store.setItem(this.MEM,String(m).slice(0,600)); } };
 
-const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:false, talkMode:'free', lessonId:null, cultureCtx:'', cultureVocab:null, _pendingCulture:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
+const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:false, talkMode:'free', lessonId:null, speed:'slow', cultureCtx:'', cultureVocab:null, _pendingCulture:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
   TOPICS:[['free','Free chat'],['greet','Greetings'],['family','Family'],['food','Food & drink'],['shop','Shopping'],['way','Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
+    this.speed=S.settings.aiSpeed||'slow';
     { const rep=$('#atReport'); if(rep)rep.hidden=true; }
     this.ptt = S.settings.ptt!==false; // default push-to-talk
     this._wire(); this.closeHistory(); this._showChooser(true); this._color('idle');
@@ -1158,6 +1160,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     $('#atBack').onclick=()=>this.endWithReport(); $('#atEnd').onclick=()=>this.endWithReport();
     $('#atCapToggle').onclick=()=>$('#v-aitalk').classList.toggle('nocaps');
     $('#atInterrupt').onclick=()=>this.interrupt();
+    { const sb=$('#atSuggestBtn'); if(sb)sb.onclick=()=>this.suggest(); }
     $('#atStart').onclick=()=>this.start();
     // Mic button: TAP to talk. First tap = AI listens; tap again = send & it replies.
     // Uses pointerdown (same reliable event hold-to-talk used), toggling each tap.
@@ -1167,6 +1170,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
       if(!this.ptt){ this.toggleMute(); return; }            // hands-free: tap = mute
       if(e&&e.preventDefault)e.preventDefault();
       if(!this._talking){                                     // ---- start my turn ----
+        { const sg=$('#atSuggest'); if(sg)sg.hidden=true; }
         try{this._stopPlayback();}catch(_){} this.speaking=false;
         try{ this.session.sendRealtimeInput({activityStart:{}}); }catch(_){}
         this._talking=true; mic.classList.add('hold'); this.listening=true; this._color('listening');
@@ -1184,6 +1188,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     $$('#atTopics .at-topic').forEach(b=>b.onclick=()=>{ this.topic=b.dataset.t; $$('#atTopics .at-topic').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atLevelSeg button').forEach(b=>b.onclick=()=>{ this.level=+b.dataset.lv; $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atEngSeg button').forEach(b=>b.onclick=()=>{ this.englishHelp=b.dataset.en==='1'; $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
+    $$('#atSpeedSeg button').forEach(b=>b.onclick=()=>{ this.speed=b.dataset.sp; S.settings.aiSpeed=this.speed; save(); $$('#atSpeedSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atModeSeg button').forEach(b=>b.onclick=()=>{ this.talkMode=b.dataset.mode; $$('#atModeSeg button').forEach(x=>x.classList.toggle('on',x===b));
       const lr=$('#atLessonRow'),tp=$('#atTopics'); if(lr)lr.style.display=this.talkMode==='mission'?'flex':'none'; if(tp)tp.style.display=this.talkMode==='free'?'flex':'none';
       if(this.talkMode==='mission') this._fillLessons(); });
@@ -1194,6 +1199,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     if(ll.length) this.lessonId=sel.value; },
   _showChooser(b){ $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.lv===this.level));
     $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',(x.dataset.en==='1')===this.englishHelp));
+    $$('#atSpeedSeg button').forEach(x=>x.classList.toggle('on',x.dataset.sp===this.speed));
     $$('#atModeSeg button').forEach(x=>x.classList.toggle('on',x.dataset.mode===this.talkMode));
     const lr=$('#atLessonRow'),tp=$('#atTopics'); if(lr)lr.style.display=this.talkMode==='mission'?'flex':'none'; if(tp)tp.style.display=this.talkMode==='free'?'flex':'none';
     if(this.talkMode==='mission') this._fillLessons();
@@ -1254,7 +1260,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     this._missionLesson=null; this._missionWords=[];
     if(this.talkMode==='mission'&&this.lessonId){ const ls=findUnit(this.lessonId);
       if(ls){ this._missionLesson=ls; this._missionWords=(ls.words||[]).map(w=>w.zh); } }
-    $('#atMic').classList.remove('muted'); $('#atUser').hidden=true; $('#atAi').innerHTML=''; $('#atNote').textContent='';
+    $('#atMic').classList.remove('muted'); $('#atUser').hidden=true; $('#atAi').innerHTML=''; $('#atNote').textContent=''; { const sg=$('#atSuggest'); if(sg){sg.hidden=true;sg.innerHTML='';} }
     $('#atTypeRow').style.display='none';
     // Create + unlock the AudioContext NOW, inside the user-gesture (the Start tap),
     // so browser autoplay policy lets us play/capture audio after the async setup.
@@ -1349,7 +1355,7 @@ HOW TO RUN IT:
   // shifts which Gemini key/project is used (for connect-time failover).
   async _openSession(resumeHandle,attempt){
     const mc=this._missionContext();
-    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp,memory:Hist.memory(),profile:(S.profile||{}),ptt:this.ptt,mission:mc||undefined,attempt:attempt||0})});
+    const r=await fetch('/api/live-token',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({topic:this.topic,level:this.level,vocab:this._vocab(),englishHelp:this.englishHelp,memory:Hist.memory(),profile:(S.profile||{}),ptt:this.ptt,speed:this.speed,mission:mc||undefined,attempt:attempt||0})});
     if(r.status===403){ const e=new Error('quota'); e.quota=true; throw e; }
     if(!r.ok) throw new Error('token '+r.status);
     const j=await r.json(); const token=j.token, model=j.model;
@@ -1577,6 +1583,27 @@ Only include REAL mistakes in corrections (max 4); if they spoke well, return an
     S.fixes=S.fixes.slice(0,60); save();
     const btn=$('.atr-addfix'); if(btn){ btn.textContent='Added to your review deck'; btn.disabled=true; }
     toast('Added '+added+' to your review deck'); Track.ev('fixes_added',{n:added}); },
+  // Scaffolding: when stuck, suggest 2-3 short things the learner could say next.
+  async suggest(){ if(this._suggesting||this.mode!=='live')return; const box=$('#atSuggest'); if(!box)return;
+    this._suggesting=true; box.hidden=false; box.innerHTML='<div class="at-sug-load">Thinking of replies…</div>';
+    try{
+      const recent=(this._log||[]).slice(-6).map(x=>x.r==='u'?('Learner: '+x.t):('Tutor: '+(x.zh||''))).join('\n');
+      const sys=`Help an HSK ${this.level===1?'1':'1-2'} beginner who is stuck in a Mandarin conversation. Suggest 3 SHORT, natural things THEY (the learner) could say next, in simple HSK ${this.level===1?'1':'1-2'} Chinese. Reply ONLY compact JSON: [{"zh":"汉字","py":"pinyin","en":"english"}]`;
+      const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,contents:[{role:'user',parts:[{text:recent||'(the tutor just greeted them)'}]}]})});
+      let arr=[]; if(r.ok){ const j=await r.json(); let raw=(j.text||'').trim().replace(/^```json?/i,'').replace(/```$/,'').trim(); try{arr=JSON.parse(raw);}catch(_){} }
+      this._sugg=(Array.isArray(arr)?arr:[]).slice(0,3);
+      if(!this._sugg.length){ box.innerHTML='<div class="at-sug-load">Just try a few words — you can do it!</div>'; setTimeout(()=>{box.hidden=true;},2500); this._suggesting=false; return; }
+      box.innerHTML=this._sugg.map((s,i)=>`<button class="at-sug" onclick="AITalk.useSuggestion(${i})"><span class="han">${esc(s.zh||'')}</span><span class="sg-py">${esc(s.py||'')}</span><span class="sg-en">${esc(s.en||'')}</span></button>`).join('');
+    }catch(e){ box.hidden=true; }
+    this._suggesting=false; },
+  useSuggestion(i){ const s=(this._sugg||[])[i]; if(!s)return; const zh=String(s.zh||''); if(!zh)return;
+    const box=$('#atSuggest'); if(box)box.hidden=true;
+    $('#atUser').hidden=false; $('#atUser').textContent=zh; (this._log||(this._log=[])).push({r:'u',t:zh});
+    if(this.mode==='live'&&this.session){ try{ this._stopPlayback(); }catch(_){} this.speaking=false;
+      try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:zh}]}],turnComplete:true}); }catch(_){}
+      this._color('listening'); }
+    else { this.userTurn(zh); }
+    TTS.speak(zh); Track.ev('suggestion_used'); },
   // ---- on-device history + rolling memory ----
   _persist(){ const log=this._log||[]; this._log=[]; if(log.length<2)return;
     Hist.add({t:Date.now(),topic:this.topic,level:this.level,turns:log}); this._summarize(log);

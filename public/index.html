@@ -266,6 +266,7 @@
             <div class="at-pick-row"><span>LEVEL</span><div class="seg" id="atLevelSeg"><button data-lv="1">Level 1</button><button data-lv="2">Level 2</button></div></div>
             <div class="at-pick-row" id="atLessonRow" style="display:none"><span>LESSON</span><select id="atLessonSel" class="at-sel"></select></div>
             <div class="at-pick-row"><span>ENGLISH</span><div class="seg" id="atEngSeg"><button data-en="1">On</button><button data-en="0">Off</button></div></div>
+            <div class="at-pick-row"><span>SPEED</span><div class="seg" id="atSpeedSeg"><button data-sp="slow">Slow</button><button data-sp="normal">Normal</button><button data-sp="native">Native</button></div></div>
             <div class="at-topics" id="atTopics"></div>
           </div>
           <button class="btn black lg" id="atStart"><span class="ic" data-ic="mic" style="margin-right:8px;display:inline-block;vertical-align:middle"></span> Start talking</button>
@@ -278,7 +279,9 @@
           <div class="at-user" id="atUser" hidden></div>
           <div class="at-bottom">
             <button class="at-interrupt" id="atInterrupt" hidden>Tap to interrupt</button>
+            <div class="at-suggest" id="atSuggest" hidden></div>
             <div class="at-controls">
+              <button class="at-ctrl at-side" id="atSuggestBtn" aria-label="Suggest a reply" title="Stuck? Suggest a reply"><span class="ic" data-ic="bulb"></span></button>
               <button class="at-ctrl" id="atMic" aria-label="Mute mic"><span class="ic" data-ic="mic"></span></button>
               <button class="at-ctrl at-end" id="atEnd" aria-label="End"><span class="ic" data-ic="x"></span></button>
             </div>

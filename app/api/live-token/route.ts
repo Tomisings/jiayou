@@ -33,9 +33,14 @@ function whoLine(p: { cname?: string; country?: string; about?: string }) {
     : '';
 }
 
-function tutorSystem(topic: string, level: number, vocab: string[], englishHelp: boolean, memory: string, profile: { cname?: string; country?: string; about?: string }) {
+function tutorSystem(topic: string, level: number, vocab: string[], englishHelp: boolean, memory: string, profile: { cname?: string; country?: string; about?: string }, speed: string) {
   const tp = TOPICS[topic] || TOPICS.free;
   const personLine = whoLine(profile);
+  const speedRule = speed === 'native'
+    ? 'SPEAKING PACE: speak at a normal, natural NATIVE pace — do not slow down. The learner wants real-speed listening practice.'
+    : speed === 'normal'
+    ? 'SPEAKING PACE: speak at a relaxed, clear conversational pace.'
+    : 'SPEAKING PACE: speak SLOWLY and clearly, leaving small pauses between words, so a beginner can follow every syllable.';
   const memoryLine = memory
     ? `\n\nWHAT YOU REMEMBER about this learner from previous sessions: ${memory}\nIn your FIRST greeting only, briefly and warmly acknowledge this (e.g. welcome them back / pick up a thread), then continue the lesson normally. Do not dwell on it.`
     : '';
@@ -54,7 +59,8 @@ function tutorSystem(topic: string, level: number, vocab: string[], englishHelp:
 YOUR ROLE — be a guide, not just a talker:
 - The learner CANNOT speak fluently yet. Lead the conversation gently and make it easy for them to answer.
 - RESPOND to what they actually said with new, relevant content. NEVER just repeat their words back.
-- Keep each turn to ONE short, natural Mandarin sentence. ${vrule} Speak slowly.
+- Keep each turn to ONE short, natural Mandarin sentence. ${vrule}
+- ${speedRule}
 ${englishRule}
 
 CORRECTION — this is the heart of being a TUTOR, do it every time it matters:
@@ -110,6 +116,7 @@ export async function POST(req: NextRequest) {
     : [];
   const englishHelp = body?.englishHelp !== false; // default ON (helps beginners)
   const ptt = body?.ptt === true; // push-to-talk: disable auto VAD, use manual turn signals
+  const speed = ['slow','normal','native'].includes(body?.speed) ? body.speed : 'slow';
   const memory = typeof body?.memory === 'string' ? body.memory.slice(0, 600) : '';
   // Client bumps `attempt` to get a DIFFERENT key when a connect was rate-limited.
   const attempt = Number.isFinite(body?.attempt) ? Math.max(0, Math.floor(body.attempt)) : 0;
@@ -124,7 +131,7 @@ export async function POST(req: NextRequest) {
 
   const expire = new Date(Date.now() + 30 * 60 * 1000).toISOString();          // token valid 30 min
   const newSessionExpire = new Date(Date.now() + 2 * 60 * 1000).toISOString(); // must start session within 2 min
-  let sys = tutorSystem(topic, level, vocab, englishHelp, memory, profile);
+  let sys = tutorSystem(topic, level, vocab, englishHelp, memory, profile, speed);
   if (mission) sys += '\n\n' + mission;
 
   let lastErr: any = null;

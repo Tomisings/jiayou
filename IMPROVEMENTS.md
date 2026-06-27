@@ -5,8 +5,8 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 ## Phase A — AI Tutor (the moat, highest ROI)
 - [x] A1. Post-session **report card** (words used · corrections · "practice next" · XP)
 - [x] A2. **Mistakes → review deck** (pipe corrections into SRS so real errors become cards)
-- [ ] A3. **Scaffolding** — 2–3 tappable suggested replies when stuck
-- [ ] A4. **Speed control** — let users pick slower / normal / native tutor speed
+- [x] A3. **Scaffolding** — 2–3 tappable suggested replies when stuck
+- [x] A4. **Speed control** — let users pick slower / normal / native tutor speed
 - [ ] A5. **Graded role-play missions** — order coffee / ask directions, pass-fail at end
 - [ ] A6. **Repeat-after-me** drills — show phrase, say it, score
 - [ ] A7. **Pick a voice/persona** for the tutor

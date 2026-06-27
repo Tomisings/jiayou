@@ -282,10 +282,12 @@ async function paintLeaderboard(){ const el=$('#lboard'); if(!el)return;
       <span class="lb-name">${esc(r.name||'Learner')}${r.user_id===me?' <small>(you)</small>':''}</span>
       <span class="lb-xp">${r.week_xp} XP</span></div>`).join('');
   }catch(e){ el.innerHTML='<div class="lb-empty">Leaderboard unavailable right now.</div>'; } }
-function isLessonUnlocked(l){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===l.id);
-  if(i<=0)return true;
-  // If switching to level 2 and all level 1 lessons are done (placement pass), unlock lesson 1
+function isLessonUnlocked(l){ // Unlock by the lesson's OWN level, so it's correct regardless
+  // of which level is currently selected (e.g. the AI Tutor's level toggle).
+  const ll=LESSONS.filter(x=>x.level===l.level).sort((a,b)=>a.lesson-b.lesson);
+  const i=ll.findIndex(x=>x.id===l.id);
   if(l.level===2 && i===0){ const h1=LESSONS.filter(x=>x.level===1); return h1.every(x=>S.doneScen[x.id]); }
+  if(i<=0)return true;
   return !!S.doneScen[ll[i-1].id]; }
 function lessonLocked(prevNum){ toast('🔒 Finish Lesson '+prevNum+' first to unlock this one.'); }
 function lessonCard(l){
@@ -1014,9 +1016,8 @@ const Cloud={ sb:null,user:null,t:null,authResolved:false,
       this.ensureProfile();
       Track.id(this.user.id,{email:this.user.email||'',name:S.name||(this.user.email||''),level:xpLevel(S.xp),streak:streak()});
       Track.ev('sign_in'); pushLeaderboard();
-      // Trigger onboarding after FIRST sign-in if not done yet
-      // Temporarily force onboarding for all existing users so they see the new flow
-      setTimeout(()=>Onboard.open(true),400); }
+      // Trigger onboarding only after a user's FIRST sign-in (not for returning users)
+      if(!S.onboarded) setTimeout(()=>Onboard.open(),400); }
     save(); paintTop(); paintProfile(); paintHome(); paintLeaderboard(); },
   async ensureProfile(){ try{ await this.sb.from('profiles').upsert({id:this.user.id,display_name:S.name,avatar_url:(this.user.user_metadata||{}).avatar_url||null},{onConflict:'id'});}catch(e){} },
   async pull(){ try{ const {data}=await this.sb.from('progress').select('data').eq('user_id',this.user.id).maybeSingle();

@@ -1746,7 +1746,7 @@ Only include REAL mistakes in corrections (max 4); if they spoke well, return an
       try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:zh}]}],turnComplete:true}); }catch(_){}
       this._color('listening'); }
     else { this.userTurn(zh); }
-    TTS.speak(zh); Track.ev('suggestion_used'); },
+    Track.ev('suggestion_used'); },
   // ---- on-device history + rolling memory ----
   _persist(){ const log=this._log||[]; this._log=[]; if(log.length<2)return;
     Hist.add({t:Date.now(),topic:this.topic,level:this.level,turns:log}); this._summarize(log);

@@ -17,7 +17,7 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 - [x] B3. Update **Sounds** copy (click SFX removed); verify **Vibration** actually fires
 - [x] B4. **Dark mode** toggle in Settings too
 - [x] B5. **Achievement progress** hints (e.g. "18/25 words")
-- [ ] B6. Add **Help/FAQ, Contact, Privacy, Terms, App version**
+- [x] B6. Add **Help/FAQ, Contact, Privacy, Terms, App version**
 - [x] B7. **Delete account** + **Export my data**
 
 ## Phase C — Per-feature depth
@@ -27,7 +27,7 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 - [x] C4. Culture: short **quiz per topic**, award seal only on pass
 - [x] C5. Practice: surface **weak words**; add **typing/recall** mode (not just flip)
 - [x] C6. Dictionary: **example sentences** + **save to my deck**
-- [ ] C7. Promote **Writing** (more discoverable)
+- [x] C7. Promote **Writing** (more discoverable)
 
 ## Phase D — Production hardening
 - [ ] D1. **Empty / loading / error states** across lists

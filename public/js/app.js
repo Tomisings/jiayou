@@ -256,8 +256,12 @@ function paintSmartNext(){ const el=$('#smartNext'); if(!el)return;
   if(due>=5) c={ic:'cards',t:`Review ${due} due word${due===1?'':'s'}`,s:'These are ready for a refresh',go:"startReview()"};
   else if(nextLessonOpen) c={ic:'book',t:`Continue Lesson ${nxt.lesson}`,s:esc(nxt.title.en),go:`openScen('${nxt.id}')`};
   else if(fixes>=1) c={ic:'target',t:`Fix ${fixes} mistake${fixes===1?'':'s'} from your tutor`,s:'Turn errors into knowledge',go:"go('practice');practiceTab('review')"};
-  else if(due>=1) c={ic:'cards',t:`Review ${due} word${due===1?'':'s'}`,s:'A quick refresh',go:"startReview()"};
-  else c={ic:'talk',t:'Talk with your AI tutor',s:'5 minutes of speaking beats an hour of tapping',go:"go('aitalk')"};
+  else if(due>=1) c={ic:'cards',t:`Review ${due} word${due===1?'':'s'}`,s:'A quick refresh',go:"startReview('rec')"};
+  else { // nothing pressing — rotate between speaking and writing practice
+    const wroteToday=(S.activity[todayKey()]||{t:{}}).t.write;
+    c=wroteToday
+      ? {ic:'talk',t:'Talk with your AI tutor',s:'5 minutes of speaking beats an hour of tapping',go:"go('aitalk')"}
+      : {ic:'pen',t:'Practise writing characters',s:'Train your hand — beautiful 汉字 stroke by stroke',go:"go('write')"}; }
   el.innerHTML=`<button class="smartnext" onclick="${c.go}">
     <span class="sn-ic">${I[c.ic]||I.target}</span>
     <span class="sn-tx"><b>${c.t}</b><small>${c.s}</small></span>
@@ -1227,14 +1231,24 @@ async function deleteAccount(){ if(!Cloud.user){toast('Not signed in');return;}
     S=structuredClone(DEF); try{store.removeItem('jiayou2');}catch(e){}
     await Cloud.out(); toast('Account data deleted'); go('home');
   }catch(e){ toast('Could not delete — email support'); } }
-function showPolicy(which){ const t=which==='privacy'
+const FAQ=[
+  ['How do I use the AI Tutor?','Tap AI Tutor, pick Free talk or Lessons, then Start. Hold or tap the mic to speak. Stuck? Tap Hint for suggested replies. When you finish, you get a report card of words used and corrections.'],
+  ['What do the corrections become?','Every correction the tutor makes can be added to your review deck (Practice → Word Review → Your mistakes), so you drill your own real errors.'],
+  ['How does Review work?','Spaced repetition: words you find hard come back sooner. Recognise mode shows the character; Recall mode shows the meaning and you remember the character.'],
+  ['How do I unlock the next lesson?','Finish the current lesson (dialogue + roleplay). Level 2 unlocks once all Level 1 lessons are done, or by passing the placement test.'],
+  ['Is my progress saved?','Yes — sign in with Google and it syncs across devices. You can export or delete your data anytime in Profile → Account.'],
+  ['Can I install JiaYou like an app?','Yes. In your browser menu choose "Add to Home screen" — it opens full-screen and works offline for the basics.']
+];
+function showPolicy(which){ if(which==='help'){ openModalCard('How to use JiaYou', FAQ.map(q=>'Q: '+q[0]+'\n'+q[1]).join('\n\n'), true); return; }
+  const t=which==='privacy'
   ? {h:'Privacy', b:'JiaYou stores your learning progress (lessons, words, streak, AI-tutor history) to sync it across your devices. We use Google sign-in for your account and PostHog for anonymous product analytics. Your AI-tutor audio is processed by Google Gemini to power the conversation and is not sold or shared. You can export or delete your data anytime from Settings. Questions: todukoya704@gmail.com.'}
   : {h:'Terms', b:'JiaYou is an educational app for learning Mandarin, provided as-is during beta with no warranty. The AI tutor can make mistakes — verify important information. Don\'t misuse the service or attempt to disrupt it. Beta features may change. By using JiaYou you accept these terms. Contact: todukoya704@gmail.com.'};
   openModalCard(t.h, t.b); }
-function openModalCard(title, body){ const bg=$('#authBg'); // reuse the modal shell
+function openModalCard(title, body, preserveLines){ // reuse the modal shell
   const card=document.createElement('div'); card.className='auth-bg'; card.id='policyBg';
-  card.innerHTML=`<div class="auth-card" style="text-align:left;max-width:440px"><button class="auth-x" onclick="this.closest('.auth-bg').remove()"><span class="ic" data-ic="x"></span></button>
-    <h2 class="auth-h" style="margin-bottom:12px">${esc(title)}</h2><p style="font-size:13.5px;line-height:1.6;color:var(--ink2);margin:0">${esc(body)}</p></div>`;
+  const bodyHtml=preserveLines?esc(body).replace(/\n/g,'<br>'):esc(body);
+  card.innerHTML=`<div class="auth-card" style="text-align:left;max-width:440px;max-height:82vh;overflow-y:auto"><button class="auth-x" onclick="this.closest('.auth-bg').remove()"><span class="ic" data-ic="x"></span></button>
+    <h2 class="auth-h" style="margin-bottom:12px">${esc(title)}</h2><p style="font-size:13.5px;line-height:1.6;color:var(--ink2);margin:0">${bodyHtml}</p></div>`;
   card.onclick=(e)=>{if(e.target===card)card.remove();};
   document.body.appendChild(card); card.querySelector('[data-ic]').innerHTML=I.x; }
 function profTab(m){ const tabs={stats:'pfStats',tutor:'pfTutor',settings:'pfSettings',account:'pfAccount'};

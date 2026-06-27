@@ -236,15 +236,7 @@
 
         <!-- TUTOR personalisation -->
         <div id="pfTutor" style="display:none">
-          <div class="card pad">
-            <p class="note" style="margin:0 0 12px">Tell 小李 about you so lessons feel personal. Used to greet you by name and add context. All optional.</p>
-            <div class="pfields">
-              <label class="pf"><span>Your name (what the tutor calls you)</span><input type="text" id="pfName" placeholder="e.g. 小明 / Tomisin" maxlength="40" autocomplete="off"></label>
-              <label class="pf"><span>Where you live / country</span><input type="text" id="pfCountry" placeholder="e.g. Lagos, Nigeria" maxlength="50" autocomplete="off"></label>
-              <label class="pf"><span>About you (optional)</span><input type="text" id="pfAbout" placeholder="e.g. a student who loves football" maxlength="120" autocomplete="off"></label>
-              <button class="btn black" onclick="saveTutorProfile()">Save</button>
-            </div>
-          </div>
+          <div class="card pad" id="tutorCard"></div>
         </div>
 
         <!-- SETTINGS -->
@@ -254,6 +246,10 @@
               <select id="setLevel"><option value="1">Level 1</option><option value="2">Level 2</option></select></div>
             <div class="prow"><div><div class="k">AI Tutor mic</div><div class="d">Push to talk or hands-free</div></div>
               <select id="setMic"><option value="ptt">Push to talk</option><option value="free">Hands-free</option></select></div>
+            <div class="prow"><div><div class="k">Tutor speed</div><div class="d">How fast the AI tutor speaks</div></div>
+              <select id="setAiSpeed"><option value="slow">Slow</option><option value="normal">Normal</option><option value="native">Native</option></select></div>
+            <div class="prow"><div><div class="k">Tutor voice</div><div class="d">Choose the AI tutor's voice</div></div>
+              <select id="setAiVoice"><option value="Aoede">小李</option><option value="Kore">小美</option><option value="Puck">小王</option><option value="Charon">老师</option></select></div>
             <div class="prow"><div><div class="k">Beginner intro</div><div class="d">Replay the tones and survival phrases</div></div>
               <button class="btn ghost sm" onclick="Onboard.open(true)">Replay</button></div>
             <div class="prow"><div><div class="k">Dark mode</div><div class="d">Switch between light and dark theme</div></div>
@@ -317,13 +313,10 @@
             <button class="btn black" onclick="openAuth()" style="background:#fff;color:#0b0d10;flex:none">Sign in / Create account</button>
           </div>
           <div class="at-pick">
-            <div class="at-pick-row"><span>MODE</span><div class="seg" id="atModeSeg"><button data-mode="free">Free talk</button><button data-mode="mission">Lessons</button><button data-mode="roleplay">Role-play</button></div></div>
-            <div class="at-pick-row" id="atScenRow" style="display:none"><span>SCENE</span><select id="atScenSel" class="at-sel"></select></div>
+            <div class="at-pick-row"><span>MODE</span><div class="seg" id="atModeSeg"><button data-mode="free">Free talk</button><button data-mode="mission">Lessons</button></div></div>
             <div class="at-pick-row"><span>LEVEL</span><div class="seg" id="atLevelSeg"><button data-lv="1">Level 1</button><button data-lv="2">Level 2</button></div></div>
             <div class="at-pick-row" id="atLessonRow" style="display:none"><span>LESSON</span><select id="atLessonSel" class="at-sel"></select></div>
             <div class="at-pick-row"><span>ENGLISH</span><div class="seg" id="atEngSeg"><button data-en="1">On</button><button data-en="0">Off</button></div></div>
-            <div class="at-pick-row"><span>SPEED</span><div class="seg" id="atSpeedSeg"><button data-sp="slow">Slow</button><button data-sp="normal">Normal</button><button data-sp="native">Native</button></div></div>
-            <div class="at-pick-row"><span>VOICE</span><div class="seg" id="atVoiceSeg"><button data-v="Aoede">小李</button><button data-v="Kore">小美</button><button data-v="Puck">小王</button><button data-v="Charon">老师</button></div></div>
             <div class="at-topics" id="atTopics"></div>
           </div>
           <button class="btn black lg" id="atStart"><span class="ic" data-ic="mic" style="margin-right:8px;display:inline-block;vertical-align:middle"></span> Start talking</button>

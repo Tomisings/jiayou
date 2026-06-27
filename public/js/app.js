@@ -235,6 +235,7 @@ let RET='home';
 function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v});
   const map={words:'practice',game:'write'};
   const view=map[v]||v;
+  if(v!=='aitalk' && window.AITalk && AITalk.mode==='live') { AITalk.endWithReport(); return; }
   if(v!=='aitalk' && window.AITalk) AITalk.close();
   $$('.view').forEach(x=>x.classList.remove('on')); const el=$('#v-'+view); if(el)el.classList.add('on');
   $$('#menuD button,#menuM button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
@@ -1159,11 +1160,13 @@ function paintProfile(){ $('#pStreak').textContent=streak();
       const prog=u?'':badgeProgress(b); const sub=u?'Unlocked':(prog?(prog+' · '+esc(b.d)):esc(b.d));
       return `<div class="badge${u?' got':''}">${icon}<span class="bt">${esc(b.t)}</span><span class="bd">${sub}</span></div>`;}).join('')
       +`<div class="badge-note">${S.freezes||0} streak freeze${(S.freezes||0)===1?'':'s'} available · protects a missed day</div>`; }
-  const pf=S.profile||{}; if($('#pfName'))$('#pfName').value=pf.cname||''; if($('#pfCountry'))$('#pfCountry').value=pf.country||''; if($('#pfAbout'))$('#pfAbout').value=pf.about||'';
+  paintTutorCard();
   $('#setPy').checked=!!S.settings.py; $('#setEn').checked=!!S.settings.en; $('#setSpeed').value=String(S.settings.speed||1);
   $('#setSfx').checked=S.settings.sfx!==false; $('#setVib').checked=S.settings.vib!==false;
   if($('#setDark'))$('#setDark').checked=S.settings.theme==='dark';
   if($('#setMic'))$('#setMic').value=(S.settings.ptt!==false)?'ptt':'free';
+  if($('#setAiSpeed'))$('#setAiSpeed').value=S.settings.aiSpeed||'slow';
+  if($('#setAiVoice'))$('#setAiVoice').value=S.settings.aiVoice||'Aoede';
   const lv=$('#setLevel'); if(lv)lv.value=String(curLevel());
   const dr=$('#delAcctRow'); if(dr)dr.style.display=Cloud.user?'flex':'none'; }
 // Level 2 is only selectable once HSK 1 is complete (placement pass or all lessons done).
@@ -1195,9 +1198,27 @@ function openModalCard(title, body){ const bg=$('#authBg'); // reuse the modal s
 function profTab(m){ const tabs={stats:'pfStats',tutor:'pfTutor',settings:'pfSettings',account:'pfAccount'};
   Object.entries(tabs).forEach(([k,id])=>{const e=$('#'+id);if(e)e.style.display=k===m?'':'none';});
   $$('#profTabs .vtab').forEach(b=>b.classList.toggle('on',b.dataset.pf===m)); }
+function paintTutorCard(){ const tc=$('#tutorCard'); if(!tc)return;
+  const p=S.profile||{}; const hasSaved=!!(p.cname||p.country||p.about);
+  if(hasSaved&&!tc.dataset.editing){
+    tc.innerHTML=`<div class="tp-saved">
+      <div class="tp-header"><span class="note">Your tutor 小李 knows you as:</span><button class="btn ghost sm" onclick="editTutorProfile()">${I.pen} Edit</button></div>
+      ${p.cname?`<div class="tp-row"><span class="tp-label">Name</span><span class="tp-val">${esc(p.cname)}</span></div>`:''}
+      ${p.country?`<div class="tp-row"><span class="tp-label">Country</span><span class="tp-val">${esc(p.country)}</span></div>`:''}
+      ${p.about?`<div class="tp-row"><span class="tp-label">About</span><span class="tp-val">${esc(p.about)}</span></div>`:''}
+    </div>`; }
+  else { tc.dataset.editing='1';
+    tc.innerHTML=`<p class="note" style="margin:0 0 12px">Tell 小李 about you so lessons feel personal. All optional.</p>
+      <div class="pfields">
+        <label class="pf"><span>Your name</span><input type="text" id="pfName" placeholder="e.g. 小明 / Tomisin" maxlength="40" autocomplete="off" value="${esc(p.cname||'')}"></label>
+        <label class="pf"><span>Where you live</span><input type="text" id="pfCountry" placeholder="e.g. Lagos, Nigeria" maxlength="50" autocomplete="off" value="${esc(p.country||'')}"></label>
+        <label class="pf"><span>About you</span><input type="text" id="pfAbout" placeholder="e.g. a student who loves football" maxlength="120" autocomplete="off" value="${esc(p.about||'')}"></label>
+        <button class="btn black" onclick="saveTutorProfile()">Save</button>
+      </div>`; } }
+function editTutorProfile(){ const tc=$('#tutorCard'); if(tc){tc.dataset.editing='1';paintTutorCard();} }
 function saveTutorProfile(){ const cl=(s,n)=>String(s||'').replace(/\s+/g,' ').trim().slice(0,n);
   S.profile={cname:cl($('#pfName').value,40),country:cl($('#pfCountry').value,50),about:cl($('#pfAbout').value,120)};
-  save(); toast('Saved — your tutor knows you now'); }
+  save(); const tc=$('#tutorCard'); if(tc)delete tc.dataset.editing; paintTutorCard(); toast('Saved'); }
 // Note: the old saveSb()/saveGem() key-entry handlers were removed — Supabase config
 // is baked in via js/config.js and the Gemini key lives server-side behind /api/chat.
 document.addEventListener('change',e=>{
@@ -1211,7 +1232,9 @@ document.addEventListener('change',e=>{
   if(e.target.id==='setEn'){S.settings.en=e.target.checked;save();}
   if(e.target.id==='setVoice'){S.settings.voice=e.target.value;save();}
   if(e.target.id==='setMic'){S.settings.ptt=(e.target.value==='ptt');save();if(window.AITalk){AITalk.ptt=S.settings.ptt;}toast('AI Tutor mic: '+(S.settings.ptt?'Push to talk':'Hands-free'));}
-  if(e.target.id==='setSpeed'){S.settings.speed=+e.target.value;Player.rate=S.settings.speed;save();toast('Voice speed: '+(e.target.selectedOptions[0].textContent));} });
+  if(e.target.id==='setSpeed'){S.settings.speed=+e.target.value;Player.rate=S.settings.speed;save();toast('Voice speed: '+(e.target.selectedOptions[0].textContent));}
+  if(e.target.id==='setAiSpeed'){S.settings.aiSpeed=e.target.value;save();toast('Tutor speed: '+e.target.selectedOptions[0].textContent);}
+  if(e.target.id==='setAiVoice'){S.settings.aiVoice=e.target.value;save();toast('Tutor voice: '+e.target.selectedOptions[0].textContent);} });
 /* ---------- AI Talk Controller (immersive voice tutor) ---------- */
 async function askTutor(system,contents){
   try{ const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system,contents})});
@@ -1291,25 +1314,17 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     $$('#atTopics .at-topic').forEach(b=>b.onclick=()=>{ this.topic=b.dataset.t; $$('#atTopics .at-topic').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atLevelSeg button').forEach(b=>b.onclick=()=>{ this.level=+b.dataset.lv; $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atEngSeg button').forEach(b=>b.onclick=()=>{ this.englishHelp=b.dataset.en==='1'; $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
-    $$('#atSpeedSeg button').forEach(b=>b.onclick=()=>{ this.speed=b.dataset.sp; S.settings.aiSpeed=this.speed; save(); $$('#atSpeedSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
-    $$('#atVoiceSeg button').forEach(b=>b.onclick=()=>{ this.voice=b.dataset.v; S.settings.aiVoice=this.voice; save(); $$('#atVoiceSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atModeSeg button').forEach(b=>b.onclick=()=>{ this.talkMode=b.dataset.mode; $$('#atModeSeg button').forEach(x=>x.classList.toggle('on',x===b)); this._modeRows(); });
     const ls=$('#atLessonSel'); if(ls) ls.onchange=()=>{this.lessonId=ls.value;};
-    const ss=$('#atScenSel'); if(ss) ss.onchange=()=>{this.scenId=ss.value;};
     const hb=$('#atHistBack'),hc=$('#atHistClose'); if(hb)hb.onclick=()=>this._renderHistList(); if(hc)hc.onclick=()=>this.closeHistory(); },
   _fillLessons(){ const sel=$('#atLessonSel'); if(!sel)return; const ll=LESSONS.filter(l=>l.level===this.level&&isLessonUnlocked(l));
     sel.innerHTML=ll.map(l=>`<option value="${l.id}">L${l.lesson}: ${esc(l.title.en)}</option>`).join('');
     if(ll.length) this.lessonId=sel.value; },
-  _fillScenarios(){ const sel=$('#atScenSel'); if(!sel)return;
-    sel.innerHTML=ROLEPLAYS.map(r=>`<option value="${r.id}">${esc(r.zh)} · ${esc(r.en)}</option>`).join('');
-    if(!this.scenId)this.scenId=ROLEPLAYS[0].id; sel.value=this.scenId; this.scenId=sel.value; },
-  _modeRows(){ const m=this.talkMode; const lr=$('#atLessonRow'),sr=$('#atScenRow'),tp=$('#atTopics');
-    if(lr)lr.style.display=m==='mission'?'flex':'none'; if(sr)sr.style.display=m==='roleplay'?'flex':'none'; if(tp)tp.style.display=m==='free'?'flex':'none';
-    if(m==='mission')this._fillLessons(); if(m==='roleplay')this._fillScenarios(); },
+  _modeRows(){ const m=this.talkMode; const lr=$('#atLessonRow'),tp=$('#atTopics');
+    if(lr)lr.style.display=m==='mission'?'flex':'none'; if(tp)tp.style.display=m==='free'?'flex':'none';
+    if(m==='mission')this._fillLessons(); },
   _showChooser(b){ $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.lv===this.level));
     $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',(x.dataset.en==='1')===this.englishHelp));
-    $$('#atSpeedSeg button').forEach(x=>x.classList.toggle('on',x.dataset.sp===this.speed));
-    $$('#atVoiceSeg button').forEach(x=>x.classList.toggle('on',x.dataset.v===this.voice));
     $$('#atModeSeg button').forEach(x=>x.classList.toggle('on',x.dataset.mode===this.talkMode));
     this._modeRows();
     $('#atChooser').style.display=b?'':'none'; $('#atLive').style.display=b?'none':'flex';
@@ -1369,7 +1384,6 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     this._missionLesson=null; this._missionWords=[]; this._roleplay=null;
     if(this.talkMode==='mission'&&this.lessonId){ const ls=findUnit(this.lessonId);
       if(ls){ this._missionLesson=ls; this._missionWords=(ls.words||[]).map(w=>w.zh); } }
-    if(this.talkMode==='roleplay'){ this._roleplay=ROLEPLAYS.find(r=>r.id===this.scenId)||ROLEPLAYS[0]; }
     $('#atMic').classList.remove('muted'); $('#atUser').hidden=true; $('#atAi').innerHTML=''; $('#atNote').textContent=''; { const sg=$('#atSuggest'); if(sg){sg.hidden=true;sg.innerHTML='';} }
     $('#atTypeRow').style.display='none';
     // Create + unlock the AudioContext NOW, inside the user-gesture (the Start tap),
@@ -1693,7 +1707,7 @@ Only include REAL mistakes in corrections (max 4); if they spoke well, return an
       :`<div class="atr-sec"><div class="atr-clean">Clean run — no corrections this time. 太好了!</div></div>`;
     const practice=(data&&data.practice)?`<div class="atr-practice"><span class="atr-lbl">Practise next</span>${esc(data.practice)}</div>`:'';
     rep.innerHTML=`<div class="atr-inner">
-      <div class="atr-top"><div class="atr-badge">${(window.BADGE_SVG&&window.BADGE_SVG['bdg-speech'])||''}</div>
+      <div class="atr-top"><div class="atr-badge"><div class="atr-badge-ic">${I.talk}</div></div>
         <h2>${rp?esc(rp.en):'Nice conversation!'}</h2>
         <p class="atr-meta">${userTurns} turns spoken · +${XP_FOR.aitutor||25} XP</p></div>
       ${rpBanner}${wordChips}${fixList}${practice}

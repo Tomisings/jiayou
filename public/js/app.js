@@ -50,7 +50,7 @@ function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
 
 /* ---------- state ---------- */
-const DEF={activity:{},srs:{},doneScen:{},missions:{},culture:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,wk:{k:'',xp:0},questBonus:'',badges:[],freezes:2,onboarded:false,placement:'',profile:{cname:'',country:'',about:''}};
+const DEF={activity:{},srs:{},fixes:[],doneScen:{},missions:{},culture:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,wk:{k:'',xp:0},questBonus:'',badges:[],freezes:2,onboarded:false,placement:'',profile:{cname:'',country:'',about:''}};
 let S=JSON.parse(store.getItem('jiayou2')||'null')||structuredClone(DEF);
 S.settings=Object.assign(structuredClone(DEF.settings),S.settings||{});
 const save=()=>{store.setItem('jiayou2',JSON.stringify(S));Cloud.push();};
@@ -676,11 +676,34 @@ let RV=null;
 function paintReviewHome(){ const due=dueWords();
   const sub=$('#revSub')||$('#practiceSub'); if(sub&&$('#ptReview')&&$('#ptReview').style.display!=='none') sub.textContent=`Level ${curLevel()} · ${due.length} due · ${wordsPracticed()} learning · ${WORDLEVEL().length} words`;
   const root=$('#revRoot'); if(!root)return;
+  const fixes=(S.fixes||[]);
+  const mistakesCard=fixes.length?`<div class="card pad" style="margin-top:14px;display:flex;align-items:center;gap:14px">
+    <div class="mistakes-ic">${I.target}</div>
+    <div style="flex:1"><b style="font-size:15px">Your mistakes</b><div class="note">${fixes.length} correction${fixes.length===1?'':'s'} from your AI tutor chats</div></div>
+    <button class="btn black sm" onclick="startFixes()">Review</button></div>`:'';
   root.innerHTML=`<div class="card pad center" style="padding:38px 20px">
     <div class="donut" style="width:84px;height:84px"><svg width="84" height="84"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="42" cy="42" r="34" fill="none" stroke="var(--ink)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${Math.min(1,wordsPracticed()/60)*213} 213" transform="rotate(-90 42 42)"/></svg><div class="tx" style="font-size:13px">${wordsPracticed()}</div></div>
     <h2 class="s" style="margin:4px 0 0">Review session</h2>
     <div class="note">${due.length?due.length+' words due now':'Nothing due. Learn 10 new words'}</div>
-    <button class="btn black lg" onclick="startReview()">Start · 10 cards</button></div>`; }
+    <button class="btn black lg" onclick="startReview()">Start · 10 cards</button></div>${mistakesCard}`; }
+// Review the corrections the AI tutor captured (their real mistakes).
+let FIX=null;
+function startFixes(){ const f=(S.fixes||[]).slice(); if(!f.length){toast('No mistakes to review');return;}
+  FIX={q:shuffle(f),i:0}; fixRound(); }
+function fixRound(){ if(!FIX||FIX.i>=FIX.q.length)return fixDone();
+  const c=FIX.q[FIX.i]; const root=$('#revRoot'); if(!root)return;
+  root.innerHTML=`<div class="note" style="text-align:center">${FIX.i+1} / ${FIX.q.length}</div>
+    <div class="fcstage"><div class="fcard" id="fixc" onclick="this.classList.toggle('flip')">
+      <div class="fface"><div class="fix-tag">You said</div><div class="fix-said">${esc(c.said||'(your line)')}</div><div class="note">tap to see the fix</div></div>
+      <div class="fface back"><div class="fix-tag ok">Better</div><div class="bigzh han" style="font-size:30px">${esc(c.should)}</div>
+        ${c.note?`<div class="fix-note">${esc(c.note)}</div>`:''}
+        <button class="btn ghost sm" onclick="event.stopPropagation();TTS.speak('${esc(c.should)}')">${I.spk}Hear it</button></div></div></div>
+    <div class="srs"><button class="again" onclick="fixMark(false)">Practice again</button><button class="good" onclick="fixMark(true)">Got it</button></div>`; }
+function fixMark(good){ if(good){ SFX.good(); const c=FIX.q[FIX.i]; S.fixes=(S.fixes||[]).filter(f=>f.should!==c.should); save(); }
+  else SFX.bad(); FIX.i++; fixRound(); }
+function fixDone(){ SFX.complete(); bumpActivity('review'); FIX=null; const root=$('#revRoot'); if(root)root.innerHTML=`<div class="card pad center" style="padding:38px 20px">
+    <h2 class="s">Mistakes reviewed!</h2><div class="note">Fixing your own errors is the fastest way to improve. 加油!</div>
+    <button class="btn black" onclick="paintReviewHome()">Done</button></div>`; }
 function startReview(){ go('practice'); practiceTab('review');
   const due=dueWords(); let q=due.slice(0,10);
   if(q.length<10)q=q.concat(WORDLEVEL().filter(w=>!S.srs[w.w]).slice(0,10-q.length).map(w=>w.w));
@@ -1111,6 +1134,7 @@ const Hist={ KEY:'jy_ait_sessions', MEM:'jy_ait_memory',
 const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:false, talkMode:'free', lessonId:null, cultureCtx:'', cultureVocab:null, _pendingCulture:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
   TOPICS:[['free','Free chat'],['greet','Greetings'],['family','Family'],['food','Food & drink'],['shop','Shopping'],['way','Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
+    { const rep=$('#atReport'); if(rep)rep.hidden=true; }
     this.ptt = S.settings.ptt!==false; // default push-to-talk
     this._wire(); this.closeHistory(); this._showChooser(true); this._color('idle');
     $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; this._setBadge(null); this._startWave(); this._renderHistory();
@@ -1131,7 +1155,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
       if(signedIn){ this._showChooser(false); $('#atNote').innerHTML='文化 · '+esc(t.en); setTimeout(()=>this.start(),250); }
     } else { this.cultureCtx=''; this.cultureVocab=null; } },
   _wire(){ if(this._wired)return; this._wired=true;
-    $('#atBack').onclick=()=>this.close(); $('#atEnd').onclick=()=>this.close();
+    $('#atBack').onclick=()=>this.endWithReport(); $('#atEnd').onclick=()=>this.endWithReport();
     $('#atCapToggle').onclick=()=>$('#v-aitalk').classList.toggle('nocaps');
     $('#atInterrupt').onclick=()=>this.interrupt();
     $('#atStart').onclick=()=>this.start();
@@ -1492,7 +1516,67 @@ HOW TO RUN IT:
     try{speechSynthesis.cancel();}catch(e){} this.speaking=false; this.empties=0; this.listen(); },
   _halt(){ this.listening=false; this.speaking=false; this.busy=false; try{speechSynthesis.cancel();}catch(e){}
     if(this.mode==='live'){ try{this._teardownAudio();}catch(e){} } },
-  close(){ this._flushUsage(); this._persist(); this.ended=true; this.mode=null; this._halt(); cancelAnimationFrame(this.raf); this.raf=null; if(typeof go==='function')go('home'); },
+  close(){ this._flushUsage(); this._persist(); this.ended=true; this.mode=null; this._halt(); cancelAnimationFrame(this.raf); this.raf=null;
+    const rep=$('#atReport'); if(rep)rep.hidden=true; if(typeof go==='function')go('home'); },
+  // End the conversation and show a learning report card (words used, corrections,
+  // what to practice next) instead of just dropping the user back home.
+  async endWithReport(){
+    const log=(this._log||[]).slice();
+    if(this.mode!=='live' || log.length<2){ this.close(); return; }
+    // Stop the live session + audio, but stay on the AI screen to show the card.
+    this._flushUsage();
+    Hist.add({t:Date.now(),topic:this.topic,level:this.level,turns:log}); this._summarize(log);
+    Track.ev('ai_tutor_end',{turns:log.length,topic:this.topic,level:this.level});
+    bumpActivity('aitutor');
+    this._log=[]; this.ended=true; this.mode=null; this._halt(); cancelAnimationFrame(this.raf); this.raf=null;
+    const rep=$('#atReport'); if(!rep){ go('home'); return; }
+    rep.hidden=false;
+    rep.innerHTML=`<div class="atr-inner"><div class="atr-loading"><div class="atr-spin"></div><p>Reviewing your conversation…</p></div></div>`;
+    let data=null; try{ data=await this._analyze(log); }catch(e){ data=null; }
+    this._renderReport(data, log);
+  },
+  async _analyze(log){
+    const text=log.map(x=>x.r==='u'?('Learner: '+x.t):('Tutor: '+(x.zh||'')+(x.en?(' ('+x.en+')'):''))).join('\n').slice(0,3000);
+    const sys=`You are a Mandarin tutor reviewing a short HSK 1-2 practice conversation. The "Learner" lines are the student (a beginner). Analyse ONLY the learner's Mandarin. Reply with ONLY compact JSON, no markdown:
+{"words":["汉字 the learner USED correctly, max 8"],
+ "corrections":[{"said":"what the learner said wrong (their words)","should":"the corrected Mandarin","note":"one short English reason (e.g. word order, wrong measure word, tone)"}],
+ "practice":"one short, specific, encouraging English tip on what to practise next"}
+Only include REAL mistakes in corrections (max 4); if they spoke well, return an empty corrections array. Keep everything short.`;
+    const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,contents:[{role:'user',parts:[{text}]}]})});
+    if(!r.ok) throw new Error('analyze'); const j=await r.json();
+    let raw=(j.text||'').trim().replace(/^```json?/i,'').replace(/```$/,'').trim();
+    return JSON.parse(raw);
+  },
+  _renderReport(data, log){ const rep=$('#atReport'); if(!rep)return;
+    const userTurns=log.filter(x=>x.r==='u').length;
+    const words=(data&&Array.isArray(data.words))?data.words.filter(w=>this._hasHan(w)).slice(0,8):[];
+    const fixes=(data&&Array.isArray(data.corrections))?data.corrections.filter(c=>c&&c.should).slice(0,4):[];
+    this._lastFixes=fixes;
+    const wordChips=words.length?`<div class="atr-sec"><div class="atr-lbl">Words you used</div>
+      <div class="atr-chips">${words.map(w=>`<button class="atr-chip han" onclick="TTS.speak('${esc(w)}')">${esc(w)}</button>`).join('')}</div></div>`:'';
+    const fixList=fixes.length?`<div class="atr-sec"><div class="atr-lbl">Corrections (${fixes.length})</div>
+      ${fixes.map(c=>`<div class="atr-fix">
+        <div class="atr-fix-said">${esc(c.said||'')}</div>
+        <div class="atr-fix-should han" onclick="TTS.speak('${esc(c.should)}')">${esc(c.should)} ${I.spk}</div>
+        ${c.note?`<div class="atr-fix-note">${esc(c.note)}</div>`:''}</div>`).join('')}
+      <button class="btn black sm atr-addfix" onclick="AITalk.addFixes()">Add these to my review deck</button></div>`
+      :`<div class="atr-sec"><div class="atr-clean">Clean run — no corrections this time. 太好了!</div></div>`;
+    const practice=(data&&data.practice)?`<div class="atr-practice"><span class="atr-lbl">Practise next</span>${esc(data.practice)}</div>`:'';
+    rep.innerHTML=`<div class="atr-inner">
+      <div class="atr-top"><div class="atr-badge">${(window.BADGE_SVG&&window.BADGE_SVG['bdg-speech'])||''}</div>
+        <h2>Nice conversation!</h2>
+        <p class="atr-meta">${userTurns} turns spoken · +${XP_FOR.aitutor||25} XP</p></div>
+      ${wordChips}${fixList}${practice}
+      <button class="btn black lg atr-done" onclick="AITalk.close()">Done</button>
+    </div>`;
+  },
+  addFixes(){ const fixes=this._lastFixes||[]; if(!fixes.length)return;
+    S.fixes=S.fixes||[]; let added=0;
+    fixes.forEach(c=>{ if(!c||!c.should)return;
+      if(!S.fixes.some(f=>f.should===c.should)){ S.fixes.unshift({said:c.said||'',should:c.should,note:c.note||'',t:Date.now()}); added++; } });
+    S.fixes=S.fixes.slice(0,60); save();
+    const btn=$('.atr-addfix'); if(btn){ btn.textContent='Added to your review deck'; btn.disabled=true; }
+    toast('Added '+added+' to your review deck'); Track.ev('fixes_added',{n:added}); },
   // ---- on-device history + rolling memory ----
   _persist(){ const log=this._log||[]; this._log=[]; if(log.length<2)return;
     Hist.add({t:Date.now(),topic:this.topic,level:this.level,turns:log}); this._summarize(log);

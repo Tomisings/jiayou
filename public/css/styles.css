@@ -639,6 +639,40 @@ nav.mobnav{display:none}
 .at-typerow button{border:0;border-radius:12px;background:#fff;color:#0b0d10;font-weight:700;padding:0 18px;cursor:pointer}
 @media(max-width:520px){.at-ai{font-size:21px}.siri-orb{width:164px;height:164px}}
 
+/* ---- AI Tutor session report card ---- */
+.at-report{position:absolute;inset:0;z-index:6;background:#0b0d10;overflow-y:auto;-webkit-overflow-scrolling:touch;color:#fff}
+.at-report[hidden]{display:none}
+.atr-inner{max-width:520px;margin:0 auto;padding:30px 22px 40px}
+.atr-loading{display:flex;flex-direction:column;align-items:center;gap:16px;padding:80px 0;color:#aeb6c2}
+.atr-spin{width:34px;height:34px;border-radius:50%;border:3px solid rgba(255,255,255,.15);border-top-color:#6aa8ff;animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.atr-top{text-align:center;margin-bottom:8px}
+.atr-badge{width:76px;height:76px;margin:0 auto 8px}.atr-badge svg{width:100%;height:100%}
+.atr-top h2{font-size:23px;font-weight:800;margin:0}
+.atr-meta{color:#9aa3b2;font-size:13.5px;margin:5px 0 0}
+.atr-sec{margin-top:24px}
+.atr-lbl{font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#7f8896;margin-bottom:11px}
+.atr-chips{display:flex;flex-wrap:wrap;gap:8px}
+.atr-chip{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#fff;border-radius:10px;padding:9px 13px;font-size:18px;font-weight:700;cursor:pointer;transition:.14s}
+.atr-chip:hover{background:rgba(255,255,255,.16)}
+.atr-fix{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1);border-left:3px solid #e0584c;border-radius:12px;padding:13px 15px;margin-bottom:10px}
+.atr-fix-said{color:#f0a0a0;font-size:14px;text-decoration:line-through;opacity:.85}
+.atr-fix-should{color:#7fe3a8;font-size:19px;font-weight:700;margin-top:5px;cursor:pointer;display:flex;align-items:center;gap:7px}
+.atr-fix-should svg{width:16px;height:16px;stroke-width:1.8}
+.atr-fix-note{color:#aeb6c2;font-size:12.5px;margin-top:5px;line-height:1.5}
+.atr-addfix{margin-top:6px}
+.atr-clean{text-align:center;color:#7fe3a8;font-size:15px;font-weight:600;padding:8px 0}
+.atr-practice{background:rgba(106,168,255,.1);border:1px solid rgba(106,168,255,.25);border-radius:12px;padding:14px 16px;margin-top:22px;font-size:14px;line-height:1.55;color:#dbe5f2}
+.atr-practice .atr-lbl{color:#6aa8ff;display:block;margin-bottom:5px}
+.atr-done{margin-top:26px;width:100%}
+/* mistakes review (flashcards) */
+.mistakes-ic{width:42px;height:42px;border-radius:11px;background:var(--bad-soft);color:var(--bad);display:flex;align-items:center;justify-content:center;flex:none}
+.mistakes-ic svg{width:22px;height:22px}
+.fix-tag{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut2)}
+.fix-tag.ok{color:var(--ok)}
+.fix-said{font-size:21px;font-weight:700;margin:10px 0;color:var(--ink)}
+.fix-note{font-size:13px;color:var(--mut);margin:10px 0;line-height:1.5;max-width:38ch}
+
 /* ============================================================
    AUTH popup
    ============================================================ */

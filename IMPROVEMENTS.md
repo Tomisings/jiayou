@@ -25,7 +25,7 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 - [ ] C2. Lessons: **grammar notes** + **end-of-lesson check** before unlocking next
 - [x] C3. Essentials: interactive **Time / Money / Measure** trainers + quiz per toolkit
 - [x] C4. Culture: short **quiz per topic**, award seal only on pass
-- [ ] C5. Practice: surface **weak words**; add **typing/recall** mode (not just flip)
+- [x] C5. Practice: surface **weak words**; add **typing/recall** mode (not just flip)
 - [x] C6. Dictionary: **example sentences** + **save to my deck**
 - [ ] C7. Promote **Writing** (more discoverable)
 

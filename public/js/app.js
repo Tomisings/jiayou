@@ -749,7 +749,10 @@ function paintReviewHome(){ const due=dueWords();
     <div class="donut" style="width:84px;height:84px"><svg width="84" height="84"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="42" cy="42" r="34" fill="none" stroke="var(--ink)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${Math.min(1,wordsPracticed()/60)*213} 213" transform="rotate(-90 42 42)"/></svg><div class="tx" style="font-size:13px">${wordsPracticed()}</div></div>
     <h2 class="s" style="margin:4px 0 0">Review session</h2>
     <div class="note">${due.length?due.length+' words due now':'Nothing due. Learn 10 new words'}</div>
-    <button class="btn black lg" onclick="startReview()">Start · 10 cards</button></div>${mistakesCard}`; }
+    <div style="display:flex;gap:9px;justify-content:center;flex-wrap:wrap;margin-top:6px">
+      <button class="btn black" onclick="startReview('rec')">Recognise →</button>
+      <button class="btn ghost" onclick="startReview('recall')">Recall (harder)</button></div>
+    <div class="note" style="margin-top:8px;font-size:12px">Recognise: see the character. Recall: see the meaning, remember the character.</div></div>${mistakesCard}`; }
 // Review the corrections the AI tutor captured (their real mistakes).
 let FIX=null;
 function startFixes(){ const f=(S.fixes||[]).slice(); if(!f.length){toast('No mistakes to review');return;}
@@ -768,19 +771,27 @@ function fixMark(good){ if(good){ SFX.good(); const c=FIX.q[FIX.i]; S.fixes=(S.f
 function fixDone(){ SFX.complete(); bumpActivity('review'); FIX=null; const root=$('#revRoot'); if(root)root.innerHTML=`<div class="card pad center" style="padding:38px 20px">
     <h2 class="s">Mistakes reviewed!</h2><div class="note">Fixing your own errors is the fastest way to improve. 加油!</div>
     <button class="btn black" onclick="paintReviewHome()">Done</button></div>`; }
-function startReview(){ go('practice'); practiceTab('review');
-  const due=dueWords(); let q=due.slice(0,10);
+// Weak words = due, with the lowest SRS box (most-failed) first.
+function weakFirst(words){ return words.slice().sort((a,b)=>((S.srs[a]||{box:0}).box)-((S.srs[b]||{box:0}).box)); }
+function startReview(mode){ go('practice'); practiceTab('review');
+  const due=weakFirst(dueWords()); let q=due.slice(0,10);
   if(q.length<10)q=q.concat(WORDLEVEL().filter(w=>!S.srs[w.w]).slice(0,10-q.length).map(w=>w.w));
-  if(!q.length){toast('All caught up 🎉');return;}
-  RV={q,i:0,good:0}; rvRound(); }
+  if(!q.length){toast('All caught up!');return;}
+  RV={q,i:0,good:0,mode:(mode==='recall'?'recall':'rec')}; rvRound(); }
 function rvRound(){ if(RV.i>=RV.q.length)return rvDone();
   const zh=RV.q[RV.i],w=ALLWORDS.find(x=>x.w===zh)||{w:zh,p:'',m:''};
-  $('#revRoot').innerHTML=`<div class="note" style="text-align:center">${RV.i+1} / ${RV.q.length}</div>
+  const recall=RV.mode==='recall';
+  // Recall: show meaning first, learner recalls the character. Recognise: show character first.
+  const front=recall
+    ? `<div class="fface"><div class="ben" style="font-size:20px;color:var(--ink)">${esc(w.m)}</div><div class="note">what's the character? tap to flip</div></div>`
+    : `<div class="fface"><div class="bigzh">${esc(w.w)}</div><div class="fc-hint">${esc(w.p)}</div><div class="note">tap to flip</div>
+        <button class="btn ghost sm" onclick="event.stopPropagation();TTS.speak('${esc(w.w)}')">Hear it</button></div>`;
+  $('#revRoot').innerHTML=`<div class="note" style="text-align:center">${RV.i+1} / ${RV.q.length} · ${recall?'Recall':'Recognise'}</div>
     <div class="fcstage"><div class="fcard" id="fc" onclick="this.classList.toggle('flip');SFX.flip()">
-      <div class="fface"><div class="bigzh">${esc(w.w)}</div><div class="fc-hint">${esc(w.p)}</div><div class="note">tap to flip</div>
-        <button class="btn ghost sm" onclick="event.stopPropagation();TTS.speak('${esc(w.w)}')">Hear it</button></div>
+      ${front}
       <div class="fface back"><div class="bigzh" style="font-size:38px">${esc(w.w)}</div>
-        <div class="bpy">${esc(w.p)}</div><div class="ben">${esc(w.m)}</div></div></div></div>
+        <div class="bpy">${esc(w.p)}</div><div class="ben">${esc(w.m)}</div>
+        <button class="btn ghost sm" onclick="event.stopPropagation();TTS.speak('${esc(w.w)}')">${I.spk}Hear it</button></div></div></div>
     <div class="srs"><button class="again" onclick="rvMark(false)">Again</button><button class="good" onclick="rvMark(true)">Got it</button></div>`; }
 function rvMark(g){ if(g)SFX.good();else SFX.bad(); srsTouch(RV.q[RV.i],g); if(g)RV.good++; RV.i++; rvRound(); }
 function rvDone(){ SFX.complete(); bumpActivity('review');
@@ -788,7 +799,7 @@ function rvDone(){ SFX.complete(); bumpActivity('review');
     <div class="donut" style="width:84px;height:84px"><svg width="84" height="84"><circle cx="42" cy="42" r="34" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="42" cy="42" r="34" fill="none" stroke="var(--ok)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${213*RV.good/RV.q.length} 213" transform="rotate(-90 42 42)"/></svg><div class="tx" style="font-size:15px">${RV.good}/${RV.q.length}</div></div>
     <h2 class="s" style="margin:4px 0 0">Review complete</h2>
     <div class="note">Counts toward today's goal.</div>
-    <div style="display:flex;gap:9px"><button class="btn black" onclick="startReview()">10 more</button><button class="btn ghost" onclick="go(RET)">Done</button></div></div>`; }
+    <div style="display:flex;gap:9px"><button class="btn black" onclick="startReview('${RV.mode}')">10 more</button><button class="btn ghost" onclick="paintReviewHome()">Done</button></div></div>`; }
 
 /* ---------- writing ---------- */
 // Stroke-matching leniency for the quizzes. HanziWriter default is 1.0 (strict —

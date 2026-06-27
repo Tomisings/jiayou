@@ -37,7 +37,7 @@
     <div class="topbar">
       <span class="tb-note" id="tbNote"><b>0</b>&nbsp;day streak <span class="dotsep"></span> Level 1</span>
       <div class="sp"></div>
-      <button class="iconbtn" id="themeBtn" title="Toggle theme"></button>
+      <button class="iconbtn" id="themeBtn" title="Toggle theme" aria-label="Toggle dark mode"></button>
       <button class="btn black" id="tbAuth" onclick="authClick()" style="display:none">Sign in</button>
       <div class="tb-av" id="tbAv" onclick="go('profile')" style="display:none">🙂</div>
     </div>
@@ -48,7 +48,7 @@
         <div class="wm">JiaYou</div>
       </div>
       <div class="sp"></div>
-      <button class="iconbtn" id="themeBtnM" title="Toggle theme"></button>
+      <button class="iconbtn" id="themeBtnM" title="Toggle theme" aria-label="Toggle dark mode"></button>
       <button class="btn black sm" id="tbAuthM" onclick="authClick()">Sign in</button>
       <div class="tb-av" id="tbAvM" onclick="go('profile')"></div>
     </div>
@@ -378,7 +378,7 @@
     <div class="auth-foot">We’ll never post or share anything.</div>
   </div>
 </div>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/data.js"></script>
 <script src="js/config.js"></script>

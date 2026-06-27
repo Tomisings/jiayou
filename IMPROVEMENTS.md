@@ -30,8 +30,8 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 - [x] C7. Promote **Writing** (more discoverable)
 
 ## Phase D — Production hardening
-- [ ] D1. **Empty / loading / error states** across lists
-- [ ] D2. **Accessibility** pass (ARIA labels, focus, contrast, keyboard)
+- [x] D1. **Empty / loading / error states** across lists
+- [x] D2. **Accessibility** pass (ARIA labels, focus, contrast, keyboard)
 - [x] D3. **PWA** — manifest + service worker (installable, basic offline shell)
 - [ ] D4. Performance check (CDN/script audit)
 - [ ] D5. (Later/backend) Reminders/notifications · i18n · automated tests · free handwriting

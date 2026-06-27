@@ -696,6 +696,7 @@ async function dictPaint(q){
   
   const render=(isLoading)=>{
     meta.textContent=rows.length?`${rows.length} result${rows.length>1?'s':''}${isLoading?' · searching...':''}`:(isLoading?'Searching...':'No results found');
+    if(!rows.length){ res.innerHTML=isLoading?'<div class="empty">Searching…</div>':`<div class="empty">No matches for "${esc(q)}". Try a different spelling, 汉字 or English word.</div>`; return; }
     res.innerHTML=rows.map(r=>{const saved=!!(S.srs&&S.srs[r.z]); return `<div class="dict-r"><span class="z" onclick="TTS.speak('${esc(r.z)}')">${esc(r.z)}</span><span class="p">${esc(r.p||'')}</span><span class="e">${esc(r.e||'')}</span><button class="dict-save${saved?' on':''}" title="Save to review" onclick="event.stopPropagation();saveDictWord('${esc(r.z)}',this)">${saved?I.check:I.plus}</button><span class="spk-btn" style="width:26px;height:26px" onclick="TTS.speak('${esc(r.z)}')">${I.spk}</span></div>`;}).join('');
   };
   

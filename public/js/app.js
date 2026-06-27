@@ -244,14 +244,14 @@ function paintSmartNext(){ const el=$('#smartNext'); if(!el)return;
   const due=dueWords().length, fixes=(S.fixes||[]).length, nxt=nextLesson();
   const nextLessonOpen=nxt&&isLessonUnlocked(nxt)&&!S.doneScen[nxt.id];
   let c=null;
-  if(due>=5) c={ic:'cards',t:`Review ${due} due word${due===1?'':'s'}`,s:'Spaced review keeps them in long-term memory',go:"startReview()"};
+  if(due>=5) c={ic:'cards',t:`Review ${due} due word${due===1?'':'s'}`,s:'These are ready for a refresh',go:"startReview()"};
   else if(nextLessonOpen) c={ic:'book',t:`Continue Lesson ${nxt.lesson}`,s:esc(nxt.title.en),go:`openScen('${nxt.id}')`};
-  else if(fixes>=1) c={ic:'target',t:`Fix ${fixes} past mistake${fixes===1?'':'s'}`,s:'Corrections from your AI tutor chats',go:"go('practice');practiceTab('review')"};
+  else if(fixes>=1) c={ic:'target',t:`Fix ${fixes} mistake${fixes===1?'':'s'} from your tutor`,s:'Turn errors into knowledge',go:"go('practice');practiceTab('review')"};
   else if(due>=1) c={ic:'cards',t:`Review ${due} word${due===1?'':'s'}`,s:'A quick refresh',go:"startReview()"};
   else c={ic:'talk',t:'Talk with your AI tutor',s:'5 minutes of speaking beats an hour of tapping',go:"go('aitalk')"};
   el.innerHTML=`<button class="smartnext" onclick="${c.go}">
     <span class="sn-ic">${I[c.ic]||I.target}</span>
-    <span class="sn-tx"><span class="sn-eyebrow">Recommended for you</span><b>${c.t}</b><small>${c.s}</small></span>
+    <span class="sn-tx"><b>${c.t}</b><small>${c.s}</small></span>
     <span class="sn-go">${I.arrow}</span></button>`; }
 function paintHome(){
   const h=new Date().getHours(); const nm=S.name?`, ${S.name.split(' ')[0]}`:'';

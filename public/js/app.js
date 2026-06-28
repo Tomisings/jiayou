@@ -690,7 +690,7 @@ function dictRow(r){ const saved=!!(S.srs&&S.srs[r.z]);
   return `<div class="dict-r"><span class="z" onclick="TTS.speak('${esc(r.z)}')">${esc(r.z)}</span><span class="p">${esc(r.p||'')}</span><span class="e">${esc(r.e||'')}</span><button class="dict-save${saved?' on':''}" title="Save to review" onclick="event.stopPropagation();saveDictWord('${esc(r.z)}',this)">${saved?I.check:I.plus}</button><span class="spk-btn" style="width:26px;height:26px" onclick="TTS.speak('${esc(r.z)}')">${I.spk}</span></div>`; }
 async function dictPaint(q){
   q=(q||'').trim(); const res=$('#dictRes'),meta=$('#dictMeta');
-  if(!q){ res.innerHTML=''; meta.innerHTML='Search 124,000+ words from CC-CEDICT — type 汉字, pinyin or English.'; return; }
+  if(!q){ res.innerHTML=''; meta.innerHTML='Search 124,000+ words from CC-CEDICT. Type 汉字, pinyin or English.'; return; }
   lastDictQuery=q;
   if(!Cloud.sb){ meta.textContent=''; res.innerHTML='<div class="empty">Dictionary is unavailable right now.</div>'; return; }
   meta.textContent='Searching…'; res.innerHTML='<div class="empty">Searching…</div>';
@@ -1001,7 +1001,7 @@ const Culture={ topic:null,
   zodiac(){ const y=parseInt($('#zodYear').value,10); if(!y||y<1900||y>2100){toast('Enter a year like 1998');return;}
     const z=ZODIAC[((y-4)%12+12)%12]; $('#zodAnimal').textContent=z.a;
     $('#zodName').innerHTML=`${z.n} <span class="han">${z.a}</span><span class="py">${z.py}</span>`;
-    $('#zodTraits').innerHTML=`<b>我属${z.a}</b> — Wǒ shǔ ${z.py}. ${esc(z.t)}`;
+    $('#zodTraits').innerHTML=`<b>我属${z.a}</b> · Wǒ shǔ ${z.py}. ${esc(z.t)}`;
     $('#zodRes').classList.add('on'); TTS.speak('我属'+z.a); },
   talk(id){ const t=(window.CULTURE_TOPICS||[]).find(x=>x.id===id); if(!t)return;
     if(!Cloud.user){ openAuth(); return; }
@@ -1207,12 +1207,12 @@ function resetProgress(){ if(!confirm('Reset ALL progress on this device? This c
   toast('Progress reset'); paintProfile(); paintHome(); paintLessons(); go('home'); }
 async function deleteAccount(){ if(!Cloud.user){toast('Not signed in');return;}
   if(!confirm('Permanently delete your account and all saved data? This cannot be undone.'))return;
-  try{ if(Cloud.sb){ await Cloud.sb.from('progress').delete().eq('user_id',Cloud.user.id);
+  try{ if(Cloud.sb){ await Cloud.sb.from('progress').delete().eq('user_id', Cloud.user.id);
     try{ await Cloud.sb.from('leaderboard').delete().eq('user_id',Cloud.user.id); }catch(e){}
     try{ await Cloud.sb.from('profiles').delete().eq('id',Cloud.user.id); }catch(e){} }
     S=structuredClone(DEF); try{store.removeItem('jiayou2');}catch(e){}
     await Cloud.out(); toast('Account data deleted'); go('home');
-  }catch(e){ toast('Could not delete — email support'); } }
+  }catch(e){ toast('Could not delete. Please email support'); } }
 const FAQ=[
   ['How do I use the AI Tutor?','Tap AI Tutor, pick Free talk or Lessons, then Start. Hold or tap the mic to speak. Stuck? Tap Hint for suggested replies. When you finish, you get a report card of words used and corrections.'],
   ['What do the corrections become?','Every correction the tutor makes can be added to your review deck (Practice → Word Review → Your mistakes), so you drill your own real errors.'],
@@ -1306,7 +1306,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; this._setBadge(null); this._startWave(); this._renderHistory();
     const signedIn=!!Cloud.user;
     if(signedIn){
-      $('#atNote').innerHTML='Free voice tutor: 10 minutes a day. Just talk — it listens and replies.';
+      $('#atNote').innerHTML='Free voice tutor: 10 minutes a day. Just talk, it listens and replies.';
       const st=$('#atStart'); if(st){st.disabled=false;st.style.opacity='';st.style.display='';}
       const gb=$('#atGuestBanner'); if(gb)gb.style.display='none';
     } else {
@@ -1679,7 +1679,7 @@ HOW TO RUN IT:
     askTutor(this.sys,this.hist).then(out=>{ if(this.ended)return;
       if(out){ this.hist.push({role:'model',parts:[{text:out}]}); this.aiSay(this._parse(out)); }
       else { this.busy=false; this._color('idle');
-        $('#atAi').innerHTML='<span class="ai-zh">连接失败</span><span class="ai-en">AI tutor is unavailable right now — please try again in a moment.</span>'; } }); },
+        $('#atAi').innerHTML='<span class="ai-zh">连接失败</span><span class="ai-en">AI tutor is unavailable right now. Please try again in a moment.</span>'; } }); },
   toggleMute(){ this.muted=!this.muted; $('#atMic').classList.toggle('muted',this.muted);
     if(this.mode==='live'){ $('#atStatus').textContent=this.muted?'Mic muted':({speaking:'Speaking',listening:'Listening'}[this.state]||''); return; }
     // fallback engine

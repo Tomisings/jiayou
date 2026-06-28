@@ -686,47 +686,28 @@ function pyMarks(s){ const M={a:'āáǎà',e:'ēéěè',i:'īíǐì',o:'ōóǒò
     const iu=b.lastIndexOf('iu'); if(iu>=0) return b.slice(0,iu+1)+M.u[n-1]+b.slice(iu+2);
     for(const v of ['i','u','ü']) if(b.includes(v)) return b.replace(v,M[v][n-1]);
     return b; }).join(' '); }
+function dictRow(r){ const saved=!!(S.srs&&S.srs[r.z]);
+  return `<div class="dict-r"><span class="z" onclick="TTS.speak('${esc(r.z)}')">${esc(r.z)}</span><span class="p">${esc(r.p||'')}</span><span class="e">${esc(r.e||'')}</span><button class="dict-save${saved?' on':''}" title="Save to review" onclick="event.stopPropagation();saveDictWord('${esc(r.z)}',this)">${saved?I.check:I.plus}</button><span class="spk-btn" style="width:26px;height:26px" onclick="TTS.speak('${esc(r.z)}')">${I.spk}</span></div>`; }
 async function dictPaint(q){
   q=(q||'').trim(); const res=$('#dictRes'),meta=$('#dictMeta');
-  if(!q){ res.innerHTML=''; meta.innerHTML=`Searching the built-in ${ALLWORDS.length}-word course list + database CC-CEDICT.`; return; }
+  if(!q){ res.innerHTML=''; meta.innerHTML='Search 124,000+ words from CC-CEDICT — type 汉字, pinyin or English.'; return; }
   lastDictQuery=q;
-  const ql=q.toLowerCase();
-  let rows=ALLWORDS.filter(w=>w.w.includes(q)||(w.p||'').toLowerCase().replace(/[āáǎà]/g,'a').replace(/[ēéěè]/g,'e').replace(/[īíǐì]/g,'i').replace(/[ōóǒò]/g,'o').replace(/[ūúǔù]/g,'u').includes(ql)||(w.m||'').toLowerCase().includes(ql))
-    .slice(0,8).map(w=>({z:w.w,p:w.p,e:w.m,local:true}));
-  
-  const render=(isLoading)=>{
-    meta.textContent=rows.length?`${rows.length} result${rows.length>1?'s':''}${isLoading?' · searching...':''}`:(isLoading?'Searching...':'No results found');
-    if(!rows.length){ res.innerHTML=isLoading?'<div class="empty">Searching…</div>':`<div class="empty">No matches for "${esc(q)}". Try a different spelling, 汉字 or English word.</div>`; return; }
-    res.innerHTML=rows.map(r=>{const saved=!!(S.srs&&S.srs[r.z]); return `<div class="dict-r"><span class="z" onclick="TTS.speak('${esc(r.z)}')">${esc(r.z)}</span><span class="p">${esc(r.p||'')}</span><span class="e">${esc(r.e||'')}</span><button class="dict-save${saved?' on':''}" title="Save to review" onclick="event.stopPropagation();saveDictWord('${esc(r.z)}',this)">${saved?I.check:I.plus}</button><span class="spk-btn" style="width:26px;height:26px" onclick="TTS.speak('${esc(r.z)}')">${I.spk}</span></div>`;}).join('');
-  };
-  
-  render(Cloud.sb?true:false);
-  if(!Cloud.sb)return;
-  
+  if(!Cloud.sb){ meta.textContent=''; res.innerHTML='<div class="empty">Dictionary is unavailable right now.</div>'; return; }
+  meta.textContent='Searching…'; res.innerHTML='<div class="empty">Searching…</div>';
   clearTimeout(dictSearchTimeout);
   dictSearchTimeout=setTimeout(async()=>{
     try{
       if(lastDictQuery!==q)return;
-      const {data,error}=await Cloud.sb.rpc('search_dictionary', {
-        query_text: q,
-        max_results: 30
-      });
+      const {data,error}=await Cloud.sb.rpc('search_dictionary',{query_text:q,max_results:30});
       if(error)throw error;
-      if(lastDictQuery!==q)return;
-      const seen=new Set(rows.map(r=>r.z));
-      if(data){
-        for(const e of data){
-          if(rows.length>=30)break;
-          if(seen.has(e.simplified))continue;
-          seen.add(e.simplified);
-          rows.push({z:e.simplified,p:pyMarks(e.pinyin),e:e.english});
-        }
-      }
-      render(false);
-    }catch(err){
-      console.error(err);
-      if(lastDictQuery===q)meta.textContent=rows.length?`${rows.length} result${rows.length>1?'s':''} (error loading full dict)`:'Error searching dictionary';
-    }
+      if(lastDictQuery!==q)return;               // a newer keystroke superseded this one
+      // De-duplicate by 汉字 (CC-CEDICT often has several entries per word).
+      const seen=new Set(), rows=[];
+      for(const e of (data||[])){ if(seen.has(e.simplified))continue; seen.add(e.simplified);
+        rows.push({z:e.simplified,p:pyMarks(e.pinyin),e:e.english}); }
+      meta.textContent=rows.length?`${rows.length} result${rows.length>1?'s':''}`:'No results found';
+      res.innerHTML=rows.length?rows.map(dictRow).join(''):`<div class="empty">No matches for "${esc(q)}". Try a different spelling, 汉字 or English word.</div>`;
+    }catch(err){ if(lastDictQuery===q){ meta.textContent=''; res.innerHTML='<div class="empty">Could not search the dictionary. Check your connection and try again.</div>'; } }
   },150);
 }
 document.addEventListener('input',e=>{ if(e.target.id==='dictIn') dictPaint(e.target.value); });

@@ -1742,7 +1742,7 @@ Only include REAL mistakes in corrections (max 4); if they spoke well, return an
         <div class="atr-fix-should han" onclick="TTS.speak('${esc(c.should)}')">${esc(c.should)} ${I.spk}</div>
         ${c.note?`<div class="atr-fix-note">${esc(c.note)}</div>`:''}</div>`).join('')}
       <button class="btn black sm atr-addfix" onclick="AITalk.addFixes()">Add these to my review deck</button></div>`
-      :`<div class="atr-sec"><div class="atr-clean">Clean run — no corrections this time. 太好了!</div></div>`;
+      :`<div class="atr-sec"><div class="atr-clean">Clean run! No corrections this time. 太好了!</div></div>`;
     const practice=(data&&data.practice)?`<div class="atr-practice"><span class="atr-lbl">Practise next</span>${esc(data.practice)}</div>`:'';
     rep.innerHTML=`<div class="atr-inner">
       <div class="atr-top"><div class="atr-badge"><div class="atr-badge-ic">${I.talk}</div></div>

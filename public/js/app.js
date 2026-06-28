@@ -1735,10 +1735,10 @@ HOW TO RUN IT:
  "corrections":[{"said":"what the learner said wrong (their words)","should":"the corrected Mandarin","note":"one short English reason (e.g. word order, wrong measure word, tone)"}],
  "practice":"one short, specific, encouraging English tip on what to practise next"${rp?',\n "passed": true or false':''}}
 Only include REAL mistakes in corrections (max 4); if they spoke well, return an empty corrections array. Keep everything short.${goalLine}`;
-    const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,contents:[{role:'user',parts:[{text}]}]})});
+    const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,maxTokens:900,contents:[{role:'user',parts:[{text}]}]})});
     if(!r.ok) throw new Error('analyze'); const j=await r.json();
-    let raw=(j.text||'').trim().replace(/^```json?/i,'').replace(/```$/,'').trim();
-    return JSON.parse(raw);
+    const m=(j.text||'').match(/\{[\s\S]*\}/); if(!m) throw new Error('parse');
+    return JSON.parse(m[0]);
   },
   _renderReport(data, log, rp){ const rep=$('#atReport'); if(!rep)return;
     const userTurns=log.filter(x=>x.r==='u').length;
@@ -1789,8 +1789,8 @@ Only include REAL mistakes in corrections (max 4); if they spoke well, return an
     try{
       const recent=(this._log||[]).slice(-6).map(x=>x.r==='u'?('Learner: '+x.t):('Tutor: '+(x.zh||''))).join('\n');
       const sys=`Help an HSK ${this.level===1?'1':'1-2'} beginner who is stuck in a Mandarin conversation. Suggest 3 SHORT, natural things THEY (the learner) could say next, in simple HSK ${this.level===1?'1':'1-2'} Chinese. Reply ONLY compact JSON: [{"zh":"汉字","py":"pinyin","en":"english"}]`;
-      const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,contents:[{role:'user',parts:[{text:recent||'(the tutor just greeted them)'}]}]})});
-      if(r.ok){ const j=await r.json(); let raw=(j.text||'').trim().replace(/^```json?/i,'').replace(/```$/,'').trim(); try{const p=JSON.parse(raw); if(Array.isArray(p))arr=p.filter(s=>s&&s.zh);}catch(_){} }
+      const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,maxTokens:700,contents:[{role:'user',parts:[{text:recent||'(the tutor just greeted them)'}]}]})});
+      if(r.ok){ const j=await r.json(); const mm=(j.text||'').match(/\[[\s\S]*\]/); if(mm){ try{const p=JSON.parse(mm[0]); if(Array.isArray(p))arr=p.filter(s=>s&&s.zh);}catch(_){} } }
     }catch(e){}
     // Always show SOMETHING — fall back to universal "stuck" phrases if the AI call failed.
     if(!arr.length) arr=this._suggFallback;

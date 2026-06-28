@@ -17,8 +17,10 @@ export async function POST(req: NextRequest) {
 
   let body: any;
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'bad request' }, { status: 400 }); }
-  const { system, contents } = body || {};
+  const { system, contents, maxTokens } = body || {};
   if (!Array.isArray(contents)) return NextResponse.json({ error: 'bad request' }, { status: 400 });
+  // Cap output. Callers that need JSON (suggestions, grading) pass a bigger maxTokens.
+  const outTokens = Math.min(2048, Math.max(64, Number(maxTokens) || 220));
 
   for (const m of MODELS) {
     const r = await fetch(
@@ -29,7 +31,9 @@ export async function POST(req: NextRequest) {
         body: JSON.stringify({
           system_instruction: system ? { parts: [{ text: String(system) }] } : undefined,
           contents: contents.slice(-12),                      // keep last 12 turns
-          generationConfig: { maxOutputTokens: 200, temperature: 0.7 },
+          // thinkingBudget:0 stops 2.5 models from spending the output budget on hidden
+          // "thinking" tokens — which was truncating our JSON responses.
+          generationConfig: { maxOutputTokens: outTokens, temperature: 0.7, thinkingConfig: { thinkingBudget: 0 } },
         }),
       }
     );

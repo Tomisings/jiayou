@@ -15,6 +15,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.5/dist/hanzi-writer.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
 <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -57,17 +58,12 @@
 
       <!-- DASHBOARD -->
       <section class="view on" id="v-home">
-        <h1 class="h">Dashboard</h1>
+        <h1 class="h">Learn</h1>
         <p class="h-sub" id="greetSub">Good to see you here</p>
 
-        <div class="grid g3" style="margin-bottom:14px">
-          <div class="card kpi"><div class="lab">Day streak <span class="ic" data-ic="flame"></span></div><div class="val" id="kStreak">0 <small>days</small></div></div>
-          <div class="card kpi"><div class="lab">Level <span class="ic" data-ic="book"></span></div><div class="val" id="kWords">Lv 1</div></div>
-          <div class="card kpi"><div class="donut-row">
-            <div class="donut"><svg width="74" height="74"><circle cx="37" cy="37" r="30" fill="none" stroke="var(--line)" stroke-width="7"/><circle id="donutArc" cx="37" cy="37" r="30" fill="none" stroke="var(--ink)" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 188.5"/></svg><div class="tx" id="donutTx">0/3</div></div>
-            <div><div style="font-size:13.5px;color:var(--mut);font-weight:500">Daily goal</div><div style="font-weight:700;font-size:15px" id="goalLbl">activities today</div></div>
-          </div></div>
-        </div>
+        <div id="aiGreet"></div>
+
+        <div id="reviewRitual"></div>
 
         <div id="smartNext"></div>
 
@@ -77,6 +73,25 @@
           <span class="aitalk-cta-go">Start →</span>
         </button>
 
+        <div class="rowh"><h2 class="s">Your learning path</h2>
+          <div class="seg" id="pathLevelSeg"><button data-lv="1" onclick="setLevel(1)">Level 1</button><button data-lv="2" onclick="setLevel(2)">Level 2</button></div></div>
+        <div class="learn-path" id="learnPath"></div>
+
+        <div class="rowh"><h2 class="s">Explore</h2></div>
+        <div class="explore-row" id="exploreRow"></div>
+
+        <div class="rowh"><h2 class="s">Bonus scenarios</h2><button class="lnk" onclick="go('practice')">View all →</button></div>
+        <div class="sc-grid" id="dashScen"></div>
+
+        <div class="rowh"><h2 class="s">Your stats</h2></div>
+        <div class="grid g3" style="margin-bottom:14px">
+          <div class="card kpi"><div class="lab">Day streak <span class="ic" data-ic="flame"></span></div><div class="val" id="kStreak">0 <small>days</small></div></div>
+          <div class="card kpi"><div class="lab">Level <span class="ic" data-ic="book"></span></div><div class="val" id="kWords">Lv 1</div></div>
+          <div class="card kpi"><div class="donut-row">
+            <div class="donut"><svg width="74" height="74"><circle cx="37" cy="37" r="30" fill="none" stroke="var(--line)" stroke-width="7"/><circle id="donutArc" cx="37" cy="37" r="30" fill="none" stroke="var(--ink)" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 188.5"/></svg><div class="tx" id="donutTx">0/3</div></div>
+            <div><div style="font-size:13.5px;color:var(--mut);font-weight:500">Daily goal</div><div style="font-weight:700;font-size:15px" id="goalLbl">activities today</div></div>
+          </div></div>
+        </div>
 
         <div class="dash-grid">
           <div class="hero">
@@ -89,12 +104,6 @@
 
         <div class="rowh"><h2 class="s">This week's leaderboard</h2><span class="lnk" style="cursor:default">Resets Monday</span></div>
         <div class="card pad" id="lboard"></div>
-
-        <div class="rowh"><h2 class="s">Continue learning</h2><button class="lnk" onclick="go('lessons')">All lessons →</button></div>
-        <div class="sc-grid" id="dashLessons"></div>
-
-        <div class="rowh"><h2 class="s">Bonus scenarios</h2><button class="lnk" onclick="go('practice')">View all →</button></div>
-        <div class="sc-grid" id="dashScen"></div>
       </section>
 
       <!-- LESSONS -->
@@ -231,33 +240,52 @@
           <div class="card pad" id="tutorCard"></div>
         </div>
 
-        <!-- SETTINGS -->
+        <!-- SETTINGS (grouped) -->
         <div id="pfSettings" style="display:none">
+          <h2 class="s">Learning</h2>
           <div class="card pad">
             <div class="prow"><div><div class="k">Level</div><div class="d">Caps lessons, dialogues and reviews</div></div>
               <select id="setLevel"><option value="1">Level 1</option><option value="2">Level 2</option></select></div>
-            <div class="prow"><div><div class="k">AI Tutor mic</div><div class="d">Push to talk or hands-free</div></div>
+            <div class="prow"><div><div class="k">Beginner intro</div><div class="d">Replay the tones and survival phrases</div></div>
+              <button class="btn ghost sm" onclick="Onboard.open(true)">Replay</button></div>
+          </div>
+
+          <h2 class="s">AI Tutor</h2>
+          <div class="card pad">
+            <div class="prow"><div><div class="k">Mic mode</div><div class="d">Push to talk or hands-free</div></div>
               <select id="setMic"><option value="ptt">Push to talk</option><option value="free">Hands-free</option></select></div>
             <div class="prow"><div><div class="k">Tutor speed</div><div class="d">How fast the AI tutor speaks</div></div>
               <select id="setAiSpeed"><option value="slow">Slow</option><option value="normal">Normal</option><option value="native">Native</option></select></div>
             <div class="prow"><div><div class="k">Tutor voice</div><div class="d">Choose the AI tutor's voice</div></div>
               <select id="setAiVoice"><option value="Aoede">小李 Xiǎo Lǐ (warm)</option><option value="Kore">小美 Xiǎo Měi (gentle)</option><option value="Puck">小王 Xiǎo Wáng (bright)</option><option value="Charon">老师 Lǎoshī (calm)</option></select></div>
-            <div class="prow"><div><div class="k">Beginner intro</div><div class="d">Replay the tones and survival phrases</div></div>
-              <button class="btn ghost sm" onclick="Onboard.open(true)">Replay</button></div>
-            <div class="prow"><div><div class="k">Dark mode</div><div class="d">Switch between light and dark theme</div></div>
-              <label class="switch"><input type="checkbox" id="setDark"><i></i></label></div>
+          </div>
+
+          <h2 class="s">Audio &amp; speech</h2>
+          <div class="card pad">
             <div class="prow"><div><div class="k">Sounds</div><div class="d">Success chimes and completion sounds</div></div>
               <label class="switch"><input type="checkbox" id="setSfx" checked><i></i></label></div>
             <div class="prow"><div><div class="k">Vibration</div><div class="d">Haptic taps on mobile</div></div>
               <label class="switch"><input type="checkbox" id="setVib" checked><i></i></label></div>
-            <div class="prow"><div><div class="k">Show pinyin</div><div class="d">Under Chinese text</div></div>
-              <label class="switch"><input type="checkbox" id="setPy" checked><i></i></label></div>
-            <div class="prow"><div><div class="k">Show English</div><div class="d">Translations in dialogues</div></div>
-              <label class="switch"><input type="checkbox" id="setEn" checked><i></i></label></div>
             <div class="prow"><div><div class="k">Voice speed</div><div class="d">Playback speed for dialogue and word audio</div></div>
               <select id="setSpeed"><option value="0.8">Slower</option><option value="0.9">Slow</option><option value="1">Normal</option><option value="1.1">Fast</option></select></div>
             <div class="prow"><div><div class="k">Speech voice</div><div class="d">Browser voice for words without studio audio</div></div>
               <select id="setVoice"><option value="">Auto (best Chinese)</option></select></div>
+          </div>
+
+          <h2 class="s">Display</h2>
+          <div class="card pad">
+            <div class="prow"><div><div class="k">Dark mode</div><div class="d">Switch between light and dark theme</div></div>
+              <label class="switch"><input type="checkbox" id="setDark"><i></i></label></div>
+            <div class="prow"><div><div class="k">Show pinyin</div><div class="d">Under Chinese text</div></div>
+              <label class="switch"><input type="checkbox" id="setPy" checked><i></i></label></div>
+            <div class="prow"><div><div class="k">Show English</div><div class="d">Translations in dialogues</div></div>
+              <label class="switch"><input type="checkbox" id="setEn" checked><i></i></label></div>
+          </div>
+
+          <h2 class="s">Reminders</h2>
+          <div class="card pad">
+            <div class="prow"><div><div class="k">Daily practice reminder</div><div class="d">A gentle nudge so you don't lose your streak</div></div>
+              <label class="switch"><input type="checkbox" id="setNotify"><i></i></label></div>
           </div>
         </div>
 

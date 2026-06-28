@@ -53,7 +53,7 @@ function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
 
 /* ---------- state ---------- */
-const DEF={activity:{},srs:{},fixes:[],doneScen:{},missions:{},culture:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,wk:{k:'',xp:0},questBonus:'',badges:[],freezes:2,onboarded:false,placement:'',profile:{cname:'',country:'',about:''}};
+const DEF={activity:{},srs:{},fixes:[],doneScen:{},missions:{},culture:{},settings:{py:true,en:true,voice:'',theme:'light',speed:1,ptt:true},name:'',xp:0,wk:{k:'',xp:0},questBonus:'',badges:[],freezes:2,onboarded:false,placement:'',milestones:[],profile:{cname:'',country:'',about:''}};
 let S=JSON.parse(store.getItem('jiayou2')||'null')||structuredClone(DEF);
 S.settings=Object.assign(structuredClone(DEF.settings),S.settings||{});
 const save=()=>{store.setItem('jiayou2',JSON.stringify(S));Cloud.push();};
@@ -87,6 +87,83 @@ const SFX={ctx:null,
 };
 // Click SFX removed — was annoying on every button tap. SFX.good/bad/complete still
 // fire on specific actions (correct answer, level up, etc).
+
+/* ---------- celebration: confetti + full-screen "win" moments ---------- */
+const Celebrate={ _q:[], _busy:false,
+  reduced(){ try{ return matchMedia('(prefers-reduced-motion: reduce)').matches; }catch(e){ return false; } },
+  confetti(opts){ if(this.reduced()||!window.confetti)return;
+    try{ confetti(Object.assign({particleCount:90,spread:70,startVelocity:42,gravity:0.95,ticks:200,
+      origin:{y:0.62},colors:['#ef4444','#f59e0b','#10b981','#3b82f6','#e11d48','#fbbf24']},opts||{})); }catch(e){} },
+  // A small celebratory shower for inline wins (lesson finished, drill cleared).
+  burst(){ this.confetti({particleCount:70,spread:60});
+    if(!this.reduced()&&window.confetti){ setTimeout(()=>this.confetti({particleCount:40,spread:90,startVelocity:30,origin:{x:0.2,y:0.7}}),120);
+      setTimeout(()=>this.confetti({particleCount:40,spread:90,startVelocity:30,origin:{x:0.8,y:0.7}}),200); } },
+  // Full-screen milestone moment. opts: {icon,title,sub,cta}
+  big(opts){ this._q.push(opts||{}); this._drain(); },
+  _drain(){ if(this._busy||!this._q.length)return; this._busy=true; const o=this._q.shift();
+    let bg=$('#celebrateBg');
+    if(!bg){ bg=document.createElement('div'); bg.id='celebrateBg'; bg.className='celebrate-bg'; document.body.appendChild(bg);
+      bg.addEventListener('click',e=>{ if(e.target===bg||e.target.classList.contains('cel-cta'))this._close(); }); }
+    bg.innerHTML=`<div class="celebrate" role="dialog" aria-live="polite">
+        <div class="cel-icon">${o.icon||'🎉'}</div>
+        <div class="cel-title">${esc(o.title||'Nice work!')}</div>
+        ${o.sub?`<div class="cel-sub">${esc(o.sub)}</div>`:''}
+        <button class="cel-cta">${esc(o.cta||'Keep going')}</button>
+      </div>`;
+    requestAnimationFrame(()=>bg.classList.add('on'));
+    SFX.complete(); haptic([20,40,20,40,60]);
+    this.confetti({particleCount:120,spread:80,origin:{y:0.5}});
+    if(!this.reduced()&&window.confetti){ setTimeout(()=>this.confetti({angle:60,origin:{x:0,y:0.7}}),150);
+      setTimeout(()=>this.confetti({angle:120,origin:{x:1,y:0.7}}),250); }
+    clearTimeout(this._auto); this._auto=setTimeout(()=>this._close(),6000); },
+  _close(){ const bg=$('#celebrateBg'); if(!bg)return; clearTimeout(this._auto);
+    bg.classList.remove('on'); this._busy=false;
+    setTimeout(()=>{ if(!this._q.length&&bg)bg.innerHTML=''; this._drain(); },260); }
+};
+
+/* ---------- milestones: point markers + streak markers (one-time popups) ---------- */
+const XP_MILESTONES=[100,300,500,1000,2000,3500,5000,10000];
+const STREAK_MILESTONES=[3,7,14,30,60,100,365];
+function checkMilestones(){ S.milestones=S.milestones||[];
+  const fire=(key,opts)=>{ if(S.milestones.includes(key))return; S.milestones.push(key); save(); Celebrate.big(opts); Track.ev('milestone',{key}); };
+  for(const m of XP_MILESTONES){ if((S.xp||0)>=m) fire('xp'+m,{icon:'⭐',title:`${m} XP reached!`,sub:milestoneFlavour(m),cta:'加油 — keep going'}); }
+  const st=streak();
+  for(const d of STREAK_MILESTONES){ if(st>=d) fire('streak'+d,{icon:d>=30?'🏆':'🔥',title:`${d}-day streak!`,sub:d===7?'A whole week without missing. This is how fluency is built.':`${d} days in a row. You’re unstoppable.`,cta:'Don’t break it'}); }
+}
+function milestoneFlavour(m){ return m>=5000?'You’re in rare company now.':m>=1000?'Serious progress — you’re really learning Chinese.':m>=500?'Halfway to your first thousand. 太棒了!':m>=300?'You’re building a real habit.':'Your first big milestone. Keep the momentum.'; }
+
+/* ---------- re-engagement notifications (daily practice reminder) ---------- */
+// Client-side reminder: requests permission + schedules a daily local notification via the
+// service worker (uses the Notification Triggers API on Chromium; degrades gracefully).
+// NOTE: fully reliable background push needs Web Push (VAPID) + a server cron — see audit T2.6.
+const Notify={ HOUR:19,
+  supported(){ return ('Notification' in window); },
+  async enable(){ if(!this.supported()){ toast('Notifications aren’t supported on this browser'); return false; }
+    let p=Notification.permission;
+    if(p==='default'){ try{ p=await Notification.requestPermission(); }catch(e){ p='denied'; } }
+    if(p!=='granted'){ S.settings.notify=false; save(); return false; }
+    S.settings.notify=true; save(); this.schedule();
+    try{ new Notification('JiaYou 加油',{body:"Done! We’ll remind you to practise each day.",icon:'/favicon.svg'}); }catch(e){}
+    Track.ev('notify_enable'); return true; },
+  disable(){ S.settings.notify=false; save(); this._cancel(); Track.ev('notify_disable'); },
+  _nextAt(h){ const d=new Date(); d.setHours(h,0,0,0); if(d.getTime()<=Date.now()+60000)d.setDate(d.getDate()+1); return d.getTime(); },
+  async schedule(){ if(!S.settings.notify||!this.supported()||Notification.permission!=='granted')return;
+    try{ const reg=await navigator.serviceWorker.getRegistration(); if(!reg||!reg.showNotification)return;
+      await this._cancel();
+      if('TimestampTrigger' in window){
+        await reg.showNotification('Time to practise Chinese 加油',{
+          body:"Keep your streak alive — even a few minutes counts.", icon:'/favicon.svg', tag:'jy-daily',
+          showTrigger:new TimestampTrigger(this._nextAt(this.HOUR)), data:{url:'/'} }); }
+    }catch(e){} },
+  async _cancel(){ try{ const reg=await navigator.serviceWorker.getRegistration();
+    if(reg&&reg.getNotifications){ const ns=await reg.getNotifications({tag:'jy-daily',includeTriggered:true}); ns.forEach(n=>n.close()); } }catch(e){} }
+};
+// One-time backfill: mark milestones an existing user has already passed as "seen" so
+// they don't all pop at once after this feature ships. Future crossings still celebrate.
+function seedMilestones(){ if(S._msSeeded)return; S.milestones=S.milestones||[];
+  for(const m of XP_MILESTONES){ if((S.xp||0)>=m && !S.milestones.includes('xp'+m)) S.milestones.push('xp'+m); }
+  const st=streak(); for(const d of STREAK_MILESTONES){ if(st>=d && !S.milestones.includes('streak'+d)) S.milestones.push('streak'+d); }
+  S._msSeeded=true; save(); }
 
 /* ---------- analytics (PostHog, optional — no-ops if no key) ---------- */
 const Track={ ph:null, _q:[], _idData:null,
@@ -130,6 +207,8 @@ function imgSrc(p){ if(!p)return null; if(window.IMG_MAP&&IMG_MAP[p])return 'dat
 function unitGroups(u){ return u.groups||[{pre:u.id,img:null,lines:u.dialogue}]; }
 let MG=0;
 function playLine(pre,i,zh){ if(!Player.play(pre+'_d'+i)) TTS.speak(zh); }
+// Slower playback to help beginners follow the pronunciation, then restore normal speed.
+function playLineSlow(pre,i,zh){ const r=Player.rate; Player.rate=0.6; if(!Player.play(pre+'_d'+i)) TTS.speak(zh,0.55); Player.rate=r; }
 
 /* ---------- speech recognition ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -164,6 +243,7 @@ function bumpActivity(type){const d=todayKey();S.activity[d]=S.activity[d]||{n:0
   else if(questDone){ SFX.complete(); toast('Daily quests complete! +30 XP'); Track.ev('daily_quests_done'); }
   else if(S.activity[d].n===DAILY_GOAL){ SFX.complete(); toast('Daily goal complete! 加油!'); Track.ev('daily_goal'); }
   checkBadges();
+  checkMilestones();
 }
 /* ---------- achievements / badges ---------- */
 const didActivity=t=>S.activity&&Object.values(S.activity).some(d=>d.t&&d.t[t]);
@@ -226,13 +306,13 @@ function paintTopNote(){ const el=$('#tbNote'); if(!el)return; const nx=nextLess
   el.innerHTML='<b>'+streak()+'</b>&nbsp;day streak <span class="dotsep"></span> Level '+curLevel()+' · Lesson '+(nx?nx.lesson:1); }
 
 /* ---------- nav ---------- */
-const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['aitalk','AI Tutor','talk'],['practice','Practice','cards'],['essentials','Essentials','compass'],['dict','Dictionary','dict'],['write','Writing','pen'],['culture','Culture','culture'],['profile','Profile','user']];
-const NAV_MOB=[['home','Home','home'],['lessons','Lessons','book'],['aitalk','Tutor','talk'],['practice','Practice','cards'],['more','More','grid']];
-const NAV_MORE=[['culture','Culture','culture'],['essentials','Essentials','compass'],['dict','Dictionary','dict'],['write','Writing','pen'],['profile','Profile','user']];
+// One primary surface = the Learn path. Lessons/Essentials/Writing/Culture are folded
+// INTO Learn (as path nodes + Explore tiles), keeping the nav to 5 (Hick's/Miller's law).
+const NAV=[['home','Learn','home'],['practice','Practice','cards'],['aitalk','AI Tutor','talk'],['dict','Dictionary','dict'],['profile','Profile','user']];
+const NAV_MOB=[['home','Learn','home'],['practice','Practice','cards'],['aitalk','Tutor','talk'],['dict','Dictionary','dict'],['profile','Profile','user']];
 function buildNav(){ const mk=NAV.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
-  const mm=NAV_MOB.map(([v,l,i])=>`<button data-v="${v}" onclick="${v==='more'?'openMore()':`go('${v}')`}">${I[i]}<span>${l}</span></button>`).join('');
+  const mm=NAV_MOB.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
   $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mm;
-  const ms=$('#moreSheetGrid'); if(ms) ms.innerHTML=NAV_MORE.map(([v,l,i])=>`<button class="more-item" onclick="closeMore();go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
   $$('.ml-ic[data-ic]').forEach(el=>{el.innerHTML=I[el.dataset.ic]||'';}); }
 function openMore(){ const s=$('#moreSheet'); if(s)s.hidden=false; }
 function closeMore(){ const s=$('#moreSheet'); if(s)s.hidden=true; }
@@ -243,7 +323,10 @@ function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v});
   if(v!=='aitalk' && window.AITalk && AITalk.mode==='live') { AITalk.endWithReport(); return; }
   if(v!=='aitalk' && window.AITalk) AITalk.close();
   $$('.view').forEach(x=>x.classList.remove('on')); const el=$('#v-'+view); if(el)el.classList.add('on');
-  $$('#menuD button,#menuM button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  // Folded views highlight their parent "Learn" tab so the user keeps their bearings.
+  const navParent={lessons:'home',write:'home',culture:'home',essentials:'home',task:'home'};
+  const hv=navParent[view]||view;
+  $$('#menuD button,#menuM button').forEach(b=>b.classList.toggle('on',b.dataset.v===hv));
   if(view==='home'){paintHome();paintLeaderboard();} if(view==='lessons')paintLessons(); if(view==='practice'){paintLib();paintReviewHome();if(v==='words')practiceTab('review');} if(view==='dict'){dictPaint($('#dictIn').value);} if(view==='write'){HZ.ensure();GAME.ensure();if(v==='game')writeTab('complete');} if(view==='culture')Culture.open(); if(view==='essentials')Ess.open(); if(view==='profile')paintProfile(); if(view==='aitalk')AITalk.open();
   window.scrollTo({top:0}); }
 
@@ -266,9 +349,26 @@ function paintSmartNext(){ const el=$('#smartNext'); if(!el)return;
     <span class="sn-ic">${I[c.ic]||I.target}</span>
     <span class="sn-tx"><b>${c.t}</b><small>${c.s}</small></span>
     <span class="sn-go">${I.arrow}</span></button>`; }
+// A friendly, context-aware greeting from 小李 the tutor — a small chat bubble that
+// nudges the right next action (review due / keep streak / come talk).
+function paintAiGreet(){ const el=$('#aiGreet'); if(!el)return;
+  if(!Cloud.user){ el.innerHTML=''; return; }
+  const nm=(S.name&&!S.name.includes('@'))?S.name.split(' ')[0]:'';
+  const due=(typeof dueWords==='function'?dueWords().length:0); const st=streak();
+  const activeToday=(S.activity[todayKey()]||{n:0}).n>0;
+  let msg;
+  if(!activeToday && st>=1) msg={zh:'别忘了今天的练习！',py:'Bié wàng le jīntiān de liànxí!',en:`Keep your ${st}-day streak alive — a few minutes is enough.`};
+  else if(due>=5) msg={zh:'我们来复习吧！',py:'Wǒmen lái fùxí ba!',en:`You have ${due} words ready to review.`};
+  else if(!activeToday) msg={zh:`你好${nm?'，'+nm:''}！`,py:'Nǐ hǎo!',en:'Ready for some Chinese today? Tap to talk with me.'};
+  else msg={zh:'做得好！',py:'Zuò de hǎo!',en:'Great work today. Want to practise speaking?'};
+  el.innerHTML=`<button class="ai-greet" onclick="go('aitalk')" aria-label="Talk with your AI tutor 小李">
+    <span class="siri-orb mini is-idle"></span>
+    <span class="ai-greet-bubble"><span class="agz han">${esc(msg.zh)}</span><span class="agp">${esc(msg.py)}</span><span class="age">${esc(msg.en)}</span></span>
+    <span class="ai-greet-go">${I.arrow||'→'}</span></button>`; }
 function paintHome(){
   const h=new Date().getHours(); const nm=S.name?`, ${S.name.split(' ')[0]}`:'';
   $('#greetSub').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+nm+', 加油! You\'ve got this.';
+  paintAiGreet();
   paintSmartNext();
   $('#kStreak').innerHTML=`${streak()} <small>days</small>`;
   $('#kWords').innerHTML=`Lv ${xpLevel(S.xp)} <small>${xpInto(S.xp)}/120 XP</small>`;
@@ -297,10 +397,9 @@ function paintHome(){
       <span style="font-size:12px;font-weight:700;color:${qd>=3?'var(--ok)':'var(--mut)'}">${qd>=3?'+30 XP 🏅':qd+'/3 · +30 XP bonus'}</span></div>`+
     items.map(([k,b,s,icn],idx)=>`<div class="row"><span class="pic">${I[icn]}</span><span class="pt"><b>${b}</b><span>${s}</span></span>
       ${t[k]?`<span class="done">${I.check} done</span>`:`<button class="btn ghost sm" onclick="PLAN[${idx}]()">Start</button>`}</div>`).join('');
-  // lessons strip (selected level)
-  const ll=levelLessons(); const nx=nextLesson();
-  const strip=[nx,...ll.filter(l=>l!==nx)].slice(0,4);
-  $('#dashLessons').innerHTML=strip.map(lessonCard).join('');
+  // the learning path (vertical spine) + explore tiles + daily review ritual
+  $$('#pathLevelSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.lv===curLevel()));
+  paintPath(); paintExplore(); paintReviewRitual();
   // scenarios strip
   $('#dashScen').innerHTML=SCEN.slice(0,4).map(scCard).join('');
   paintTopNote();
@@ -342,6 +441,55 @@ function lessonCard(l){
    +'<span class="tz han">'+esc(l.title.zh)+'</span><span class="te">'+esc(l.title.en)+'</span>'
    +'<span class="meta">'+(l.groups&&l.groups.length>1?l.groups.length+' dialogues · ':'')+l.words.length+' words '+(done?'<span class="ok">· done ✓</span>':'')+'<span class="go">'+I.arrow+'</span></span></button>'; }
 function guestLock(){ openAuth(); }
+
+/* ---------- the learning path (Learn hub) ---------- */
+// Rough time estimate, word count and difficulty for a lesson node (audit T2.9).
+function lessonEst(l){ const groups=(l.groups&&l.groups.length)||1; const words=(l.words||[]).length;
+  const min=Math.max(2,Math.round(groups*1.5+words*0.2));
+  const diff=l.level===1?(l.lesson<=5?'Easy':'Medium'):(l.lesson<=5?'Medium':'Harder');
+  return {min,words,diff}; }
+// One node on the vertical learning path: done / current / open / locked.
+function pathNode(l){ const e=lessonEst(l);
+  if(!Cloud.user){ return `<button class="path-node guest" onclick="openAuth()">
+      <span class="pn-dot">${l.lesson}</span>
+      <span class="pn-body"><span class="pn-title"><span class="pn-emoji">${l.emoji}</span><span class="han">${esc(l.title.zh)}</span></span>
+        <span class="pn-sub">${esc(l.title.en)}</span>
+        <span class="pn-meta">🔒 Sign in to start · ≈${e.min} min</span></span>
+      <span class="pn-go">${I.arrow}</span></button>`; }
+  const done=S.doneScen[l.id]; const unlocked=isLessonUnlocked(l);
+  const nx=nextLesson(); const cur=unlocked&&!done&&!!nx&&l.id===nx.id;
+  const cls=done?'done':cur?'current':unlocked?'open':'locked';
+  const ll=levelLessons(); const i=ll.findIndex(x=>x.id===l.id); const prev=ll[i-1];
+  const onclick=unlocked?`openScen('${l.id}')`:`lessonLocked(${prev?prev.lesson:l.lesson-1})`;
+  const status=done?'<span class="pn-badge ok">Done ✓</span>':cur?'<span class="pn-badge cur">Start here</span>':'';
+  const dot=done?(I.check||'✓'):(!unlocked?'🔒':l.lesson);
+  return `<button class="path-node ${cls}" onclick="${onclick}">
+      <span class="pn-dot">${dot}</span>
+      <span class="pn-body"><span class="pn-title"><span class="pn-emoji">${l.emoji}</span><span class="han">${esc(l.title.zh)}</span> ${status}</span>
+        <span class="pn-sub">${esc(l.title.en)}</span>
+        <span class="pn-meta">${unlocked?`≈${e.min} min · ${e.words} words · ${e.diff}`:`Locked · finish Lesson ${prev?prev.lesson:l.lesson-1} first`}</span></span>
+      <span class="pn-go">${I.arrow}</span></button>`; }
+function paintPath(){ const el=$('#learnPath'); if(!el)return; const ll=levelLessons();
+  if(!ll.length){ el.innerHTML='<div class="empty">No lessons in this level yet.</div>'; return; }
+  el.innerHTML=ll.map(pathNode).join(''); }
+// Explore tiles fold Writing / Culture / Essentials into the Learn hub (not top-level nav).
+function paintExplore(){ const el=$('#exploreRow'); if(!el)return;
+  const tiles=[['tones','🎵','Tones','Train your ear on the 4 tones','ToneTrainer.start()'],
+               ['read','📖','Reading','Short graded stories you can understand','Reader.open()'],
+               ['write','✍️','Writing','Trace & complete characters',"go('write')"],
+               ['culture','🏮','Culture','Festivals, food & customs',"go('culture')"],
+               ['essentials','🧭','Essentials','Numbers, time, money, measure words',"go('essentials')"]];
+  el.innerHTML=tiles.map(([id,emo,t,s,act])=>`<button class="explore-tile" onclick="${act}">
+      <span class="xt-emoji">${emo}</span><span class="xt-t">${t}</span><span class="xt-s">${esc(s)}</span></button>`).join(''); }
+// Daily review ritual banner — surfaces due SRS cards prominently (audit T2.8).
+function paintReviewRitual(){ const el=$('#reviewRitual'); if(!el)return;
+  if(!Cloud.user){ el.innerHTML=''; return; }
+  const due=(typeof dueWords==='function'?dueWords().length:0);
+  if(due<1){ el.innerHTML=''; return; }
+  el.innerHTML=`<button class="review-ritual" onclick="startReview()">
+      <span class="rr-ic">${I.cards||''}</span>
+      <span class="rr-tx"><b>${due} word${due===1?'':'s'} ready to review</b><small>2-minute refresh — the fastest way to remember</small></span>
+      <span class="rr-go">Review →</span></button>`; }
 function paintLessons(){
   $$('#levelSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.lv===curLevel()));
   const guest=!Cloud.user;
@@ -370,11 +518,14 @@ function openScen(id){ const s=findUnit(id); if(!s)return;
       <button class="spk-btn" id="titleSpk" onclick="speakTitle('${s.id}')">${I.spk}</button></h3>
     <p class="sub">${s.lesson?('Level '+s.level+' · Lesson '+s.lesson+': '):''}${esc(s.title.py)} · ${esc(s.title.en)}</p>
     <div id="mGroups"></div>
+    <button class="btn black lg start-lesson" onclick="LessonFlow.start('${s.id}')">${I.play||''} Start lesson <span class="sl-steps">Dialogue → Listening → Roleplay</span></button>
+    <div class="modes-label">Or practise one part on its own</div>
     <div class="modes">
+      <button class="mode" onclick="startStudy('${s.id}',MG)">${I.doc}Dialogue</button>
       <button class="mode" onclick="startListen('${s.id}',MG)">${I.ear}Listening</button>
       <button class="mode" onclick="startRole('${s.id}',MG)">${I.mic}Roleplay</button>
-      <button class="mode" onclick="startStudy('${s.id}',MG)">${I.doc}Dialogue</button>
     </div>
+    ${s.lesson?`<button class="btn ghost lg tutor-practice" onclick="AITalk.launchLesson('${s.id}')">${I.mic||''} Speak this lesson with your tutor — get pronunciation feedback</button>`:''}
     <div class="wl">${s.words.map((w,i)=>`<div class="wl-i" onclick="sayWord('${esc(w.zh)}','${s.id}_w${i}')">
       <span class="z han">${esc(w.zh)}</span><span class="p">${esc(w.py)}</span><span class="e">${esc(w.en)}</span><span class="spk">${I.spk}</span></div>`).join('')}</div>
     ${(s.gp&&s.gp.length)?`<div class="h-row" style="margin:18px 0 8px"><h2 style="font-size:15px;margin:0">Grammar points</h2><span class="pill gold">语言点</span></div>
@@ -390,12 +541,37 @@ function speakTitle(id){ const s=findUnit(id); if(!s)return; const b=$('#titleSp
   const hit=g0.lines.findIndex(d=>d.zh.replace(/[！？。，]/g,'')===s.title.zh.replace(/[！？。，]/g,''));
   if(hit>=0&&Player.play(g0.pre+'_d'+hit))return; TTS.speak(s.title.zh); }
 
+/* ---------- guided lesson flow (Study → Listen → Roleplay → done) ---------- */
+// When a learner taps a lesson node we run a single linear flow instead of a menu of
+// equal modes. taskDone() is the chaining hook: it advances the flow if one is active,
+// otherwise it falls back to the standalone "return to where you were" behaviour.
+let _afterTask=null;
+function taskDone(){ const f=_afterTask; _afterTask=null; if(f)f(); else go(RET); }
+function taskExit(){ _afterTask=null; LessonFlow.active=false; go(RET); }   // X / cancel
+const LessonFlow={ active:false, id:null, steps:['study','listen','role'], i:-1,
+  start(id){ const s=findUnit(id); if(!s)return;
+    if(!Cloud.user){ openAuth(); return; }
+    if(LESSONS.indexOf(s)>=0 && !isLessonUnlocked(s)){ const ll=levelLessons(); const k=ll.findIndex(x=>x.id===s.id); lessonLocked(ll[k-1]?ll[k-1].lesson:s.lesson-1); return; }
+    closeModal(); this.active=true; this.id=id; this.i=-1; Track.ev('lesson_flow_start',{id}); this.advance(); },
+  stepName(i){ return {study:'Dialogue',listen:'Listening',role:'Roleplay'}[this.steps[i]]||''; },
+  nextLabel(){ return this.active&&this.i+1<this.steps.length?('Continue · next: '+this.stepName(this.i+1)+' →'):'Continue →'; },
+  advance(){ if(!this.active)return; this.i++;
+    if(this.i>=this.steps.length){ return this.finish(); }
+    const st=this.steps[this.i]; _afterTask=()=>LessonFlow.advance();
+    if(st==='study') startStudy(this.id,0);
+    else if(st==='listen') startListen(this.id,0);
+    else if(st==='role') startRole(this.id,0); },
+  finish(){ const s=findUnit(this.id); this.active=false; _afterTask=null;
+    if(s){ S.doneScen[s.id]=true; save(); }
+    Track.ev('lesson_flow_done',{id:this.id});
+    Celebrate.big({icon:'🎉',title:'Lesson complete!',sub:s&&s.title?('You finished “'+s.title.en+'”. The next lesson is unlocked.'):'Great work — next lesson unlocked.',cta:'Continue'});
+    go('home'); } };
 /* ---------- task host ---------- */
 function taskShell(title,inner){ closeModal(); go('task');
-  $('#taskRoot').innerHTML=`<div class="task-top"><button class="x" onclick="go(RET)">${I.x}</button>
+  $('#taskRoot').innerHTML=`<div class="task-top"><button class="x" onclick="taskExit()">${I.x}</button>
     <span class="t">${esc(title)}</span><div class="bar"><i id="taskProg" style="width:0%"></i></div></div>${inner}`; }
 function setProg(p){ const el=$('#taskProg'); if(el)el.style.width=(p*100)+'%'; }
-function burst(){ /* subtle: no confetti in this design; flash the donut instead */ }
+function burst(){ Celebrate.burst(); }
 
 /* ---------- listening ---------- */
 let LD=null;
@@ -433,13 +609,14 @@ function ldRound(){ const {s,grp,i}=LD; if(i>=grp.lines.length)return ldDone();
     $('#ldCheck').textContent=(LD.i<grp.lines.length-1)?'Next →':'Finish';
     $('#ldCheck').onclick=()=>{LD.i++;ldRound();}; };
 }
-function ldDone(){ setProg(1); SFX.complete(); bumpActivity('listen'); S.doneScen[LD.s.id]=true; save();
+function ldDone(){ setProg(1); SFX.complete(); Celebrate.burst(); bumpActivity('listen'); S.doneScen[LD.s.id]=true; save();
   $('#ldRoot').innerHTML=`<div class="center" style="padding:40px 0">
     <div class="donut" style="width:90px;height:90px"><svg width="90" height="90"><circle cx="45" cy="45" r="37" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="45" cy="45" r="37" fill="none" stroke="var(--ok)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${232*LD.score/LD.total} 232" transform="rotate(-90 45 45)"/></svg><div class="tx" style="font-size:17px">${LD.score}/${LD.total}</div></div>
     <h2 class="s" style="margin:6px 0 0">Listening complete</h2>
     <div class="note">It counts toward today's goal.</div>
-    <div style="display:flex;gap:9px;margin-top:8px"><button class="btn black" onclick="startRole('${LD.s.id}')">Try the roleplay</button>
-    <button class="btn ghost" onclick="go(RET)">Done</button></div></div>`; }
+    <div style="display:flex;gap:9px;margin-top:8px">${LessonFlow.active
+      ?`<button class="btn black lg" onclick="taskDone()">${esc(LessonFlow.nextLabel())}</button>`
+      :`<button class="btn black" onclick="startRole('${LD.s.id}')">Try the roleplay</button><button class="btn ghost" onclick="go(RET)">Done</button>`}</div></div>`; }
 
 /* ---------- dialogue study ---------- */
 function startStudy(id,g){ const s=findUnit(id); const gs=unitGroups(s); const gi=Math.max(0,Math.min((g||0),gs.length-1)); const grp=gs[gi];
@@ -450,13 +627,16 @@ function startStudy(id,g){ const s=findUnit(id); const gs=unitGroups(s); const g
       <button class="dlg-arrow" ${gi===gs.length-1?'disabled':''} onclick="startStudy('${id}',${gi+1})">Next ${I.arrow}</button>
     </div>`:'';
   const lastG=gi===gs.length-1;
-  const bottom=`<div class="task-cta">`+(multi&&!lastG
-    ?`<button class="btn black lg" onclick="bumpActivity('study');startStudy('${id}',${gi+1})">Next dialogue ${I.arrow}</button><button class="btn ghost" onclick="bumpActivity('study');toast('Dialogue studied');go(RET)">Done</button>`
-    :`<button class="btn black lg" onclick="bumpActivity('study');toast('Dialogue studied');go(RET)">Done studying</button>`)+`</div>`;
+  const flowCont=`<button class="btn black lg" onclick="bumpActivity('study');taskDone()">${esc(LessonFlow.nextLabel())}</button>`;
+  const bottom=`<div class="task-cta">`+(LessonFlow.active
+    ? ((multi&&!lastG)?`<button class="btn ghost" onclick="startStudy('${id}',${gi+1})">Next dialogue ${I.arrow}</button>`+flowCont : flowCont)
+    : (multi&&!lastG
+      ?`<button class="btn black lg" onclick="bumpActivity('study');startStudy('${id}',${gi+1})">Next dialogue ${I.arrow}</button><button class="btn ghost" onclick="bumpActivity('study');toast('Dialogue studied');go(RET)">Done</button>`
+      :`<button class="btn black lg" onclick="bumpActivity('study');toast('Dialogue studied');go(RET)">Done studying</button>`))+`</div>`;
   taskShell(`Dialogue · ${s.title.en}`,topNav+(sceneImg?`<img class="scene-sm" src="${sceneImg}" alt="scene" loading="lazy" decoding="async">`:'')+`<div class="chat" style="min-height:unset">${grp.lines.map((d,i)=>`
     <div class="msg ${d.r==='A'?'a':'b'}"><div class="zh">${esc(d.zh)}</div>
       ${S.settings.py?`<div class="py">${esc(d.py)}</div>`:''}${S.settings.en?`<div class="en">${esc(d.en)}</div>`:''}
-      <div class="pl"><button onclick="playLine('${grp.pre}',${i},'${esc(d.zh)}')">${I.play} Play</button></div></div>`).join('')}</div>`+bottom);
+      <div class="pl"><button onclick="playLine('${grp.pre}',${i},'${esc(d.zh)}')">${I.play} Play</button><button onclick="playLineSlow('${grp.pre}',${i},'${esc(d.zh)}')">${I.play} Slow</button></div></div>`).join('')}</div>`+bottom);
   setProg((gi+1)/gs.length); }
 
 /* ---------- roleplay ---------- */
@@ -510,9 +690,11 @@ function rpUser(text){ if(RP.wait)return; text=(text||'').trim(); if(!text)retur
         if(!Player.play(`${RP.pre}_d${RP.step}`))TTS.speak(t.zh); RP.step++;RP.tries=0;setTimeout(rpAdvance,1100); }
       else rpSys(`Almost! Try again. Hint: <b>${esc(t.hint||t.py)}</b>`); } },380); }
 function rpDone(){ setProg(1); SFX.complete(); Track.ev('roleplay_done',{id:RP.s.id}); bumpActivity('roleplay'); S.doneScen[RP.s.id]=true; save();
-  rpSys('<b>Scenario complete! 加油!</b>');
+  rpSys('<b>Scenario complete! 加油!</b>'); Celebrate.burst();
   const d=document.createElement('div');d.style.cssText='display:flex;gap:9px;justify-content:center;padding:10px 0';
-  d.innerHTML=`<button class="btn black" onclick="go(RET)">Done</button><button class="btn ghost" onclick="startListen('${RP.s.id}')">Listening drill</button>`;
+  d.innerHTML=LessonFlow.active
+    ?`<button class="btn black" onclick="taskDone()">Finish lesson 🎉</button>`
+    :`<button class="btn black" onclick="go(RET)">Done</button><button class="btn ghost" onclick="startListen('${RP.s.id}')">Listening drill</button>`;
   $('#rpChat').appendChild(d); }
 
 /* ---------- free talk (AI via /api/chat server proxy) ---------- */
@@ -647,34 +829,125 @@ function practiceTab(m){ const tabs={scenarios:'ptScenarios',review:'ptReview',s
   if(m==='review'){if(t)t.textContent='Word Review';if(sub)sub.textContent="Spaced review of your level's word list.";paintReviewHome();}
   else if(m==='speak'){if(t)t.textContent='Speaking';if(sub)sub.textContent='Hear it, then say it back. Build the muscle memory.';SPK.start();}
   else{if(t)t.textContent='Practice';if(sub)sub.textContent='Bonus everyday scenarios. Level 1-2 vocabulary only.';} }
-// Repeat-after-me pronunciation drill.
-const SPK={ pool:[], i:0,
+// Repeat-after-me pronunciation drill. Each phrase is said TWICE to lock it in
+// (active repetition is how pronunciation sticks), with a slow-playback option.
+const SPK={ pool:[], i:0, reps:0, TARGET:2,
   _pool(){ const phr=(window.ESSENTIALS||[]).flatMap(t=>(t.rows||[]).filter(r=>r.z&&r.z.length<=6));
     const words=(WORDLEVEL()||[]).filter(w=>w.w&&w.w.length<=4).map(w=>({z:w.w,p:w.p||'',e:(w.m||'').split(';')[0]}));
     return shuffle(phr.concat(words)).slice(0,40); },
-  start(){ this.pool=this._pool(); this.i=0; this.render(); },
+  start(){ this.pool=this._pool(); this.i=0; this.reps=0; this.render(); },
   cur(){ return this.pool[this.i%(this.pool.length||1)]; },
   render(){ const root=$('#spkRoot'); if(!root)return; const c=this.cur(); if(!c){root.innerHTML='<div class="empty">No phrases yet.</div>';return;}
+    const dots=Array.from({length:this.TARGET},(_,k)=>`<i class="spk-dot${k<this.reps?' on':''}"></i>`).join('');
     root.innerHTML=`<div class="card pad center spk-card">
       <div class="spk-prog">${(this.i%this.pool.length)+1} / ${this.pool.length}</div>
       <div class="spk-zh han">${esc(c.z)}</div><div class="spk-py">${esc(c.p)}</div><div class="spk-en">${esc(c.e)}</div>
-      <button class="btn ghost" onclick="SPK.hear()">${I.spk}Hear it</button>
+      <div class="spk-reps" title="Say it ${this.TARGET} times">${dots}</div>
+      <div class="spk-hearrow">
+        <button class="btn ghost sm" onclick="SPK.hear()">${I.spk}Hear it</button>
+        <button class="btn ghost sm" onclick="SPK.hear(true)">${I.spk}Slowly</button></div>
       <button class="btn black lg" id="spkRec" onclick="SPK.rec()">${I.mic}Say it</button>
       <div class="spk-fb" id="spkFb"></div>
       <button class="btn ghost sm" onclick="SPK.next()">Skip →</button></div>`; },
-  hear(){ TTS.speak(this.cur().z); },
+  hear(slow){ TTS.speak(this.cur().z, slow?0.55:0.85); },
   rec(){ const c=this.cur(); const btn=$('#spkRec'), fb=$('#spkFb');
     if(!SR){ this._fallback(); return; }
     if(btn){btn.innerHTML=I.mic+'Listening…';btn.disabled=true;} if(fb){fb.textContent='';fb.className='spk-fb';}
     let got='';
     listenOnce(t=>{got=(t||'').trim();},()=>{ if(btn){btn.innerHTML=I.mic+'Say it';btn.disabled=false;}
       const ok=got&&(got.includes(c.z)||c.z.includes(got)||norm(got)===norm(c.z));
-      if(ok){ SFX.good(); if(fb){fb.textContent='Nice — that sounded right!';fb.className='spk-fb correct';} bumpActivity('study'); setTimeout(()=>this.next(),1000); }
+      if(ok){ this._good(); }
       else if(got){ if(fb){fb.textContent='Heard "'+got+'". Try again.';fb.className='spk-fb wrong';} }
       else { this._fallback(); } },null); },
+  _good(){ this.reps++; SFX.good();
+    const last=this.reps>=this.TARGET; const fb=$('#spkFb');
+    if(fb){ fb.textContent=last?'Perfect — you’ve got it! 很好':'Nice! One more time to lock it in…'; fb.className='spk-fb correct'; }
+    const dts=$$('.spk-dot'); if(dts[this.reps-1])dts[this.reps-1].classList.add('on');
+    if(last){ bumpActivity('study'); setTimeout(()=>this.next(),1100); }
+    else { setTimeout(()=>{ const b=$('#spkRec'); if(b)b.innerHTML=I.mic+'Say it again'; },300); } },
   _fallback(){ const fb=$('#spkFb'); if(fb){ fb.className='spk-fb'; fb.innerHTML='<div class="ob-fb-msg">Could not hear you clearly.</div><button class="btn ghost sm" onclick="SPK.selfOk()">I said it</button>'; } },
-  selfOk(){ SFX.good(); bumpActivity('study'); this.next(); },
-  next(){ this.i++; this.render(); } };
+  selfOk(){ this._good(); },
+  next(){ this.i++; this.reps=0; this.render(); } };
+
+/* ---------- tone trainer: hear a tone, identify it, 3-in-a-row to master ---------- */
+const ToneTrainer={
+  CONTOUR:{1:'M6 13 L66 13',2:'M6 27 L66 7',3:'M6 9 C22 30,46 30,66 13',4:'M6 7 L66 27'},
+  NAMES:['','1st · high & flat','2nd · rising','3rd · dip then rise','4th · sharp fall'],
+  POOL:[{t:['妈','麻','马','骂'],g:['mother','hemp','horse','scold']},
+        {t:['衣','姨','椅','意'],g:['clothes','aunt','chair','meaning']},
+        {t:['夫','服','斧','父'],g:['husband','clothes','axe','father']},
+        {t:['汤','糖','躺','烫'],g:['soup','sugar','lie down','scald']}],
+  i:0, streak:0, ans:0, cur:null,
+  start(){ this.streak=0; taskShell('Tone trainer · 声调',`<div id="ttRoot"></div>`); this.round(); Track.ev('tone_trainer_start'); },
+  round(){ const set=this.POOL[Math.floor(Math.random()*this.POOL.length)]; const tone=1+Math.floor(Math.random()*4);
+    this.ans=tone; this.cur={set,tone}; const root=$('#ttRoot'); if(!root)return;
+    setProg(this.streak/3);
+    root.innerHTML=`<div class="tt-wrap">
+      <div class="tt-streak">${'●'.repeat(this.streak)}${'○'.repeat(Math.max(0,3-this.streak))}<span>${this.streak}/3 in a row</span></div>
+      <button class="tt-play" onclick="ToneTrainer.play()">${I.spk||'▶'} Hear the tone</button>
+      <div class="tt-q">Which tone did you hear?</div>
+      <div class="tt-opts">${[1,2,3,4].map(n=>`<button class="tt-opt" data-n="${n}" onclick="ToneTrainer.pick(${n})">
+         <svg viewBox="0 0 72 34" aria-hidden="true"><path d="${this.CONTOUR[n]}"/></svg><span>Tone ${n}</span></button>`).join('')}</div>
+      <div class="tt-fb" id="ttFb"></div></div>`;
+    setTimeout(()=>this.play(),350); },
+  play(){ const c=this.cur; if(!c)return; TTS.speak(c.set.t[c.tone-1],0.7); },
+  pick(n){ const c=this.cur; if(!c)return; const fb=$('#ttFb'); const ok=n===this.ans; const z=c.set.t[c.tone-1];
+    $$('.tt-opt').forEach(b=>{ b.disabled=true; if(+b.dataset.n===this.ans)b.classList.add('ok'); else if(+b.dataset.n===n)b.classList.add('no'); });
+    if(ok){ SFX.good(); this.streak++;
+      if(fb)fb.innerHTML=`<b class="ok">Correct!</b> ${this.NAMES[this.ans]} · <span class="han">${esc(z)}</span> (${esc(c.set.g[c.tone-1])})`;
+      if(this.streak>=3){ SFX.complete(); Celebrate.burst(); bumpActivity('study'); this.streak=0;
+        if(fb)fb.innerHTML+=`<div class="tt-win">3 in a row! 太棒了 🎉</div>`; }
+      setTimeout(()=>this.round(),1250); }
+    else { SFX.bad(); this.streak=0;
+      if(fb)fb.innerHTML=`<b class="no">It was Tone ${this.ans}</b> — ${this.NAMES[this.ans]}. Listen for the pitch.`;
+      setTimeout(()=>this.round(),1900); } }
+};
+
+/* ---------- graded reader: comprehensible input (i+1) with tap-to-look-up ---------- */
+const READER_STORIES=[
+ {id:'day',emoji:'🌅',title:'我的一天',en:'My Day',level:'HSK 1',lines:[
+   {zh:'我叫小明。',py:'Wǒ jiào Xiǎo Míng.',en:'My name is Xiao Ming.'},
+   {zh:'我是学生。',py:'Wǒ shì xuésheng.',en:'I am a student.'},
+   {zh:'我每天喝茶。',py:'Wǒ měitiān hē chá.',en:'I drink tea every day.'},
+   {zh:'我喜欢吃米饭。',py:'Wǒ xǐhuan chī mǐfàn.',en:'I like to eat rice.'},
+   {zh:'晚上我看书。',py:'Wǎnshang wǒ kàn shū.',en:'In the evening I read.'} ]},
+ {id:'family',emoji:'👨‍👩‍👧',title:'我的家',en:'My Family',level:'HSK 1',lines:[
+   {zh:'我家有四个人。',py:'Wǒ jiā yǒu sì ge rén.',en:'There are four people in my family.'},
+   {zh:'爸爸是老师。',py:'Bàba shì lǎoshī.',en:'My dad is a teacher.'},
+   {zh:'妈妈喜欢喝咖啡。',py:'Māma xǐhuan hē kāfēi.',en:'My mom likes coffee.'},
+   {zh:'我有一个妹妹。',py:'Wǒ yǒu yí ge mèimei.',en:'I have a younger sister.'},
+   {zh:'我们都很高兴。',py:'Wǒmen dōu hěn gāoxìng.',en:'We are all very happy.'} ]},
+ {id:'cafe',emoji:'☕',title:'在咖啡店',en:'At the Cafe',level:'HSK 2',lines:[
+   {zh:'今天天气很好。',py:'Jīntiān tiānqì hěn hǎo.',en:'The weather is nice today.'},
+   {zh:'我去咖啡店。',py:'Wǒ qù kāfēi diàn.',en:'I go to the cafe.'},
+   {zh:'我要一杯热咖啡。',py:'Wǒ yào yì bēi rè kāfēi.',en:'I want a cup of hot coffee.'},
+   {zh:'咖啡很好喝。',py:'Kāfēi hěn hǎohē.',en:'The coffee is delicious.'},
+   {zh:'我在那儿看书。',py:'Wǒ zài nàr kàn shū.',en:'I read there.'} ]} ];
+const Reader={ _gloss:null, _pt:null,
+  gloss(){ if(this._gloss)return this._gloss; const m={};
+    const add=arr=>arr&&arr.forEach(w=>{ if(w&&w.zh&&!m[w.zh])m[w.zh]={py:w.py||'',en:(w.en||'').split(';')[0]}; });
+    (window.LESSONS||[]).forEach(l=>add(l.words)); (window.SCEN||[]).forEach(s=>add(s.words));
+    this._gloss=m; return m; },
+  open(){ taskShell('Reading · 阅读',`<div class="rd-wrap"><p class="h-sub" style="text-align:center">Short stories you can actually read. Tap a line to hear it, tap a word to look it up.</p><div class="rd-list" id="rdList"></div></div>`);
+    const el=$('#rdList'); if(el)el.innerHTML=READER_STORIES.map(s=>`<button class="rd-card" onclick="Reader.read('${s.id}')">
+       <span class="rd-emoji">${s.emoji}</span><span class="rd-cbody"><span class="rd-ct">${esc(s.title)} · ${esc(s.en)}</span><span class="rd-cs">${s.lines.length} lines</span></span><span class="rd-level">${esc(s.level)}</span></button>`).join('');
+    Track.ev('reader_open'); },
+  read(id){ const s=READER_STORIES.find(x=>x.id===id); if(!s)return;
+    taskShell('Reading · '+s.title, `<div class="rd-story">${s.lines.map((ln,i)=>`<div class="rd-line" onclick="Reader.line('${id}',${i})">
+       <div class="rd-zh">${this.seg(ln.zh)}</div><div class="rd-py">${esc(ln.py)}</div><div class="rd-en">${esc(ln.en)}</div></div>`).join('')}
+       <div class="task-cta"><button class="btn black lg" onclick="bumpActivity('study');Celebrate.burst();go('home')">Finish reading</button></div></div>
+       <div class="rd-pop" id="rdPop"></div>`);
+    setProg(1); Track.ev('reader_read',{id}); },
+  seg(zh){ const g=this.gloss(); let out=''; const chars=[...zh];
+    for(let i=0;i<chars.length;){ let m=null;
+      for(let L=Math.min(4,chars.length-i);L>=1;L--){ const sub=chars.slice(i,i+L).join(''); if(g[sub]){ m={sub,L}; break; } }
+      if(m){ out+=`<span class="w" onclick="event.stopPropagation();Reader.word('${esc(m.sub)}')">${esc(m.sub)}</span>`; i+=m.L; }
+      else { out+=esc(chars[i]); i++; } }
+    return out; },
+  line(id,i){ const s=READER_STORIES.find(x=>x.id===id); if(!s||!s.lines[i])return; TTS.speak(s.lines[i].zh,0.8); },
+  word(zh){ const g=this.gloss()[zh]; TTS.speak(zh,0.7); const pop=$('#rdPop'); if(!pop)return;
+    pop.innerHTML=`<div class="z han">${esc(zh)}</div>${g?`<div class="p">${esc(g.py)}</div><div class="e">${esc(g.en)}</div>`:'<div class="e">Tap to hear it</div>'}`;
+    pop.classList.add('on'); clearTimeout(this._pt); this._pt=setTimeout(()=>pop.classList.remove('on'),2600); } };
 function writeTab(m){ const show=(id,v)=>{const e=$('#'+id);if(e)e.style.display=v?'':'none';};
   show('wtStroke',m==='stroke'); show('wtComplete',m==='complete');
   $$('#writeTabs .vtab').forEach(b=>b.classList.toggle('on',b.dataset.wt===m));
@@ -1192,6 +1465,7 @@ function paintProfile(){ $('#pStreak').textContent=streak();
   $('#setPy').checked=!!S.settings.py; $('#setEn').checked=!!S.settings.en; $('#setSpeed').value=String(S.settings.speed||1);
   $('#setSfx').checked=S.settings.sfx!==false; $('#setVib').checked=S.settings.vib!==false;
   if($('#setDark'))$('#setDark').checked=S.settings.theme==='dark';
+  if($('#setNotify'))$('#setNotify').checked=!!S.settings.notify && (!('Notification' in window)||Notification.permission==='granted');
   if($('#setMic'))$('#setMic').value=(S.settings.ptt!==false)?'ptt':'free';
   if($('#setAiSpeed'))$('#setAiSpeed').value=S.settings.aiSpeed||'slow';
   if($('#setAiVoice'))$('#setAiVoice').value=S.settings.aiVoice||'Aoede';
@@ -1266,6 +1540,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='setDark'){ S.settings.theme=e.target.checked?'dark':'light'; save(); applyTheme(); }
   if(e.target.id==='setSfx'){S.settings.sfx=e.target.checked;save();}
   if(e.target.id==='setVib'){S.settings.vib=e.target.checked;save(); if(e.target.checked)haptic();}
+  if(e.target.id==='setNotify'){ if(e.target.checked){ Notify.enable().then(ok=>{ e.target.checked=ok; toast(ok?'Daily reminders on 加油':'Allow notifications in your browser to enable reminders'); }); } else { Notify.disable(); toast('Reminders off'); } }
   if(e.target.id==='setPy'){S.settings.py=e.target.checked;save();}
   if(e.target.id==='setEn'){S.settings.en=e.target.checked;save();}
   if(e.target.id==='setVoice'){S.settings.voice=e.target.value;save();}
@@ -1296,13 +1571,13 @@ const ROLEPLAYS=[
   {id:'rp_friend',zh:'交朋友',en:'Meet a new friend',role:'You are a friendly Chinese student meeting the learner for the first time. Ask their name, where they are from, what they like.',goal:'Introduce yourself and ask their name',words:['你好','你叫什么名字','我叫','你是哪国人','认识你很高兴']},
   {id:'rp_hotel',zh:'酒店',en:'Check in at a hotel',role:'You are a hotel receptionist. Help the guest check in, ask their name, give them a room number, mention breakfast time.',goal:'Check in and ask about breakfast',words:['你好','我要','房间','几号','早饭','几点','谢谢']}
 ];
-const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:false, talkMode:'free', lessonId:null, scenId:null, speed:'slow', voice:'Aoede', cultureCtx:'', cultureVocab:null, _pendingCulture:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
+const AITalk={ topic:'free', customTopic:'', level:2, englishHelp:true, ptt:false, _talking:false, talkMode:'free', lessonId:null, scenId:null, speed:'slow', voice:'Aoede', cultureCtx:'', cultureVocab:null, _pendingCulture:null, _pendingLesson:null, hist:[], _log:[], speaking:false, listening:false, busy:false, muted:false, ended:true, raf:null, sys:'', empties:0, _wired:false,
   TOPICS:[['free','Free chat'],['greet','Greetings'],['family','Family'],['food','Food & drink'],['shop','Shopping'],['way','Directions']],
   open(){ this.ended=false; this.level=curLevel(); this.hist=[]; this.empties=0;
     this.speed=S.settings.aiSpeed||'slow'; this.voice=S.settings.aiVoice||'Aoede';
     { const rep=$('#atReport'); if(rep)rep.hidden=true; }
     this.ptt = S.settings.ptt!==false; // default push-to-talk
-    this._wire(); this.closeHistory(); this._showChooser(true); this._color('idle');
+    this._wire(); this.closeHistory(); this._showChooser(true); this._renderTopics(); this._color('idle');
     $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; this._setBadge(null); this._startWave(); this._renderHistory();
     const signedIn=!!Cloud.user;
     if(signedIn){
@@ -1319,7 +1594,12 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
       this.cultureCtx=t.ai+' Use ONLY simple HSK 1 words and keep each turn to one short sentence.';
       this.cultureVocab=(t.phrases||[]).map(p=>p.z); this.talkMode='free'; this.topic='free';
       if(signedIn){ this._showChooser(false); $('#atNote').innerHTML='文化 · '+esc(t.en); setTimeout(()=>this.start(),250); }
-    } else { this.cultureCtx=''; this.cultureVocab=null; } },
+    } else { this.cultureCtx=''; this.cultureVocab=null; }
+    // A lesson "Practice with your tutor" launch jumps straight into mission mode for it.
+    if(this._pendingLesson){ const l=findUnit(this._pendingLesson); this._pendingLesson=null;
+      if(signedIn && l){ this.cultureCtx=''; this.talkMode='mission'; this.lessonId=l.id; this.level=l.level||curLevel();
+        this._showChooser(false); $('#atNote').innerHTML='练习 · Lesson '+(l.lesson||'')+': '+esc(l.title.en); setTimeout(()=>this.start(),250); } } },
+  launchLesson(id){ if(!Cloud.user){ openAuth(); return; } this._pendingLesson=id; go('aitalk'); },
   _wire(){ if(this._wired)return; this._wired=true;
     $('#atBack').onclick=()=>this.endWithReport(); $('#atEnd').onclick=()=>this.endWithReport();
     $('#atCapToggle').onclick=()=>$('#v-aitalk').classList.toggle('nocaps');
@@ -1348,9 +1628,8 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     mic.addEventListener('pointerdown',toggleMic);
     $('#atSend').onclick=()=>{ const v=$('#atType').value.trim(); if(v){$('#atType').value='';this.userTurn(v);} };
     $('#atType').addEventListener('keydown',e=>{ if(e.key==='Enter'){const v=e.target.value.trim();if(v){e.target.value='';this.userTurn(v);}} });
-    $('#atTopics').innerHTML=this.TOPICS.map((t,i)=>`<button class="at-topic ${i===0?'on':''}" data-t="${t[0]}">${esc(t[1])}</button>`).join('');
-    $$('#atTopics .at-topic').forEach(b=>b.onclick=()=>{ this.topic=b.dataset.t; $$('#atTopics .at-topic').forEach(x=>x.classList.toggle('on',x===b)); });
-    $$('#atLevelSeg button').forEach(b=>b.onclick=()=>{ this.level=+b.dataset.lv; $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
+    this._renderTopics();
+    $$('#atLevelSeg button').forEach(b=>b.onclick=()=>{ this.level=+b.dataset.lv; $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',x===b)); this._renderTopics(); });
     $$('#atEngSeg button').forEach(b=>b.onclick=()=>{ this.englishHelp=b.dataset.en==='1'; $$('#atEngSeg button').forEach(x=>x.classList.toggle('on',x===b)); });
     $$('#atModeSeg button').forEach(b=>b.onclick=()=>{ this.talkMode=b.dataset.mode; $$('#atModeSeg button').forEach(x=>x.classList.toggle('on',x===b)); this._modeRows(); });
     const ls=$('#atLessonSel'); if(ls) ls.onchange=()=>{this.lessonId=ls.value;};
@@ -1358,7 +1637,27 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
   _fillLessons(){ const sel=$('#atLessonSel'); if(!sel)return; const ll=LESSONS.filter(l=>l.level===this.level&&isLessonUnlocked(l));
     sel.innerHTML=ll.map(l=>`<option value="${l.id}">L${l.lesson}: ${esc(l.title.en)}</option>`).join('');
     if(ll.length) this.lessonId=sel.value; },
-  _modeRows(){ const m=this.talkMode; const lr=$('#atLessonRow'),tp=$('#atTopics');
+  // Topic chips = suggested (from lessons you've finished) + presets + "your own".
+  _allTopics(){ const out=[];
+    const done=LESSONS.filter(l=>S.doneScen[l.id]).sort((a,b)=>(b.level-a.level)||(b.lesson-a.lesson)).slice(0,3);
+    done.forEach(l=>out.push(['sug:'+l.id,'🆕 '+l.title.en]));
+    this.TOPICS.forEach(t=>out.push(t));
+    out.push(['custom','✏️ My own topic']);
+    return out; }
+  ,_renderTopics(){ const el=$('#atTopics'); if(!el)return; const list=this._allTopics();
+    if(!list.some(t=>t[0]===this.topic)) this.topic='free';
+    el.innerHTML=list.map(t=>`<button class="at-topic ${t[0]===this.topic?'on':''}" data-t="${esc(t[0])}">${esc(t[1])}</button>`).join('')
+      +`<div class="at-custom-wrap" id="atCustomWrap" style="display:${this.topic==='custom'?'flex':'none'}"><input id="atCustomIn" class="at-sel" maxlength="80" autocomplete="off" placeholder="What do you want to talk about? e.g. my weekend, food I like…" value="${esc(this.customTopic||'')}"></div>`;
+    $$('#atTopics .at-topic').forEach(b=>b.onclick=()=>{ this.topic=b.dataset.t; $$('#atTopics .at-topic').forEach(x=>x.classList.toggle('on',x===b));
+      const cw=$('#atCustomWrap'); if(cw)cw.style.display=this.topic==='custom'?'flex':'none'; if(this.topic==='custom'){ const ci=$('#atCustomIn'); if(ci)setTimeout(()=>ci.focus(),30); } });
+    const ci=$('#atCustomIn'); if(ci)ci.oninput=()=>{ this.customTopic=ci.value; }; }
+  // Human-readable description of the chosen topic, fed into the tutor's system prompt.
+  ,_topicText(){ const t=this.topic||'free';
+    if(t==='custom'){ return (this.customTopic||'').replace(/\s+/g,' ').trim().slice(0,80)||'free chat'; }
+    if(t.indexOf('sug:')===0){ const l=LESSONS.find(x=>x.id===t.slice(4));
+      if(l) return l.title.en+' (practise these words: '+l.words.slice(0,8).map(w=>w.zh).join(' ')+')'; }
+    return ((this.TOPICS.find(x=>x[0]===t)||[])[1]||'free chat').replace(/^[^ ]+ /,''); }
+  ,_modeRows(){ const m=this.talkMode; const lr=$('#atLessonRow'),tp=$('#atTopics');
     if(lr)lr.style.display=m==='mission'?'flex':'none'; if(tp)tp.style.display=m==='free'?'flex':'none';
     if(m==='mission')this._fillLessons(); },
   _showChooser(b){ $$('#atLevelSeg button').forEach(x=>x.classList.toggle('on',+x.dataset.lv===this.level));
@@ -1417,7 +1716,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     this._showChooser(false); this.hist=[]; this.busy=false; this.muted=false; this.speaking=false; this.listening=false; this._talking=false; this.empties=0;
     this._failed=false; this.mode=null; this._aiText=''; this._userText=''; this._micLvl=0; this._outLvl=0; this._turnPending=false; this._turnId=0;
     this._resumeHandle=null; this._reconnecting=false; this._reconnects=0; this._log=[];
-    this._admin=false; this._remaining=null; this._reportedSec=0; this._usedStart=0; clearInterval(this._usageTimer);
+    this._admin=false; this._remaining=null; this._reportedSec=0; this._activeSec=0; this._lastTick=0; clearInterval(this._usageTimer);
     // Resolve mission lesson words if in mission mode
     this._missionLesson=null; this._missionWords=[]; this._roleplay=null;
     if(this.talkMode==='mission'&&this.lessonId){ const ls=findUnit(this.lessonId);
@@ -1473,18 +1772,33 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     }catch(e){ if(e&&e.quota){ this._teardownAudio(); this._quotaReached(); return; } this._liveFail(e); }
   },
   /* ---- daily free-time quota (admins unlimited) ---- */
-  _startUsageTimer(){ this._usedStart=Date.now(); this._reportedSec=0; clearInterval(this._usageTimer);
-    this._usageTimer=setInterval(()=>this._tickUsage(),3000); this._tickUsage(); },
+  // Only "active" time counts against the daily quota: AI responding (audio out) or the
+  // learner actually talking (holding PTT, or hands-free mic open). Idle/thinking is free.
+  _isActive(){ if(this.mode!=='live')return false;
+    if(this.state==='speaking')return true;                              // AI is responding
+    if(this._talking)return true;                                        // user holding to talk
+    if(!this.ptt && this.state==='listening' && !this.muted)return true; // hands-free mic streaming
+    return false; },
+  _startUsageTimer(){ this._activeSec=0; this._reportedSec=0; this._lastTick=Date.now(); clearInterval(this._usageTimer);
+    this._usageTimer=setInterval(()=>this._tickUsage(),2000); this._tickUsage(); },
   _tickUsage(){ if(this.ended||this.mode!=='live'){ clearInterval(this._usageTimer); return; }
-    const elapsed=Math.floor((Date.now()-(this._usedStart||Date.now()))/1000);
+    const now=Date.now(); const dt=(now-(this._lastTick||now))/1000; this._lastTick=now;
+    if(this._isActive()) this._activeSec=(this._activeSec||0)+dt;
+    const used=Math.floor(this._activeSec||0);
     const el=$('#atBadge');
     if(el){ el.hidden=false; el.className='at-badge live';
-      el.textContent=this._admin?'● Live · ∞':('● Live · '+this._fmt(Math.max(0,(this._remaining||0)-elapsed))+' left'); }
-    if(!this._admin && this._remaining!=null && elapsed>=this._remaining){ this._flushUsage(); this._limitReached(); return; }
-    if(elapsed-(this._reportedSec||0)>=20){ const d=elapsed-this._reportedSec; this._reportedSec=elapsed; this._reportUsage(d); } },
+      el.textContent=this._admin?'● Live · ∞':('● Live · '+this._fmt(Math.max(0,(this._remaining||0)-used))+' left'); }
+    if(!this._admin && this._remaining!=null && used>=this._remaining){ this._flushUsage(); this._limitReached(); return; }
+    if(used-(this._reportedSec||0)>=20){ const d=used-this._reportedSec; this._reportedSec=used; this._reportUsage(d); } },
   async _reportUsage(delta){ if(this._admin||delta<=0)return; try{ await fetch('/api/usage',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({seconds:delta})}); }catch(e){} },
-  _flushUsage(){ clearInterval(this._usageTimer); if(this._admin||!this._usedStart)return;
-    const elapsed=Math.floor((Date.now()-this._usedStart)/1000); const d=elapsed-(this._reportedSec||0); this._reportedSec=elapsed; this._usedStart=0; if(d>0)this._reportUsage(d); },
+  _flushUsage(){ clearInterval(this._usageTimer); if(this._admin)return;
+    const used=Math.floor(this._activeSec||0); const d=used-(this._reportedSec||0); this._reportedSec=used; if(d>0)this._reportUsage(d); },
+  // Tell the learner how much AI-tutor time they have left today (called when a session ends).
+  _remainingNotice(){ if(this._admin||this._remaining==null)return;
+    const rem=Math.max(0,Math.floor((this._remaining||0)-(this._activeSec||0)));
+    if(rem<=0){ toast("That's your AI tutor time for today — see you tomorrow!"); return; }
+    const m=Math.floor(rem/60), s=rem%60;
+    toast('AI tutor: '+(m?m+' min ':'')+(s||!m?s+' sec ':'')+'left today'); },
   _fmt(s){ s=Math.max(0,s|0); const m=Math.floor(s/60),ss=s%60; return m+':'+(ss<10?'0':'')+ss; },
   _limitReached(){ this._teardownAudio(); this.mode=null; this.speaking=false; this.listening=false; this._setBadge(null); this._color('idle');
     $('#atStatus').textContent='Daily limit reached'; $('#atUser').hidden=true;
@@ -1645,7 +1959,7 @@ HOW TO RUN IT:
     this._teardownAudio(); this.mode='fallback'; this.speaking=false; this.listening=false;
     this._setBadge('text'); $('#atTypeRow').style.display = SR ? 'none' : 'flex'; this._aiText=''; this._userText='';
     $('#atUser').hidden=true; this._color('thinking'); this.greet(); },
-  _sys(){ const tp=((this.TOPICS.find(t=>t[0]===this.topic)||[])[1]||'free chat').replace(/^[^ ]+ /,''); const lv=this.level;
+  _sys(){ const tp=this._topicText(); const lv=this.level;
     return `You are 小李 (Xiǎo Lǐ), a fun, patient Mandarin tutor for an English speaker at HSK ${lv===1?'1':'1—2'} level. Topic: ${tp}.\nRULES: Reply with ONE short simplified-Chinese sentence (${lv===1?'max ~8 characters, ONLY HSK1 words':'max ~12 characters, ONLY HSK1—2 words'}), then its pinyin, then a short English gloss. Speak slowly and simply. If the learner makes a mistake or uses English, kindly correct them and explicitly ask them to repeat the correct Chinese phrase out loud. Teach them by introducing one new simple word related to the topic naturally. Always keep the conversation going by asking a simple question or prompting them to repeat. Format EXACTLY:\nZH: ...\nPY: ...\nEN: ...`; },
   _parse(out){ const zh=((out.match(/ZH[:：]\s*(.+)/i)||[])[1]||(out||'').split('\n')[0]||'').trim();
     const py=((out.match(/PY[:：]\s*(.+)/i)||[])[1]||'').trim(); const en=((out.match(/EN[:：]\s*(.+)/i)||[])[1]||'').trim(); return {zh,py,en}; },
@@ -1695,9 +2009,9 @@ HOW TO RUN IT:
   // what to practice next) instead of just dropping the user back home.
   async endWithReport(){
     const log=(this._log||[]).slice(); const rp=this._roleplay;
-    if(this.mode!=='live' || log.length<2){ this.close(); return; }
+    if(this.mode!=='live' || log.length<2){ if(this.mode==='live'){ this._flushUsage(); this._remainingNotice(); } this.close(); return; }
     // Stop the live session + audio, but stay on the AI screen to show the card.
-    this._flushUsage();
+    this._flushUsage(); this._remainingNotice();
     Hist.add({t:Date.now(),topic:this.topic,level:this.level,turns:log}); this._summarize(log);
     Track.ev('ai_tutor_end',{turns:log.length,topic:this.topic,level:this.level});
     bumpActivity('aitutor');
@@ -1797,7 +2111,7 @@ Only include REAL mistakes in corrections (max 4); if they spoke well, return an
     const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({system:sys,contents:[{role:'user',parts:[{text:(prev?('Earlier memory: '+prev+'\n\n'):'')+'Latest session:\n'+text}]}]})});
     if(r.ok){ const j=await r.json(); const m=(j.text||'').trim(); if(m) Hist.setMemory(m); }
   }catch(e){} },
-  _topicLabel(t){ return ((this.TOPICS.find(x=>x[0]===t)||[])[1]||'Conversation'); },
+  _topicLabel(t){ if(t==='custom')return 'My topic'; if((t||'').indexOf('sug:')===0){ const l=LESSONS.find(x=>x.id===t.slice(4)); return l?l.title.en:'Lesson'; } return ((this.TOPICS.find(x=>x[0]===t)||[])[1]||'Conversation'); },
   _itemRow(s,i,cls){ const d=new Date(s.t), turns=(s.turns||[]).length;
     return `<button class="${cls}" onclick="AITalk.openSession(${i})"><span><span class="hl">${esc(this._topicLabel(s.topic))} · Level ${s.level}</span><span class="hs">${d.toLocaleDateString()} · ${d.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})} · ${turns} lines</span></span><span class="hgo">›</span></button>`; },
   // Compact recent list on the chooser panel; "See all" opens the full sheet.
@@ -1850,11 +2164,23 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
   ],
   TONES:[{z:'妈',p:'mā',e:'mother',d:'1st tone: high & flat ‾'},{z:'麻',p:'má',e:'hemp',d:'2nd tone: rising /'},{z:'马',p:'mǎ',e:'horse',d:'3rd tone: dip then rise ∨'},{z:'骂',p:'mà',e:'scold',d:'4th tone: sharp fall \\'}],
   PHR:[{z:'你好',p:'nǐ hǎo',e:'Hello'},{z:'谢谢',p:'xiè xie',e:'Thank you'},{z:'对不起',p:'duì bu qǐ',e:'Sorry'},{z:'没关系',p:'méi guān xi',e:"It's okay"},{z:'再见',p:'zài jiàn',e:'Goodbye'},{z:'多少钱',p:'duō shao qián',e:'How much?'},{z:'我不懂',p:'wǒ bù dǒng',e:"I don't understand"},{z:'加油',p:'jiā yóu',e:'You can do it!'}],
+  PKEY:'jy_onboard_prog',
+  // Persist in-progress onboarding so backgrounding/closing the app (common on iOS Safari)
+  // doesn't restart the placement test from the beginning.
+  _save(){ try{ store.setItem(this.PKEY,JSON.stringify({step:this.step,qi:this.qi,score:this.score,path:this.path,qs:this.qs})); }catch(e){} },
+  _clear(){ try{ store.removeItem(this.PKEY); }catch(e){} },
+  _restore(){ try{ const p=JSON.parse(store.getItem(this.PKEY)||'null');
+    if(p&&typeof p.step==='number'){ this.step=p.step; this.qi=p.qi||0; this.score=p.score||0; this.path=p.path||''; this.qs=p.qs||null; return true; } }catch(e){} return false; },
   open(force){ if(!force && S.onboarded) return; this.step=0; this.qi=0; this.score=0; this.path=''; this.qs=null;
-    const bg=$('#onboardBg'); if(bg){ bg.hidden=false; this.render(); } Track.ev('onboard_open',{force:!!force}); },
-  close(done){ const bg=$('#onboardBg'); if(bg)bg.hidden=true;
+    if(!force) this._restore();   // resume where they left off if they came back mid-flow
+    const bg=$('#onboardBg'); if(bg){ bg.hidden=false; this.render(); } Track.ev('onboard_open',{force:!!force,resumed:this.step>0}); },
+  close(done){ const bg=$('#onboardBg'); if(bg)bg.hidden=true; this._clear();
     if(done && !S.onboarded){ S.onboarded=true; S.xp=(S.xp||0)+25; save(); toast('+25 XP · Welcome to JiaYou!'); checkBadges(); Track.ev('onboard_done',{path:this.path,score:this.score}); }
     try{ paintHome(); paintProfile(); paintLessons(); }catch(e){} },
+  // "Look around first": let a new user explore before committing to the primer/test.
+  // Doesn't mark them onboarded, so the quick setup is still offered later.
+  preview(){ Track.ev('onboard_preview'); this.close(false);
+    toast('Look around! Tap Profile → Beginner intro anytime to do the quick setup.'); go('home'); },
   sayLoud(z){ if(this._speaking)return; this._speaking=true;
     try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(z); u.lang='zh-CN'; u.rate=0.72; u.volume=1.0;
       if(TTS._best)u.voice=TTS._best;
@@ -1903,7 +2229,7 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
               :'You scored <b>'+this.score+'/'+total+'</b> — no worries! Level 1 will teach you everything step by step.')
         :'You just learned the tones and survival phrases — great start! Level 1 lessons are ready for you.'}</p>
       <div class="ob-result-badge">${(window.BADGE_SVG&&window.BADGE_SVG[pass?'bdg-trophy':'bdg-sprout'])||''}</div>
-      <button class="btn black lg" onclick="Onboard.close(true);go('lessons')">Start learning →</button>
+      <button class="btn black lg" onclick="Onboard.close(true);go('home')">Start learning →</button>
       <button class="btn ghost" onclick="Onboard.close(true);go('aitalk')">Try the AI Tutor</button>`; },
   // When the test is passed: mark all HSK1 lessons as done so they're all unlocked.
   unlockAllHSK1(){ const h1=LESSONS.filter(l=>l.level===1); h1.forEach(l=>{S.doneScen[l.id]=true;}); save(); },
@@ -1927,14 +2253,16 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
       <h2 class="ob-question">${q.q}</h2>${extra}
       <div class="ob-opts">${opts.map(o=>`<button class="ob-opt" onclick="Onboard.answer('${esc(o)}')">${esc(o)}</button>`).join('')}</div>`;
     if(q.type==='listen') setTimeout(()=>this.sayLoud(q.zh),500); },
-  render(){ const c=$('#onboardCard'); if(!c)return; const st=this.step;
+  render(){ const c=$('#onboardCard'); if(!c)return; const st=this.step; this._save();
     if(st===0){ c.innerHTML=`<div class="ob-skip"><button onclick="Onboard.close(false)">Skip</button></div>
-      <div class="ob-mark han">加油</div><h2>Welcome to JiaYou! 欢迎</h2>
-      <p class="ob-sub">Learn Mandarin Chinese (HSK 1–2) with guided lessons, a live AI tutor, and real culture.</p>
+      <div class="ob-mascot">🐼</div>
+      <div class="ob-mark han">加油</div><h2>Hi! I'm Pàng Pàng 🐼</h2>
+      <p class="ob-sub">I'll be your guide. Learn Mandarin Chinese (HSK 1–2) with guided lessons, a live AI tutor, and real culture.</p>
       <p class="ob-sub"><b>How much Chinese do you know?</b></p>
       <div class="ob-choices">
         <button class="btn black lg" onclick="Onboard.path='new';Onboard.go(1)">I'm brand new to Chinese</button>
         <button class="btn ghost lg" onclick="Onboard.path='test';Onboard.pickQs();Onboard.go(3)">I know some — test me!</button>
+        <button class="ob-preview" onclick="Onboard.preview()">Just let me look around first →</button>
       </div>`; }
     else if(st===1){ c.innerHTML=`<div class="ob-skip"><button onclick="Onboard.go(2)">Skip →</button></div>
       <h2>The 4 tones of Mandarin</h2>
@@ -1951,6 +2279,7 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
     else if(st===3){ this.renderQ(); } } };
 
 /* ---------- boot ---------- */
-protectStreak(); checkBadges(true);
+protectStreak(); checkBadges(true); seedMilestones();
+if(S.settings.notify){ try{ Notify.schedule(); }catch(e){} }   // keep the daily reminder rolling
 buildNav(); applyTheme(); TTS.load(); Track.init(); Cloud.init(); paintTop(); paintHome(); paintLessons(); paintLib(); paintReviewHome(); paintProfile();
 go('home');

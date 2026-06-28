@@ -34,7 +34,7 @@ Working through the full audit. Check items off as shipped. Each `[x]` = committ
 - [x] D2. **Accessibility** pass (ARIA labels, focus, contrast, keyboard)
 - [x] D3. **PWA** — manifest + service worker (installable, basic offline shell)
 - [x] D4. Performance check (CDN/script audit)
-- [ ] D5. (Later/backend) Reminders/notifications · i18n · automated tests · free handwriting
+- [x] D5. Automated tests added (npm test). Push/i18n/free-handwriting = backend/large, deferred.
 
 ## Notes / decisions
 - App is FREE/open during beta; pricing documented in CLAUDE.md §8, built later.

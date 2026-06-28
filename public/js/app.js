@@ -160,9 +160,9 @@ function bumpActivity(type){const d=todayKey();S.activity[d]=S.activity[d]||{n:0
   const lvlAfter=xpLevel(S.xp);
   Track.ev('activity',{type,xp:S.xp,streak:streak()});
   save(); pushLeaderboard(); paintHome();
-  if(lvlAfter>lvlBefore){ SFX.complete(); toast(`🎉 Level ${lvlAfter}! +${gain} XP`); Track.ev('level_up',{level:lvlAfter}); }
-  else if(questDone){ SFX.complete(); toast('🏅 Daily quests complete! +30 XP'); Track.ev('daily_quests_done'); }
-  else if(S.activity[d].n===DAILY_GOAL){ SFX.complete(); toast('🎯 Daily goal complete! 加油!'); Track.ev('daily_goal'); }
+  if(lvlAfter>lvlBefore){ SFX.complete(); toast(`Level ${lvlAfter}! +${gain} XP`); Track.ev('level_up',{level:lvlAfter}); }
+  else if(questDone){ SFX.complete(); toast('Daily quests complete! +30 XP'); Track.ev('daily_quests_done'); }
+  else if(S.activity[d].n===DAILY_GOAL){ SFX.complete(); toast('Daily goal complete! 加油!'); Track.ev('daily_goal'); }
   checkBadges();
 }
 /* ---------- achievements / badges ---------- */
@@ -192,7 +192,7 @@ function badgeProgress(b){ const wp=wordsPracticed(),st=streak(),lv=xpLevel(S.xp
   const m=map[b.id]; return m?(Math.min(m[0],m[1])+'/'+m[1]):''; }
 function checkBadges(silent){ S.badges=S.badges||[]; const fresh=[];
   for(const b of BADGES){ if(!S.badges.includes(b.id)){ try{ if(b.ok()){ S.badges.push(b.id); fresh.push(b); } }catch(e){} } }
-  if(fresh.length){ save(); if(!silent)fresh.forEach(b=>{ SFX.complete(); toast(b.e+' Badge unlocked: '+b.t); Track.ev('badge',{id:b.id}); }); }
+  if(fresh.length){ save(); if(!silent)fresh.forEach(b=>{ SFX.complete(); toast('Badge unlocked: '+b.t); Track.ev('badge',{id:b.id}); }); }
   return fresh; }
 // Upsert this user's row into the public weekly leaderboard (debounced).
 let _lbT=null;
@@ -212,7 +212,7 @@ function protectStreak(){ const day=864e5;
   const dby=new Date(Date.now()-2*day).toISOString().slice(0,10);
   if(!dayOK(y) && dayOK(dby) && (S.freezes||0)>0){        // yesterday missed but a streak existed
     S.activity[y]={n:0,t:{},frozen:true}; S.freezes--; save();
-    toast('🧊 Streak freeze used! Your'+streak()+'-day streak is safe!'); Track.ev('streak_freeze'); } }
+    toast('Streak freeze used! Your '+streak()+'-day streak is safe!'); Track.ev('streak_freeze'); } }
 const wordsPracticed=()=>Object.keys(S.srs).length;
 
 /* ---------- units: lessons + scenarios share the same engines ---------- */
@@ -324,7 +324,7 @@ function isLessonUnlocked(l){ // Unlock by the lesson's OWN level, so it's corre
   if(l.level===2 && i===0){ const h1=LESSONS.filter(x=>x.level===1); return h1.every(x=>S.doneScen[x.id]); }
   if(i<=0)return true;
   return !!S.doneScen[ll[i-1].id]; }
-function lessonLocked(prevNum){ toast('🔒 Finish Lesson '+prevNum+' first to unlock this one.'); }
+function lessonLocked(prevNum){ toast('Finish Lesson '+prevNum+' first to unlock this one.'); }
 function lessonCard(l){
   if(!Cloud.user){
     return '<button class="scen guest-lock" onclick="guestLock()">'
@@ -451,8 +451,8 @@ function startStudy(id,g){ const s=findUnit(id); const gs=unitGroups(s); const g
     </div>`:'';
   const lastG=gi===gs.length-1;
   const bottom=`<div class="task-cta">`+(multi&&!lastG
-    ?`<button class="btn black lg" onclick="bumpActivity('study');startStudy('${id}',${gi+1})">Next dialogue ${I.arrow}</button><button class="btn ghost" onclick="bumpActivity('study');toast('Dialogue studied ✓');go(RET)">Done</button>`
-    :`<button class="btn black lg" onclick="bumpActivity('study');toast('Dialogue studied ✓');go(RET)">Done studying</button>`)+`</div>`;
+    ?`<button class="btn black lg" onclick="bumpActivity('study');startStudy('${id}',${gi+1})">Next dialogue ${I.arrow}</button><button class="btn ghost" onclick="bumpActivity('study');toast('Dialogue studied');go(RET)">Done</button>`
+    :`<button class="btn black lg" onclick="bumpActivity('study');toast('Dialogue studied');go(RET)">Done studying</button>`)+`</div>`;
   taskShell(`Dialogue · ${s.title.en}`,topNav+(sceneImg?`<img class="scene-sm" src="${sceneImg}" alt="scene" loading="lazy" decoding="async">`:'')+`<div class="chat" style="min-height:unset">${grp.lines.map((d,i)=>`
     <div class="msg ${d.r==='A'?'a':'b'}"><div class="zh">${esc(d.zh)}</div>
       ${S.settings.py?`<div class="py">${esc(d.py)}</div>`:''}${S.settings.en?`<div class="en">${esc(d.en)}</div>`:''}

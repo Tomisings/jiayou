@@ -68,7 +68,7 @@
         <!-- THE hero: one action. The AI Tutor is promoted by the nav button + panda nudge, not a card. -->
         <div id="smartNext"></div>
 
-        <!-- Slim KPI strip (streak · words learning · daily goal) -->
+        <!-- One integrated stats card: streak · words · goal + the week, together -->
         <div class="card kpi-strip">
           <div class="ks-i"><span class="ic" data-ic="flame"></span><div><div class="val" id="kStreak">0</div><small>day streak</small></div></div>
           <div class="ks-sep"></div>
@@ -78,16 +78,13 @@
             <div class="donut" style="width:46px;height:46px"><svg width="46" height="46"><circle cx="23" cy="23" r="18" fill="none" stroke="var(--line)" stroke-width="5"/><circle id="donutArc" cx="23" cy="23" r="18" fill="none" stroke="var(--ink)" stroke-width="5" stroke-linecap="round" stroke-dasharray="0 113"/></svg><div class="tx" id="donutTx" style="font-size:10.5px">0/3</div></div>
             <div><div class="val" style="font-size:15px" id="goalLbl">Daily goal</div><small>3 activities</small></div>
           </div>
-        </div>
-
-        <div class="dash-grid">
-          <div class="hero">
-            <div class="lab">Weekly activity <span class="ic" data-ic="chart"></span></div>
-            <div class="big" id="weekTotal">0 <small>activities this week</small></div>
+          <div class="ks-week">
+            <div class="ks-week-h"><small>This week</small><b id="weekTotal">0</b></div>
             <div class="bars" id="weekBars"></div>
           </div>
-          <div class="card pad plan" id="todayPlan"></div>
         </div>
+
+        <div class="card pad plan" id="todayPlan"></div>
 
         <div class="rowh"><h2 class="s">This week's leaderboard</h2><span class="lnk" style="cursor:default">Resets Monday</span></div>
         <div class="card pad" id="lboard"></div>

@@ -340,9 +340,9 @@ nav.mobnav{display:none}
   .dash-grid{grid-template-columns:1fr}
   .g3{grid-template-columns:1fr 1fr}
   .g3 .kpi:first-child{grid-column:1/-1}
-  nav.mobnav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(14px);border-top:1px solid var(--line);height:64px;padding-bottom:env(safe-area-inset-bottom);overflow-x:auto;scrollbar-width:none}
-  nav.mobnav::-webkit-scrollbar{display:none}
-  nav.mobnav button{flex:1 0 auto;min-width:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:600;color:var(--mut)}
+  /* overflow must stay visible so the raised Tutor orb isn't clipped (5 tabs always fit) */
+  nav.mobnav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:40;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(14px);border-top:1px solid var(--line);height:64px;padding-bottom:env(safe-area-inset-bottom);overflow:visible}
+  nav.mobnav button{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:600;color:var(--mut)}
   nav.mobnav button svg{width:20px;height:20px;stroke-width:1.7}
   nav.mobnav button.on{color:var(--ink)}
   .composer{bottom:78px}
@@ -1134,3 +1134,17 @@ nav.mobnav{display:none}
   nav.mobnav .nav-orb .siri-orb.mini{width:38px;height:38px}
   nav.mobnav button.nav-tutor span:last-child{font-size:10px;margin-top:1px}
 }
+
+/* ---------- feedback round 1: integrated stats card, flame, lock ---------- */
+.ks-week{flex-basis:100%;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}
+.ks-week .ks-week-h{display:flex;align-items:baseline;gap:7px;margin-bottom:8px}
+.ks-week .ks-week-h small{font-size:11.5px;color:var(--mut);font-weight:700;letter-spacing:.03em}
+.ks-week .ks-week-h b{font-size:14px;font-weight:800}
+.ks-week .bars{height:52px;gap:7px;margin-top:0}
+.ks-week .bars .bar{max-width:26px;border-radius:5px;background:var(--accent);opacity:.85}
+.ks-week .bars .b.dim .bar{background:var(--line);opacity:1}
+.ks-week .bars .d{color:var(--mut)}
+.ks-week .bars .b.today .d{color:var(--ink);font-weight:800}
+.pg-flame{display:inline-flex;vertical-align:-2px}
+.pg-flame svg{width:14px;height:14px;stroke:#e8703a}
+.tile-lock svg{width:18px;height:18px;color:var(--mut)}

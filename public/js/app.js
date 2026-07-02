@@ -47,7 +47,8 @@ const I={
  compass:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/></svg>',
  bulb:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.2 1 2.5h6c0-1.3.3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>',
  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
- grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="5" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="5" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="19" r="1.6"/><circle cx="12" cy="19" r="1.6"/><circle cx="19" cy="19" r="1.6"/></svg>'
+ grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="5" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="5" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="19" r="1.6"/><circle cx="12" cy="19" r="1.6"/><circle cx="19" cy="19" r="1.6"/></svg>',
+ lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>'
 };
 function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
@@ -123,10 +124,20 @@ const TTS={voices:[], _best:null,
   load(){if(!window.speechSynthesis)return;this.voices=speechSynthesis.getVoices().filter(v=>/zh|cmn/i.test(v.lang));
     this._best=this.voices.find(v=>v.name===S.settings.voice)||this.voices.find(v=>/Xiaoxiao|Google.*中文|Tingting|普通话|Mandarin/i.test(v.name))||this.voices[0]||null;
     const sel=$('#setVoice');if(sel&&this.voices.length){sel.innerHTML='<option value="">Auto (best Chinese)</option>'+this.voices.map(v=>`<option value="${esc(v.name)}" ${v.name===S.settings.voice?'selected':''}>${esc(v.name)}</option>`).join('');}},
-  speak(t,rate=0.85){if(!t)return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=rate;u.volume=1.0;
-    if(this._best)u.voice=this._best; speechSynthesis.speak(u);
-    // Chrome bug: paused queue after tab switch. Force resume.
-    if(speechSynthesis.paused)speechSynthesis.resume();}catch(e){}}
+  speak(t,rate=0.85){if(!t||!window.speechSynthesis)return;try{
+    if(!this.voices.length)this.load();               // voices can arrive late on mobile
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t);u.lang='zh-CN';u.rate=rate;u.volume=1.0;
+    if(this._best)u.voice=this._best;
+    let started=false; u.onstart=()=>{started=true;};
+    // Chrome drops speak() fired in the same tick as cancel() — defer a beat.
+    setTimeout(()=>{try{
+      speechSynthesis.speak(u);
+      if(speechSynthesis.paused)speechSynthesis.resume();   // stuck queue after tab switch
+      // Watchdog: if nothing began after 350ms, kick the queue once and retry.
+      setTimeout(()=>{ if(!started&&!speechSynthesis.speaking){ try{speechSynthesis.cancel();speechSynthesis.speak(u);if(speechSynthesis.paused)speechSynthesis.resume();}catch(e){} } },350);
+    }catch(e){}},60);
+  }catch(e){}}
 };
 if(window.speechSynthesis)speechSynthesis.onvoiceschanged=()=>TTS.load();
 function sayWord(zh,key){ if(key&&Player.play(key))return; TTS.speak(zh); }
@@ -293,10 +304,10 @@ function paintStartHome(){ const el=$('#dashStart'); if(!el)return;
   const nx=nextLesson();
   // The ONE card: Lesson 0 unit → Lesson 1 → next lesson.
   const cta=l0nx
-    ? {t:'Start here: Pinyin & Tones',s:l0nx.title+' · '+l0nx.time+' · unit '+(l0.doneCount()+1)+' of '+LESSON0.units.length,fn:`L0.start('${l0nx.id}')`,ic:'🔊'}
+    ? {t:'Start here: Pinyin & Tones',s:l0nx.title+' · '+l0nx.time+' · unit '+(l0.doneCount()+1)+' of '+LESSON0.units.length,fn:`L0.start('${l0nx.id}')`,ic:I.spk}
     : (!firstDone&&l1)
-      ? {t:'Start Lesson 1: '+l1.title.en,s:l1.words.length+' words · dialogue, listening & roleplay',fn:`openScen('${l1.id}')`,ic:l1.emoji}
-      : {t:'Continue: Lesson '+(nx?nx.lesson:1),s:nx?nx.title.en:'',fn:nx?`openScen('${nx.id}')`:"go('lessons')",ic:nx?nx.emoji:'📖'};
+      ? {t:'Start Lesson 1: '+l1.title.en,s:l1.words.length+' words · dialogue, listening & roleplay',fn:`openScen('${l1.id}')`,ic:I.book}
+      : {t:'Continue: Lesson '+(nx?nx.lesson:1),s:nx?nx.title.en:'',fn:nx?`openScen('${nx.id}')`:"go('lessons')",ic:I.book};
   const steps=[
     ['Learn how Chinese sounds', l0?!l0.nextUnit():false, l0nx?`L0.start('${l0nx.id}')`:"go('lessons')"],
     ['Finish Lesson 1 — greetings', !!firstDone, l1?`openScen('${l1.id}')`:"go('lessons')"],
@@ -304,7 +315,7 @@ function paintStartHome(){ const el=$('#dashStart'); if(!el)return;
     ['Review your first 10 words', wordsPracticed()>=10, "startReview('rec')"],
     ['Write your first character', didActivity('write'), "go('write')"]];
   el.innerHTML=`
-    <button class="start-hero" onclick="${cta.fn}">
+    <button class="start-hero sh-svgic" onclick="${cta.fn}">
       <span class="sh-ic">${cta.ic}</span>
       <span class="sh-tx"><b>${esc(cta.t)}</b><small>${esc(cta.s)}</small></span>
       <span class="sh-go">${I.arrow}</span></button>
@@ -317,14 +328,15 @@ function paintHome(){
   const h=new Date().getHours(); const nm=S.name?`, ${S.name.split(' ')[0]}`:'';
   const st=streak(), activeToday=dayOK(todayKey());
   // Streak emotion lives in the greeting (loss aversion, the friendly way).
-  const greet = st>0
-    ? (activeToday?`Day ${st} 🔥 — you showed up again. 加油!`:`Day ${st} 🔥 — one activity today keeps it alive!`)
-    : (h<12?'Good morning':h<18?'Good afternoon':'Good evening')+nm+', 加油! You\'ve got this.';
+  const flame='<span class="pg-flame">'+I.flame+'</span>';
+  const greetHtml = st>0
+    ? (activeToday?`Day ${st} ${flame} — you showed up again. 加油!`:`Day ${st} ${flame} — one activity today keeps it alive!`)
+    : esc((h<12?'Good morning':h<18?'Good afternoon':'Good evening')+nm)+', 加油! You\'ve got this.';
   // 团团 the panda delivers the greeting (sleepy if today's practice is still waiting).
   const pg=$('#pandaGreet');
   if(pg&&window.Panda){ pg.hidden=false; $('#greetSub').style.display='none';
-    pg.innerHTML=Panda.svg((st>0&&!activeToday)?'sleepy':'idle',72)+`<div class="pg-bubble">${esc(greet)}</div>`; }
-  else $('#greetSub').textContent=greet;
+    pg.innerHTML=Panda.svg((st>0&&!activeToday)?'sleepy':'idle',72)+`<div class="pg-bubble">${greetHtml}</div>`; }
+  else $('#greetSub').textContent=st>0?`Day ${st} — keep it alive!`:greetHtml.replace(/<[^>]+>/g,'');
   // Beginner mode: one card + checklist instead of the full dashboard.
   const beg=isBeginner();
   const df=$('#dashFull'), ds=$('#dashStart');
@@ -345,7 +357,7 @@ function paintHome(){
   for(let i=6;i>=0;i--){const d=new Date(Date.now()-i*864e5);const k=d.toISOString().slice(0,10);
     const v=(S.activity[k]||{n:0}).n;wk+=v;days.push({d:'SMTWTFS'[d.getDay()]==='S'&&d.getDay()===0?'Su':['Su','Mo','Tu','We','Th','Fr','Sa'][d.getDay()],v,today:i===0});}
   const mx=Math.max(3,...days.map(x=>x.v));
-  $('#weekTotal').innerHTML=`${wk} <small>activities this week</small>`;
+  $('#weekTotal').textContent=wk;
   $('#weekBars').innerHTML=days.map(x=>`<div class="b ${x.v?'':'dim'} ${x.today?'today':''}"><div class="bar" style="height:${Math.max(5,x.v/mx*100)}%"></div><span class="d">${x.d}</span></div>`).join('');
   // plan
   const t=(S.activity[todayKey()]||{t:{}}).t||{};
@@ -356,7 +368,7 @@ function paintHome(){
   const qd=QUESTS.filter(q=>t[q]).length;
   $('#todayPlan').innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
       <span style="font-size:13.5px;color:var(--mut);font-weight:600">Daily quests</span>
-      <span style="font-size:12px;font-weight:700;color:${qd>=3?'var(--ok)':'var(--mut)'}">${qd>=3?'+30 XP 🏅':qd+'/3 · +30 XP bonus'}</span></div>`+
+      <span style="font-size:12px;font-weight:700;color:${qd>=3?'var(--ok)':'var(--mut)'}">${qd>=3?'+30 XP earned':qd+'/3 · +30 XP bonus'}</span></div>`+
     items.map(([k,b,s,icn],idx)=>`<div class="row"><span class="pic">${I[icn]}</span><span class="pt"><b>${b}</b><span>${s}</span></span>
       ${t[k]?`<span class="done">${I.check} done</span>`:`<button class="btn ghost sm" onclick="PLAN[${idx}]()">Start</button>`}</div>`).join('');
   // lessons strip (selected level)
@@ -391,7 +403,7 @@ function lessonCard(l){
   const done=S.doneScen[l.id];
   if(!isLessonUnlocked(l)){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===l.id); const prev=ll[i-1];
     return '<button class="scen locked" onclick="lessonLocked('+(prev?prev.lesson:l.lesson-1)+')">'
-     +'<span style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span class="lesson-num">'+l.lesson+'</span><span class="tile" style="width:38px;height:38px;margin:0;font-size:17px">🔒</span></span>'
+     +'<span style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span class="lesson-num">'+l.lesson+'</span><span class="tile tile-lock" style="width:38px;height:38px;margin:0">'+I.lock+'</span></span>'
      +'<span class="tz han">'+esc(l.title.zh)+'</span><span class="te">'+esc(l.title.en)+'</span>'
      +'<span class="meta">Locked · finish Lesson '+(prev?prev.lesson:l.lesson-1)+'<span class="go">'+I.arrow+'</span></span></button>'; }
   return '<button class="scen" onclick="openScen(\''+l.id+'\')">'

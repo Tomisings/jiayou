@@ -925,24 +925,32 @@ const GAME={lv:1,lesson:1,chars:[],i:0,given:0,wG:null,wQ:null,started:false,bus
       const n=data.strokes.length;
       const ink=getComputedStyle(document.documentElement).getPropertyValue('--ink').trim()||'#171a23';
       const acc=getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()||'#4f46e5';
+      const ghost=getComputedStyle(document.documentElement).getPropertyValue('--hz-ghost').trim()||'#d3d7e2';
       const sl=(a,b)=>({strokes:data.strokes.slice(a,b),medians:data.medians.slice(a,b)});
-      // Vary which part the learner completes so they don't get stuck on one side.
-      // ~40% of multi-stroke characters: write the FIRST strokes (top/left); otherwise the LAST (bottom/right).
-      // Deterministic per character so it stays stable on re-render.
-      const writeFirst = n>=4 && (ch.charCodeAt(0)%5 < 2);
-      let dataG, dataQ;
-      if(writeFirst){ const q=Math.floor(n/2); dataQ=sl(0,q); dataG=sl(q,n); }
-      else { const g=Math.floor(n/2); dataG=sl(0,g); dataQ=sl(g,n); }
-      this.given=dataG.strokes.length;
-      if(dataG.strokes.length>0){
-        this.wG=HanziWriter.create('gGiven','G_'+ch,Object.assign({},opts,{showCharacter:true,showOutline:false,strokeColor:ink,
+      // Structural split (好 = 女+子) when we know the character; a ladder rotates
+      // WHICH part you write: 0 = second part, 1 = first part, 2 = whole character.
+      S.gameLad=S.gameLad||{}; const lad=Math.min(2,S.gameLad[ch]||0); this._lad=lad; this._ch=ch;
+      const part=(window.HANZI_PARTS||{})[ch];
+      const k=(part&&part[0]>0&&part[0]<n)?part[0]:Math.floor(n/2);
+      let dataG=null,dataQ,task;
+      if(n<2||lad===2){ dataQ=data; task=n<2?'Write the character':'Write the WHOLE character from memory'; }
+      else if(lad===1){ dataG=sl(k,n); dataQ=sl(0,k); task='Write the '+(part?part[1]:'first part'); }
+      else { dataG=sl(0,k); dataQ=sl(k,n); task='Write the '+(part?part[2]:'missing part'); }
+      this.given=dataG?dataG.strokes.length:0;
+      const lg=$('#gLegend'); if(lg)lg.innerHTML=`<span class="gtask">${esc(task)}</span>
+        <span class="glad" title="Each pass you write a different part">${[0,1,2].map(i=>`<i class="${i<lad?'done':(i===lad?'cur':'')}"></i>`).join('')}</span>`;
+      if(dataG){
+        this.wG=HanziWriter.create('gGiven','G_'+ch,Object.assign({},opts,{showCharacter:true,showOutline:false,strokeColor:ghost,
           charDataLoader:(c,onC)=>onC(dataG)}));
       }
       this.wQ=HanziWriter.create('gQuiz','Q_'+ch,Object.assign({},opts,{showCharacter:false,showOutline:false,outlineColor:'#d2d6e2',
         strokeColor:ink,drawingColor:acc,drawingWidth:18,showHintAfterMisses:3,leniency:HZ_LENIENCY,
         charDataLoader:(c,onC)=>onC(dataQ)}));
       this.wQ.quiz({ onCorrectStroke:()=>SFX.pop(), onMistake:()=>SFX.bad(),
-        onComplete:()=>{ SFX.complete(); bumpActivity('write'); toast('完成! Character complete'); setTimeout(()=>this.next(),900); } });
+        onComplete:()=>{ SFX.complete(); bumpActivity('write');
+          S.gameLad[ch]=Math.min(2,lad+1); save();
+          toast(lad===2?'从记忆里写出来了! Full character from memory!':'完成! Next time you\'ll write the other part');
+          setTimeout(()=>this.next(),900); } });
     }).catch(fail); },
   outline(){ if(this.wQ)this.wQ.showOutline(); },
   reveal(){ if(this.wQ){ this.wQ.showCharacter(); this.wQ.animateCharacter(); } },

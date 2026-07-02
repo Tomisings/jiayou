@@ -1417,7 +1417,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     this._showChooser(false); this.hist=[]; this.busy=false; this.muted=false; this.speaking=false; this.listening=false; this._talking=false; this.empties=0;
     this._failed=false; this.mode=null; this._aiText=''; this._userText=''; this._micLvl=0; this._outLvl=0; this._turnPending=false; this._turnId=0;
     this._resumeHandle=null; this._reconnecting=false; this._reconnects=0; this._log=[];
-    this._admin=false; this._remaining=null; this._reportedSec=0; this._usedStart=0; clearInterval(this._usageTimer);
+    this._admin=false; this._remaining=null; this._reportedSec=0; this._usedStart=0; this._talkMs=0; clearInterval(this._usageTimer);
     // Resolve mission lesson words if in mission mode
     this._missionLesson=null; this._missionWords=[]; this._roleplay=null;
     if(this.talkMode==='mission'&&this.lessonId){ const ls=findUnit(this.lessonId);
@@ -1472,26 +1472,31 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
       this._startUsageTimer();
     }catch(e){ if(e&&e.quota){ this._teardownAudio(); this._quotaReached(); return; } this._liveFail(e); }
   },
-  /* ---- daily free-time quota (admins unlimited) ---- */
-  _startUsageTimer(){ this._usedStart=Date.now(); this._reportedSec=0; clearInterval(this._usageTimer);
-    this._usageTimer=setInterval(()=>this._tickUsage(),3000); this._tickUsage(); },
+  /* ---- daily free-time quota (admins unlimited) ----
+     Counts CONVERSATION time only: seconds while the user's mic is open (_talking)
+     or the tutor is speaking. Thinking/idle time is free. Server clamps each report. */
+  _startUsageTimer(){ this._usedStart=Date.now(); this._talkMs=0; this._lastTick=Date.now(); this._reportedSec=0; clearInterval(this._usageTimer);
+    this._usageTimer=setInterval(()=>this._tickUsage(),1000); this._tickUsage(); },
   _tickUsage(){ if(this.ended||this.mode!=='live'){ clearInterval(this._usageTimer); return; }
-    const elapsed=Math.floor((Date.now()-(this._usedStart||Date.now()))/1000);
-    const el=$('#atBadge');
-    if(el){ el.hidden=false; el.className='at-badge live';
-      el.textContent=this._admin?'● Live · ∞':('● Live · '+this._fmt(Math.max(0,(this._remaining||0)-elapsed))+' left'); }
-    if(!this._admin && this._remaining!=null && elapsed>=this._remaining){ this._flushUsage(); this._limitReached(); return; }
-    if(elapsed-(this._reportedSec||0)>=20){ const d=elapsed-this._reportedSec; this._reportedSec=elapsed; this._reportUsage(d); } },
+    const now=Date.now(); const dt=Math.min(now-(this._lastTick||now),3000); this._lastTick=now;
+    if(this._talking||this.speaking) this._talkMs=(this._talkMs||0)+dt;
+    const talkSec=Math.floor((this._talkMs||0)/1000);
+    const el=$('#atBadge'); const left=Math.max(0,(this._remaining||0)-talkSec);
+    if(el){ el.hidden=false;
+      el.className='at-badge live'+((!this._admin&&this._remaining!=null&&left<120)?' low':'');
+      el.textContent=this._admin?'● Live · ∞':('● '+this._fmt(left)+' talk time'); }
+    if(!this._admin && this._remaining!=null && talkSec>=this._remaining){ this._flushUsage(); this._limitReached(); return; }
+    if(talkSec-(this._reportedSec||0)>=20){ const d=talkSec-this._reportedSec; this._reportedSec=talkSec; this._reportUsage(d); } },
   async _reportUsage(delta){ if(this._admin||delta<=0)return; try{ await fetch('/api/usage',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({seconds:delta})}); }catch(e){} },
   _flushUsage(){ clearInterval(this._usageTimer); if(this._admin||!this._usedStart)return;
-    const elapsed=Math.floor((Date.now()-this._usedStart)/1000); const d=elapsed-(this._reportedSec||0); this._reportedSec=elapsed; this._usedStart=0; if(d>0)this._reportUsage(d); },
+    const talkSec=Math.floor((this._talkMs||0)/1000); const d=talkSec-(this._reportedSec||0); this._reportedSec=talkSec; this._usedStart=0; if(d>0)this._reportUsage(d); },
   _fmt(s){ s=Math.max(0,s|0); const m=Math.floor(s/60),ss=s%60; return m+':'+(ss<10?'0':'')+ss; },
   _limitReached(){ this._teardownAudio(); this.mode=null; this.speaking=false; this.listening=false; this._setBadge(null); this._color('idle');
     $('#atStatus').textContent='Daily limit reached'; $('#atUser').hidden=true;
-    $('#atAi').innerHTML='<span class="ai-zh han">时间到了！</span><span class="ai-py">shíjiān dào le!</span><span class="ai-en">That\'s your 10 free minutes of AI Tutor for today — great work! Come back tomorrow to keep practising.</span>'; },
+    $('#atAi').innerHTML='<span class="ai-zh han">时间到了！</span><span class="ai-py">shíjiān dào le!</span><span class="ai-en">That\'s your free conversation time for today — great work! It only counts while we\'re actually talking. Come back tomorrow to keep practising.</span>'; },
   _quotaReached(){ this.mode=null; this.speaking=false; this.listening=false; this._setBadge(null); this._color('idle');
     $('#atStatus').textContent='Daily limit reached'; $('#atUser').hidden=true;
-    $('#atAi').innerHTML='<span class="ai-zh han">明天见！</span><span class="ai-py">míngtiān jiàn!</span><span class="ai-en">You\'ve used your 10 free minutes of AI Tutor today. It resets tomorrow — see you then!</span>'; },
+    $('#atAi').innerHTML='<span class="ai-zh han">明天见！</span><span class="ai-py">míngtiān jiàn!</span><span class="ai-en">You\'ve used your free conversation time for today. It resets tomorrow — see you then!</span>'; },
   // The HSK words the learner is studying — sent so the tutor grounds in their vocab.
   _vocab(){ try{
     // Culture "talk about it": focus on that topic's key phrases

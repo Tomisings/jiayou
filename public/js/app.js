@@ -241,8 +241,15 @@ function paintTopNote(){ const el=$('#tbNote'); if(!el)return; const nx=nextLess
 const NAV=[['home','Dashboard','home'],['lessons','Lessons','book'],['aitalk','AI Tutor','talk'],['practice','Practice','cards'],['essentials','Essentials','compass'],['dict','Dictionary','dict'],['write','Writing','pen'],['culture','Culture','culture'],['profile','Profile','user']];
 const NAV_MOB=[['home','Home','home'],['lessons','Lessons','book'],['aitalk','Tutor','talk'],['practice','Practice','cards'],['more','More','grid']];
 const NAV_MORE=[['culture','Culture','culture'],['essentials','Essentials','compass'],['dict','Dictionary','dict'],['write','Writing','pen'],['profile','Profile','user']];
-function buildNav(){ const mk=NAV.map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
-  const mm=NAV_MOB.map(([v,l,i])=>`<button data-v="${v}" onclick="${v==='more'?'openMore()':`go('${v}')`}">${I[i]}<span>${l}</span></button>`).join('');
+function buildNav(){
+  // Desktop: 9 items grouped under LEARN / EXPLORE labels.
+  const groups=[['LEARN',['home','lessons','aitalk','practice']],['EXPLORE',['essentials','dict','write','culture']],['',['profile']]];
+  const mk=groups.map(([lab,ids])=>(lab?`<div class="menu-lab">${lab}</div>`:'')
+    +NAV.filter(([v])=>ids.includes(v)).map(([v,l,i])=>`<button data-v="${v}" onclick="go('${v}')">${I[i]}<span>${l}</span></button>`).join('')).join('');
+  // Mobile: 5 tabs, the CENTER Tutor tab is an elevated orb button (the flagship feature).
+  const mm=NAV_MOB.map(([v,l,i])=> v==='aitalk'
+    ?`<button data-v="aitalk" class="nav-tutor" onclick="go('aitalk')" aria-label="AI Tutor"><span class="nav-orb"><span class="siri-orb mini is-idle"></span></span><span>${l}</span></button>`
+    :`<button data-v="${v}" onclick="${v==='more'?'openMore()':`go('${v}')`}">${I[i]}<span>${l}</span></button>`).join('');
   $('#menuD').innerHTML=mk; $('#menuM').innerHTML=mm;
   const ms=$('#moreSheetGrid'); if(ms) ms.innerHTML=NAV_MORE.map(([v,l,i])=>`<button class="more-item" onclick="closeMore();go('${v}')">${I[i]}<span>${l}</span></button>`).join('');
   $$('.ml-ic[data-ic]').forEach(el=>{el.innerHTML=I[el.dataset.ic]||'';}); }
@@ -310,15 +317,21 @@ function paintHome(){
   const h=new Date().getHours(); const nm=S.name?`, ${S.name.split(' ')[0]}`:'';
   const st=streak(), activeToday=dayOK(todayKey());
   // Streak emotion lives in the greeting (loss aversion, the friendly way).
-  $('#greetSub').textContent = st>0
+  const greet = st>0
     ? (activeToday?`Day ${st} 🔥 — you showed up again. 加油!`:`Day ${st} 🔥 — one activity today keeps it alive!`)
     : (h<12?'Good morning':h<18?'Good afternoon':'Good evening')+nm+', 加油! You\'ve got this.';
+  // 团团 the panda delivers the greeting (sleepy if today's practice is still waiting).
+  const pg=$('#pandaGreet');
+  if(pg&&window.Panda){ pg.hidden=false; $('#greetSub').style.display='none';
+    pg.innerHTML=Panda.svg((st>0&&!activeToday)?'sleepy':'idle',72)+`<div class="pg-bubble">${esc(greet)}</div>`; }
+  else $('#greetSub').textContent=greet;
   // Beginner mode: one card + checklist instead of the full dashboard.
   const beg=isBeginner();
   const df=$('#dashFull'), ds=$('#dashStart');
   if(df)df.hidden=beg; if(ds)ds.hidden=!beg;
   if(beg){ paintStartHome(); paintTopNote(); return; }
   paintSmartNext();
+  if(window.Panda)Panda.maybeNudgeTutor();
   $('#kStreak').textContent=streak();
   $('#kWords').textContent=wordsPracticed();
   const n=Math.min(3,(S.activity[todayKey()]||{n:0}).n);
@@ -440,7 +453,7 @@ function celebrate(o){ let bg=$('#celebrateBg');
   if(!bg){ bg=document.createElement('div'); bg.id='celebrateBg'; document.body.appendChild(bg); }
   bg.className='celebrate-bg'; bg.hidden=false;
   bg.innerHTML=`<div class="celebrate-card">
-    ${o.mark?`<div class="cel-mark han">${o.mark}</div>`:''}
+    ${window.Panda?`<div class="cel-panda">${Panda.svg('celebrate',108)}</div>`:(o.mark?`<div class="cel-mark han">${o.mark}</div>`:'')}
     <h2>${o.title||''}</h2>${o.sub?`<p class="cel-sub">${o.sub}</p>`:''}
     ${o.xp?`<div class="cel-xp" id="celXp">+0 XP</div>`:''}
     ${o.chips&&o.chips.length?`<div class="cel-chips">${o.chips.map(c=>`<span class="cel-chip han">${esc(c)}</span>`).join('')}</div>`:''}

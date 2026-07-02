@@ -1081,3 +1081,56 @@ nav.mobnav{display:none}
 .dict-recent .dr-h{font-size:12px;font-weight:700;color:var(--mut);margin-bottom:8px;letter-spacing:.03em}
 .dict-chip{display:inline-block;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 13px;margin:0 7px 7px 0;font-size:16px;cursor:pointer;transition:border-color .12s}
 .dict-chip:hover{border-color:var(--accent)}
+
+/* ---------- Phase 7: 团团 the panda + tactile layer + elevated tutor nav ---------- */
+/* panda pose animations */
+.panda{display:block}
+.p-idle{animation:pBob 3.2s ease-in-out infinite}
+@keyframes pBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.p-idle .p-eyeL,.p-idle .p-eyeR{animation:pBlink 4.5s infinite;transform-origin:center;transform-box:fill-box}
+@keyframes pBlink{0%,94%,100%{transform:scaleY(1)}96%{transform:scaleY(.08)}}
+.p-celebrate{animation:pParty .7s cubic-bezier(.34,1.56,.64,1) infinite alternate}
+@keyframes pParty{from{transform:translateY(0) scale(1)}to{transform:translateY(-6px) scale(1.04)}}
+.p-conf circle{animation:pConf 1.3s linear infinite}
+.p-conf circle:nth-child(2){animation-delay:.25s}.p-conf circle:nth-child(3){animation-delay:.55s}
+.p-conf circle:nth-child(4){animation-delay:.8s}.p-conf circle:nth-child(5){animation-delay:1.05s}
+@keyframes pConf{0%{transform:translateY(-6px);opacity:0}25%{opacity:1}100%{transform:translateY(34px);opacity:0}}
+.p-zz{animation:pZz 2.4s ease-in-out infinite;opacity:0}
+@keyframes pZz{0%{opacity:0;transform:translate(0,4px)}35%{opacity:1}100%{opacity:0;transform:translate(9px,-13px)}}
+@media (prefers-reduced-motion: reduce){.p-idle,.p-celebrate,.p-conf circle,.p-zz{animation:none}}
+
+/* dashboard greeting: panda + speech bubble */
+.panda-greet{display:flex;align-items:center;gap:12px;margin:2px 0 16px}
+.panda-greet .pg-bubble{background:var(--card);border:1px solid var(--line);border-radius:16px;border-bottom-left-radius:4px;padding:11px 15px;font-size:14px;font-weight:600;color:var(--ink);box-shadow:var(--sh)}
+
+/* celebration panda */
+.cel-panda{display:flex;justify-content:center;margin-bottom:4px}
+
+/* side pop-up nudge */
+.panda-nudge{position:fixed;right:14px;bottom:84px;z-index:320;display:flex;align-items:flex-end;gap:8px;max-width:330px;background:var(--card);border:1px solid var(--line);border-radius:18px;border-bottom-right-radius:5px;padding:12px 14px;box-shadow:0 16px 44px rgba(10,14,30,.22);transform:translateX(calc(100% + 24px));opacity:0;transition:transform .45s cubic-bezier(.34,1.4,.64,1),opacity .3s;pointer-events:none}
+.panda-nudge.on{transform:none;opacity:1;pointer-events:auto}
+.panda-nudge .pn-panda{flex:none;margin-bottom:-4px}
+.panda-nudge .pn-msg{font-size:13px;font-weight:600;line-height:1.45;color:var(--ink);margin-bottom:8px}
+.panda-nudge .pn-cta{background:var(--ink);color:var(--card);border:0;border-radius:10px;padding:8px 14px;font-size:12.5px;font-weight:700;cursor:pointer}
+.panda-nudge .pn-x{position:absolute;top:6px;right:8px;background:none;border:0;color:var(--mut);font-size:12px;cursor:pointer;padding:4px}
+@media(min-width:961px){.panda-nudge{bottom:24px}}
+
+/* tactile: physical buttons app-wide */
+.btn{transition:transform .09s ease,box-shadow .09s ease,background .15s}
+.btn:active{transform:translateY(2px) scale(.985)}
+.btn.black{box-shadow:0 3px 0 rgba(0,0,0,.32)}
+.btn.black:active{box-shadow:0 1px 0 rgba(0,0,0,.32)}
+.start-hero{box-shadow:0 4px 0 rgba(0,0,0,.3),0 14px 34px rgba(10,14,30,.18)}
+.start-hero:active{transform:translateY(3px);box-shadow:0 1px 0 rgba(0,0,0,.3),0 8px 20px rgba(10,14,30,.14)}
+@media (prefers-reduced-motion: reduce){.btn,.start-hero{transition:none}.btn:active,.start-hero:active{transform:none}}
+
+/* desktop nav group labels */
+.menu-lab{font-size:10px;font-weight:800;letter-spacing:.12em;color:var(--mut);opacity:.7;padding:12px 12px 4px}
+
+/* elevated center Tutor tab (mobile) */
+@media(max-width:960px){
+  nav.mobnav button.nav-tutor{position:relative;overflow:visible}
+  nav.mobnav .nav-orb{width:52px;height:52px;border-radius:50%;background:var(--card);border:1px solid var(--line);box-shadow:0 8px 22px rgba(10,14,30,.22);display:flex;align-items:center;justify-content:center;margin-top:-26px}
+  nav.mobnav .nav-orb .siri-orb.mini{width:38px;height:38px}
+  nav.mobnav button.nav-tutor span:last-child{font-size:10px;margin-top:1px}
+}

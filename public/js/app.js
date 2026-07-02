@@ -168,6 +168,14 @@ function bumpActivity(type){const d=todayKey();S.activity[d]=S.activity[d]||{n:0
   else if(questDone){ SFX.complete(); toast('Daily quests complete! +30 XP'); Track.ev('daily_quests_done'); }
   else if(S.activity[d].n===DAILY_GOAL){ SFX.complete(); toast('Daily goal complete! 加油!'); Track.ev('daily_goal'); }
   checkBadges();
+  // Streak milestones get a full-screen moment (once each).
+  const st=streak(); S.streakMile=S.streakMile||{};
+  for(const m of [3,7,14,30]){ if(st>=m && !S.streakMile[m]){ S.streakMile[m]=true; save();
+    Track.ev('streak_milestone',{days:m});
+    setTimeout(()=>celebrate({mark:'🔥',title:m+'-day streak!',
+      sub:m>=30?'A whole month of Chinese. You are unstoppable. 太厉害了!':m>=14?'Two weeks straight — this is a real habit now!':m>=7?'A full week! Learners with 7-day streaks go the distance.':'Three days in a row — you\'re on a roll! 加油!',
+      btns:[{t:'Keep going →',fn:''}]}),700);
+    break; } }
 }
 /* ---------- achievements / badges ---------- */
 const didActivity=t=>S.activity&&Object.values(S.activity).some(d=>d.t&&d.t[t]);
@@ -760,10 +768,16 @@ function pyMarks(s){ const M={a:'āáǎà',e:'ēéěè',i:'īíǐì',o:'ōóǒò
     for(const v of ['i','u','ü']) if(b.includes(v)) return b.replace(v,M[v][n-1]);
     return b; }).join(' '); }
 function dictRow(r){ const saved=!!(S.srs&&S.srs[r.z]);
-  return `<div class="dict-r"><span class="z" onclick="TTS.speak('${esc(r.z)}')">${esc(r.z)}</span><span class="p">${esc(r.p||'')}</span><span class="e">${esc(r.e||'')}</span><button class="dict-save${saved?' on':''}" title="Save to review" onclick="event.stopPropagation();saveDictWord('${esc(r.z)}',this)">${saved?I.check:I.plus}</button><span class="spk-btn" style="width:26px;height:26px" onclick="TTS.speak('${esc(r.z)}')">${I.spk}</span></div>`; }
+  return `<div class="dict-r"><span class="z" onclick="dictRemember('${esc(r.z)}');TTS.speak('${esc(r.z)}')">${esc(r.z)}</span><span class="p">${esc(r.p||'')}</span><span class="e">${esc(r.e||'')}</span><button class="dict-save${saved?' on':''}" title="Save to review" onclick="event.stopPropagation();saveDictWord('${esc(r.z)}',this)">${saved?I.check:I.plus}</button><span class="spk-btn" style="width:26px;height:26px" title="Practice writing this" onclick="dictWrite('${esc(r.z)}')">${I.pen}</span><span class="spk-btn" style="width:26px;height:26px" onclick="dictRemember('${esc(r.z)}');TTS.speak('${esc(r.z)}')">${I.spk}</span></div>`; }
+// Recently looked-up words (shown in the empty state) + the Dictionary → Writing bridge.
+function dictRemember(zh){ if(!zh)return; S.dictRecent=[zh].concat((S.dictRecent||[]).filter(x=>x!==zh)).slice(0,8); save(); }
+function dictWrite(zh){ const ch=[...String(zh)].find(c=>/[一-鿿]/.test(c)); if(!ch)return;
+  dictRemember(zh); go('write'); writeTab('stroke'); HZ.set(ch); Track.ev('dict_write',{w:zh}); }
 async function dictPaint(q){
   q=(q||'').trim(); const res=$('#dictRes'),meta=$('#dictMeta');
-  if(!q){ res.innerHTML=''; meta.innerHTML='Search 124,000+ words from CC-CEDICT. Type 汉字, pinyin or English.'; return; }
+  if(!q){ const rec=S.dictRecent||[];
+    res.innerHTML=rec.length?`<div class="dict-recent"><div class="dr-h">Recent</div>${rec.map(w=>`<button class="dict-chip han" onclick="$('#dictIn').value='${esc(w)}';dictPaint('${esc(w)}')">${esc(w)}</button>`).join('')}</div>`:'';
+    meta.innerHTML='Search 124,000+ words from CC-CEDICT. Type 汉字, pinyin or English.'; return; }
   lastDictQuery=q;
   if(!Cloud.sb){ meta.textContent=''; res.innerHTML='<div class="empty">Dictionary is unavailable right now.</div>'; return; }
   meta.textContent='Searching…'; res.innerHTML='<div class="empty">Searching…</div>';
@@ -890,6 +904,9 @@ const HZ={w:null,list:[],i:0,started:false,
   hint(){ this.w&&this.w.showOutline(); },
   animate(){ const self=this; if(!self.w)return; self.w.showCharacter(); self.w.animateCharacter({onComplete:()=>setTimeout(()=>{self.w.hideCharacter();self.w.quiz({onComplete:()=>{toast('Complete!');bumpActivity('write');setTimeout(()=>self.next(),800);}});},500)}); },
   speak(){ TTS.speak(this.cur()); },
+  // Jump straight to a specific character (Dictionary → "practice writing this").
+  set(ch){ if(!this.started){ this.started=true; this.list=shuffle((window.HSK&&HSK.chars?HSK.chars:[]).map(c=>c.c)); }
+    this.list=[ch].concat((this.list||[]).filter(x=>x!==ch)); this.i=0; this.load(); },
   next(){ this.i++; this.load(); } };
 
 /* ---------- Complete-the-Character game ---------- */

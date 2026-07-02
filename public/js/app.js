@@ -253,7 +253,6 @@ function go(v){ if(v!=='task'&&v!=='aitalk')RET=v; Track.ev('screen',{view:v});
 
 /* ---------- dashboard ---------- */
 function paintSmartNext(){ const el=$('#smartNext'); if(!el)return;
-  if(!Cloud.user){ el.innerHTML=''; return; }
   const due=dueWords().length, fixes=(S.fixes||[]).length, nxt=nextLesson();
   const nextLessonOpen=nxt&&isLessonUnlocked(nxt)&&!S.doneScen[nxt.id];
   let c=null;
@@ -270,9 +269,47 @@ function paintSmartNext(){ const el=$('#smartNext'); if(!el)return;
     <span class="sn-ic">${I[c.ic]||I.target}</span>
     <span class="sn-tx"><b>${c.t}</b><small>${c.s}</small></span>
     <span class="sn-go">${I.arrow}</span></button>`; }
+/* Beginner home: ONE card + a first-week checklist. Shown until 2 lessons are done. */
+function isBeginner(){ return LESSONS.filter(l=>S.doneScen[l.id]).length<2; }
+function paintStartHome(){ const el=$('#dashStart'); if(!el)return;
+  const l0=window.L0, l0nx=l0&&l0.nextUnit();
+  const l1=LESSONS.filter(l=>l.level===1).sort((a,b)=>a.lesson-b.lesson)[0];
+  const firstDone=l1&&S.doneScen[l1.id];
+  const nx=nextLesson();
+  // The ONE card: Lesson 0 unit → Lesson 1 → next lesson.
+  const cta=l0nx
+    ? {t:'Start here: Pinyin & Tones',s:l0nx.title+' · '+l0nx.time+' · unit '+(l0.doneCount()+1)+' of '+LESSON0.units.length,fn:`L0.start('${l0nx.id}')`,ic:'🔊'}
+    : (!firstDone&&l1)
+      ? {t:'Start Lesson 1: '+l1.title.en,s:l1.words.length+' words · dialogue, listening & roleplay',fn:`openScen('${l1.id}')`,ic:l1.emoji}
+      : {t:'Continue: Lesson '+(nx?nx.lesson:1),s:nx?nx.title.en:'',fn:nx?`openScen('${nx.id}')`:"go('lessons')",ic:nx?nx.emoji:'📖'};
+  const steps=[
+    ['Learn how Chinese sounds', l0?!l0.nextUnit():false, l0nx?`L0.start('${l0nx.id}')`:"go('lessons')"],
+    ['Finish Lesson 1 — greetings', !!firstDone, l1?`openScen('${l1.id}')`:"go('lessons')"],
+    ['Say 你好 to your AI tutor', didActivity('aitutor'), "go('aitalk')"],
+    ['Review your first 10 words', wordsPracticed()>=10, "startReview('rec')"],
+    ['Write your first character', didActivity('write'), "go('write')"]];
+  el.innerHTML=`
+    <button class="start-hero" onclick="${cta.fn}">
+      <span class="sh-ic">${cta.ic}</span>
+      <span class="sh-tx"><b>${esc(cta.t)}</b><small>${esc(cta.s)}</small></span>
+      <span class="sh-go">${I.arrow}</span></button>
+    <div class="card pad" style="margin-top:14px">
+      <div class="wk1-h">Your first week</div>
+      ${steps.map(([t,done,fn])=>`<button class="wk1-row ${done?'done':''}" onclick="${done?'':fn}">
+        <span class="wk1-chk">${done?I.check:''}</span><span>${t}</span>${done?'':`<span class="wk1-go">${I.arrow}</span>`}</button>`).join('')}
+    </div>`; }
 function paintHome(){
   const h=new Date().getHours(); const nm=S.name?`, ${S.name.split(' ')[0]}`:'';
-  $('#greetSub').textContent=(h<12?'Good morning':h<18?'Good afternoon':'Good evening')+nm+', 加油! You\'ve got this.';
+  const st=streak(), activeToday=dayOK(todayKey());
+  // Streak emotion lives in the greeting (loss aversion, the friendly way).
+  $('#greetSub').textContent = st>0
+    ? (activeToday?`Day ${st} 🔥 — you showed up again. 加油!`:`Day ${st} 🔥 — one activity today keeps it alive!`)
+    : (h<12?'Good morning':h<18?'Good afternoon':'Good evening')+nm+', 加油! You\'ve got this.';
+  // Beginner mode: one card + checklist instead of the full dashboard.
+  const beg=isBeginner();
+  const df=$('#dashFull'), ds=$('#dashStart');
+  if(df)df.hidden=beg; if(ds)ds.hidden=!beg;
+  if(beg){ paintStartHome(); paintTopNote(); return; }
   paintSmartNext();
   $('#kStreak').innerHTML=`${streak()} <small>days</small>`;
   $('#kWords').innerHTML=`Lv ${xpLevel(S.xp)} <small>${xpInto(S.xp)}/120 XP</small>`;
@@ -330,11 +367,6 @@ function isLessonUnlocked(l){ // Unlock by the lesson's OWN level, so it's corre
   return !!S.doneScen[ll[i-1].id]; }
 function lessonLocked(prevNum){ toast('Finish Lesson '+prevNum+' first to unlock this one.'); }
 function lessonCard(l){
-  if(!Cloud.user){
-    return '<button class="scen guest-lock" onclick="guestLock()">'
-     +'<span style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span class="lesson-num">'+l.lesson+'</span><span class="tile" style="width:38px;height:38px;margin:0;font-size:19px">'+l.emoji+'</span></span>'
-     +'<span class="tz han">'+esc(l.title.zh)+'</span><span class="te">'+esc(l.title.en)+'</span>'
-     +'<span class="meta">🔒 Sign in to access<span class="go">'+I.arrow+'</span></span></button>'; }
   const done=S.doneScen[l.id];
   if(!isLessonUnlocked(l)){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===l.id); const prev=ll[i-1];
     return '<button class="scen locked" onclick="lessonLocked('+(prev?prev.lesson:l.lesson-1)+')">'
@@ -348,26 +380,24 @@ function lessonCard(l){
 function guestLock(){ openAuth(); }
 function paintLessons(){
   $$('#levelSeg button').forEach(b=>b.classList.toggle('on',+b.dataset.lv===curLevel()));
-  const guest=!Cloud.user;
-  if(guest){ $('#lessonsSub').textContent='Create a free account to unlock all lessons and save your progress.'; }
-  else { const done=levelLessons().filter(l=>S.doneScen[l.id]).length;
-    $('#lessonsSub').textContent='Level '+curLevel()+' · 15 chapters · '+done+' done. Follow the textbook chapter by chapter.'; }
-  const banner=guest?`<div class="guest-banner"><div class="gb-txt"><b>Sign in to access lessons</b><span>New here? Create a free account. Already have one? Sign in.</span></div><button class="btn black" onclick="openAuth()">Sign in / Create account</button></div>`:'';
-  $('#lessonGrid').innerHTML=banner+levelLessons().map(lessonCard).join('');
+  const done=levelLessons().filter(l=>S.doneScen[l.id]).length;
+  $('#lessonsSub').textContent='Level '+curLevel()+' · 15 chapters · '+done+' done. Follow the textbook chapter by chapter.';
+  // Lesson 0 (Pinyin & Tones) sits above Lesson 1 until finished.
+  const l0=(window.L0&&curLevel()===1&&!L0.isDone())?L0.card():'';
+  $('#lessonGrid').innerHTML=l0+levelLessons().map(lessonCard).join('');
 }
 const PLAN=[()=>startListen(nextLesson().id),()=>startRole(nextLesson().id),()=>startReview()];
-function scCard(s){ const guest=!Cloud.user; return `<button class="scen${guest?' guest-lock':''}" onclick="${guest?'guestLock()':`openScen('${s.id}')`}">
+function scCard(s){ return `<button class="scen" onclick="openScen('${s.id}')">
   <span class="tile">${s.emoji}</span>
   <span class="tz han">${esc(s.title.zh)}</span>
   <span class="te">${esc(s.title.en)}</span>
-  <span class="meta">${guest?'🔒 Sign in to access':(s.words.length+' words '+(S.doneScen[s.id]?'<span class="ok">· done ✓</span>':''))}<span class="go">${I.arrow}</span></span>
+  <span class="meta">${s.words.length+' words '+(S.doneScen[s.id]?'<span class="ok">· done ✓</span>':'')}<span class="go">${I.arrow}</span></span>
 </button>`; }
 
 /* ---------- practice ---------- */
 function paintLib(){ const cats={};SCEN.forEach(s=>{(cats[s.cat]=cats[s.cat]||[]).push(s);});
   $('#catList').innerHTML=Object.entries(cats).map(([c,l])=>`<div class="cat-h">${esc(c)}</div><div class="sc-grid">${l.map(scCard).join('')}</div>`).join(''); }
 function openScen(id){ const s=findUnit(id); if(!s)return;
-  if(!Cloud.user){ openAuth(); return; }
   if(LESSONS.indexOf(s)>=0 && !isLessonUnlocked(s)){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===s.id); lessonLocked(ll[i-1]?ll[i-1].lesson:s.lesson-1); return; }
   const pt=(S.parts||{})[s.id]||{}; const isLes=LESSONS.indexOf(s)>=0; const nParts=partsDone(s.id);
   const lessonProg=isLes?`<div class="lesson-prog"><div class="lp-bar"><i style="width:${Math.round(nParts/3*100)}%"></i></div><span class="lp-tx">${nParts}/3 activities${S.doneScen[s.id]?' · complete ✓':''}</span></div>`:'';
@@ -1060,7 +1090,6 @@ const Culture={ topic:null,
     Track.ev('culture_talk',{topic:id}); AITalk.launchCulture(t); },
   complete(id){
     if(this.done()[id]){ toast('Already in your passport'); return; }
-    if(!Cloud.user){ openAuth(); return; }
     const t=(window.CULTURE_TOPICS||[]).find(x=>x.id===id);
     if(t&&t.hands&&t.hands.type==='quiz'&&!this._quizOk){ toast('Answer the quiz above first'); return; }
     this.done()[id]=true;
@@ -1358,7 +1387,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
     $('#atStatus').textContent=''; $('#atAi').innerHTML=''; $('#atUser').hidden=true; this._setBadge(null); this._startWave(); this._renderHistory();
     const signedIn=!!Cloud.user;
     if(signedIn){
-      $('#atNote').innerHTML='Free voice tutor: 10 minutes a day. Just talk, it listens and replies.';
+      $('#atNote').innerHTML='Free voice tutor: 10 minutes of conversation a day (silence is free). Just talk, it listens and replies.';
       const st=$('#atStart'); if(st){st.disabled=false;st.style.opacity='';st.style.display='';}
       const gb=$('#atGuestBanner'); if(gb)gb.style.display='none';
     } else {
@@ -1960,8 +1989,11 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
               :'You scored <b>'+this.score+'/'+total+'</b> — no worries! Level 1 will teach you everything step by step.')
         :'You just learned the tones and survival phrases — great start! Level 1 lessons are ready for you.'}</p>
       <div class="ob-result-badge">${(window.BADGE_SVG&&window.BADGE_SVG[pass?'bdg-trophy':'bdg-sprout'])||''}</div>
-      <button class="btn black lg" onclick="Onboard.close(true);go('lessons')">Start learning →</button>
-      <button class="btn ghost" onclick="Onboard.close(true);go('aitalk')">Try the AI Tutor</button>`; },
+      ${(!isTest&&window.L0&&L0.nextUnit())
+        ?`<button class="btn black lg" onclick="Onboard.close(true);L0.start('${L0.nextUnit().id}')">Start: Pinyin &amp; Tones (3 min) →</button>
+          <button class="btn ghost" onclick="Onboard.close(true);go('lessons')">Browse lessons instead</button>`
+        :`<button class="btn black lg" onclick="Onboard.close(true);go('lessons')">Start learning →</button>
+          <button class="btn ghost" onclick="Onboard.close(true);go('aitalk')">Try the AI Tutor</button>`}`; },
   // When the test is passed: mark all HSK1 lessons as done so they're all unlocked.
   unlockAllHSK1(){ const h1=LESSONS.filter(l=>l.level===1); h1.forEach(l=>{S.doneScen[l.id]=true;}); save(); },
   renderQ(){ const c=$('#onboardCard'); if(!c||!this.qs)return;
@@ -2011,3 +2043,6 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
 protectStreak(); checkBadges(true);
 buildNav(); applyTheme(); TTS.load(); Track.init(); Cloud.init(); paintTop(); paintHome(); paintLessons(); paintLib(); paintReviewHome(); paintProfile();
 go('home');
+// Value before sign-in: guests get onboarding immediately on first visit.
+// (Returning signed-in users restore a session, so hasLocalSession() skips them.)
+if(!S.onboarded && !hasLocalSession()) setTimeout(()=>Onboard.open(),700);

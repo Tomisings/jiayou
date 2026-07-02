@@ -1001,3 +1001,41 @@ nav.mobnav{display:none}
 .lesson-prog .lp-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#7c6cf9);border-radius:99px;transition:width .8s cubic-bezier(.22,1.2,.36,1)}
 .lesson-prog .lp-tx{font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap}
 .mode.part-done{border-color:var(--ok);color:var(--ok);background:color-mix(in srgb,var(--ok) 7%,var(--card))}
+
+/* ---------- Lesson 0 (Pinyin & Tones) ---------- */
+.l0-card{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
+.l0-head{text-align:center;max-width:560px;margin:0 auto 18px}
+.l0-zh{font-size:40px;font-weight:700;margin:8px 0 2px;background:linear-gradient(135deg,var(--accent),#7c6cf9);-webkit-background-clip:text;background-clip:text;color:transparent}
+.l0-head h2{font-size:21px;margin:0 0 8px;letter-spacing:-.3px}
+.l0-intro{color:var(--mut);font-size:14px;line-height:1.6;margin:0}
+.l0-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;max-width:680px;margin:0 auto}
+.l0-tile{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:14px 10px;text-align:center;cursor:pointer;display:flex;flex-direction:column;gap:3px;align-items:center;transition:transform .12s,border-color .12s}
+.l0-tile:hover{transform:translateY(-2px);border-color:var(--accent)}
+.l0-tile.heard{border-color:var(--ok)}
+.l0-tile .z{font-size:30px;line-height:1.2}
+.l0-tile .p{font-size:14px;font-weight:700;color:var(--accent)}
+.l0-tile .h{font-size:11.5px;color:var(--mut);line-height:1.35}
+.l0-prog{text-align:center;font-size:12.5px;font-weight:700;color:var(--mut);margin-bottom:12px}
+.l0-q{text-align:center;max-width:480px;margin:0 auto}
+.l0-q h2{font-size:19px;margin:16px 0 14px}
+.l0-show{font-size:84px;line-height:1.15;margin:6px 0}
+.l0-play{margin:6px auto}
+
+/* ---------- beginner dashboard (one card + first-week checklist) ---------- */
+.start-hero{display:flex;align-items:center;gap:16px;width:100%;background:var(--ink);color:var(--card);border:0;border-radius:20px;padding:22px 20px;cursor:pointer;text-align:left;box-shadow:0 14px 34px rgba(10,14,30,.18);transition:transform .12s}
+.start-hero:hover{transform:translateY(-2px)}
+.start-hero .sh-ic{font-size:34px;flex:none}
+.start-hero .sh-tx{flex:1;display:flex;flex-direction:column;gap:3px}
+.start-hero .sh-tx b{font-size:17.5px;letter-spacing:-.2px}
+.start-hero .sh-tx small{font-size:13px;opacity:.75;font-weight:500}
+.start-hero .sh-go{flex:none;width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center}
+.start-hero .sh-go svg{width:19px;height:19px}
+.wk1-h{font-size:13.5px;font-weight:700;color:var(--mut);margin-bottom:8px;letter-spacing:.02em}
+.wk1-row{display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 2px;cursor:pointer;font-size:14.5px;font-weight:600;color:var(--ink);text-align:left}
+.wk1-row:last-child{border-bottom:0}
+.wk1-row .wk1-chk{flex:none;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center}
+.wk1-row.done{color:var(--mut);text-decoration:line-through;cursor:default}
+.wk1-row.done .wk1-chk{background:var(--ok);border-color:var(--ok);color:#fff}
+.wk1-row .wk1-chk svg{width:14px;height:14px;stroke-width:3}
+.wk1-row .wk1-go{margin-left:auto;color:var(--mut)}
+.wk1-row .wk1-go svg{width:16px;height:16px}

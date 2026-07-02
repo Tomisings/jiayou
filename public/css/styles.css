@@ -976,3 +976,28 @@ nav.mobnav{display:none}
 }
 
 
+/* ================================================================
+   REDESIGN LAYER — celebration, lesson progress, beginner path,
+   dashboard hierarchy, 米字格 writing, motion, tactile, mascot
+   ================================================================ */
+
+/* ---------- celebration overlay (lesson complete / streak milestones) ---------- */
+.celebrate-bg{position:fixed;inset:0;z-index:340;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:20px}
+.celebrate-bg[hidden]{display:none}
+.celebrate-card{background:var(--card);border:1px solid var(--line);border-radius:26px;padding:38px 28px 30px;max-width:430px;width:100%;text-align:center;box-shadow:0 30px 80px rgba(10,14,30,.25);animation:celIn .5s cubic-bezier(.34,1.56,.64,1)}
+@keyframes celIn{from{transform:translateY(26px) scale(.92);opacity:0}to{transform:none;opacity:1}}
+.cel-mark{font-size:52px;font-weight:700;line-height:1;margin-bottom:10px;background:linear-gradient(135deg,#C8362E,#e8703a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.celebrate-card h2{font-size:23px;letter-spacing:-.4px;margin:0 0 6px}
+.cel-sub{color:var(--mut);font-size:14px;margin:0 0 4px;line-height:1.5}
+.cel-xp{font-size:30px;font-weight:800;letter-spacing:-.5px;margin:12px 0 4px;color:var(--accent)}
+.cel-chips{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin:12px 0 2px}
+.cel-chip{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 11px;font-size:16px}
+.cel-btns{display:flex;flex-direction:column;gap:9px;margin-top:20px}
+.cel-btns .btn{width:100%}
+
+/* ---------- in-lesson progress (modal) ---------- */
+.lesson-prog{display:flex;align-items:center;gap:10px;margin:2px 0 12px}
+.lesson-prog .lp-bar{flex:1;height:8px;background:var(--line);border-radius:99px;overflow:hidden}
+.lesson-prog .lp-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),#7c6cf9);border-radius:99px;transition:width .8s cubic-bezier(.22,1.2,.36,1)}
+.lesson-prog .lp-tx{font-size:11.5px;font-weight:700;color:var(--mut);white-space:nowrap}
+.mode.part-done{border-color:var(--ok);color:var(--ok);background:color-mix(in srgb,var(--ok) 7%,var(--card))}

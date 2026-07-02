@@ -265,10 +265,10 @@ function paintSmartNext(){ const el=$('#smartNext'); if(!el)return;
     c=wroteToday
       ? {ic:'talk',t:'Talk with your AI tutor',s:'5 minutes of speaking beats an hour of tapping',go:"go('aitalk')"}
       : {ic:'pen',t:'Practise writing characters',s:'Train your hand — beautiful 汉字 stroke by stroke',go:"go('write')"}; }
-  el.innerHTML=`<button class="smartnext" onclick="${c.go}">
-    <span class="sn-ic">${I[c.ic]||I.target}</span>
-    <span class="sn-tx"><b>${c.t}</b><small>${c.s}</small></span>
-    <span class="sn-go">${I.arrow}</span></button>`; }
+  el.innerHTML=`<button class="start-hero sh-svgic" onclick="${c.go}">
+    <span class="sh-ic">${I[c.ic]||I.target}</span>
+    <span class="sh-tx"><b>${c.t}</b><small>${c.s}</small></span>
+    <span class="sh-go">${I.arrow}</span></button>`; }
 /* Beginner home: ONE card + a first-week checklist. Shown until 2 lessons are done. */
 function isBeginner(){ return LESSONS.filter(l=>S.doneScen[l.id]).length<2; }
 function paintStartHome(){ const el=$('#dashStart'); if(!el)return;
@@ -311,12 +311,12 @@ function paintHome(){
   if(df)df.hidden=beg; if(ds)ds.hidden=!beg;
   if(beg){ paintStartHome(); paintTopNote(); return; }
   paintSmartNext();
-  $('#kStreak').innerHTML=`${streak()} <small>days</small>`;
-  $('#kWords').innerHTML=`Lv ${xpLevel(S.xp)} <small>${xpInto(S.xp)}/120 XP</small>`;
+  $('#kStreak').textContent=streak();
+  $('#kWords').textContent=wordsPracticed();
   const n=Math.min(3,(S.activity[todayKey()]||{n:0}).n);
   $('#donutTx').textContent=`${n}/3`;
-  $('#donutArc').setAttribute('stroke-dasharray',`${188.5*n/3} 188.5`);
-  $('#goalLbl').textContent=n>=3?'Complete!':'';
+  $('#donutArc').setAttribute('stroke-dasharray',`${113*n/3} 113`);
+  $('#goalLbl').textContent=n>=3?'Complete!':'Daily goal';
   if(n>=3&&!S._goalCelebrated){S._goalCelebrated=todayKey();}
   if(S._goalCelebrated===todayKey()&&n>=3){const d=$('#donutArc');if(d&&!d._pulsed){d._pulsed=1;d.closest('.donut').classList.add('pulse-ok');}}
   // weekly bars

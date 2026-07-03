@@ -1174,6 +1174,88 @@ nav.mobnav{display:none}
 .pg-flame svg{width:14px;height:14px;stroke:#e8703a}
 .tile-lock svg{width:18px;height:18px;color:var(--mut)}
 
+/* ================================================================
+   DUOLINGO PLAYBOOK LAYER — drill feedback, stat pills, unit colors,
+   onboarding cards, streak takeover, nav contrast
+   ================================================================ */
+/* stateful Check button + turtle speed */
+#ldCheck:disabled{background:var(--line);color:var(--mut);box-shadow:none;cursor:default}
+#ldCheck.ready{background:var(--ok);box-shadow:0 3px 0 #0f7a37}
+.spd-btn{width:44px;height:44px;border-radius:13px;border:1px solid var(--line);background:var(--card);color:var(--mut);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;margin:0 4px}
+.spd-btn svg{width:22px;height:22px}
+.spd-btn:hover{border-color:var(--accent);color:var(--accent)}
+.drill-skip{background:none;border:0;color:var(--mut);font-size:12.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;cursor:pointer;padding:10px;margin-top:4px}
+/* flooded feedback footer: green celebrates, red teaches */
+.drill-footer{margin-top:14px;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:9px;transition:background .25s}
+.drill-footer.ok{background:color-mix(in srgb,var(--ok) 14%,var(--card));border:1px solid color-mix(in srgb,var(--ok) 35%,transparent)}
+.drill-footer.no{background:color-mix(in srgb,#c02c38 10%,var(--card));border:1px solid color-mix(in srgb,#c02c38 30%,transparent)}
+.drill-footer .df-head{display:flex;align-items:center;gap:9px;font-size:16.5px;font-weight:800;letter-spacing:-.2px}
+.drill-footer.ok .df-head{color:var(--ok)} .drill-footer.no .df-head{color:#c02c38}
+.drill-footer .df-head svg{width:22px;height:22px;stroke-width:2.6}
+.drill-footer .df-ans,.drill-footer .df-mean{font-size:14px;line-height:1.5}
+.drill-footer .df-ans .han{font-size:17px;cursor:pointer;text-decoration:underline dotted;text-underline-offset:4px}
+.drill-footer .df-ans b,.drill-footer .df-mean b{color:#c02c38;font-size:12px;letter-spacing:.05em;text-transform:uppercase;display:block;margin-bottom:1px}
+.df-explain{align-self:flex-start;background:var(--card);border:2px solid #c02c38;color:#c02c38;border-radius:12px;padding:9px 15px;font-size:13px;font-weight:800;cursor:pointer}
+.df-exp{font-size:13.5px;line-height:1.55;background:var(--card);border-radius:12px;padding:11px 13px;border:1px solid var(--line)}
+.df-next{width:100%;border:0}
+.df-next.ok{background:var(--ok);color:#fff;box-shadow:0 3px 0 #0f7a37}
+.df-next.no{background:#c02c38;color:#fff;box-shadow:0 3px 0 #8f1f28}
+/* Lesson 0 quiz options as big 2x2 sound tiles */
+.l0 .ob-opts{display:grid;grid-template-columns:1fr 1fr;gap:11px;max-width:420px;margin:0 auto}
+.l0 .ob-opt{padding:26px 10px;font-size:19px;font-weight:800;border-radius:18px;min-height:86px}
+/* celebration stat pills */
+.cel-pills{display:flex;gap:10px;justify-content:center;margin:14px 0 4px;flex-wrap:wrap}
+.cel-pill{min-width:88px;border-radius:14px;overflow:hidden;border:2px solid;background:var(--card)}
+.cel-pill span{display:block;font-size:10px;font-weight:800;letter-spacing:.08em;color:#fff;padding:4px 8px}
+.cel-pill b{display:block;font-size:19px;font-weight:800;padding:8px 8px 9px}
+.cel-pill.y{border-color:#f0a80c}.cel-pill.y span{background:#f0a80c}.cel-pill.y b{color:#c68908}
+.cel-pill.g{border-color:#16a34a}.cel-pill.g span{background:#16a34a}.cel-pill.g b{color:#128a3f}
+.cel-pill.b{border-color:#2aa5f0}.cel-pill.b span{background:#2aa5f0}.cel-pill.b b{color:#1b86c9}
+/* leaderboard: top-3 medals + zone divider */
+.lb-rank.r1{background:#f0c33c;color:#7a5b06}.lb-rank.r2{background:#c9d2e0;color:#4a5468}.lb-rank.r3{background:#e2a06b;color:#6e3f14}
+.lb-zone{text-align:center;font-size:10.5px;font-weight:800;letter-spacing:.12em;color:var(--ok);border-bottom:1.5px dashed color-mix(in srgb,var(--ok) 45%,transparent);padding:7px 0 5px;margin-bottom:5px}
+/* unit color banner in lesson modal */
+.unit-banner{display:flex;flex-direction:column;gap:2px;color:#fff;border-radius:14px;padding:12px 16px;margin:2px 34px 14px 0}
+.unit-banner .ub-k{font-size:10.5px;font-weight:800;letter-spacing:.1em;opacity:.85}
+.unit-banner .ub-t{font-size:16px;font-weight:800;letter-spacing:-.2px}
+/* onboarding: panda bubble + selection cards */
+.ob-panda{display:flex;align-items:center;gap:12px;text-align:left}
+.ob-bubble{background:var(--bg);border:1px solid var(--line);border-radius:16px;border-bottom-left-radius:4px;padding:12px 15px;font-size:14.5px;line-height:1.45;transform-origin:left center;animation:pgBubble .45s .25s cubic-bezier(.34,1.56,.64,1) both}
+.ob-card{position:relative;display:flex;flex-direction:column;gap:3px;width:100%;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px;cursor:pointer;transition:border-color .12s,background .12s}
+.ob-card:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 5%,var(--card))}
+.ob-card b{font-size:15.5px}
+.ob-card>span:not(.ob-card-pill){font-size:12.5px;color:var(--mut);font-weight:500}
+.ob-card-pill{position:absolute;top:-9px;right:12px;background:#2aa5f0;color:#fff;font-size:9.5px;font-weight:800;letter-spacing:.08em;border-radius:99px;padding:3px 9px}
+/* AI tutor scene-setting card */
+.scene-card{display:inline-flex;flex-direction:column;gap:5px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:15px 19px;backdrop-filter:blur(6px)}
+.scene-card b{font-size:16px;color:#fff}
+.scene-card span{font-size:13px;color:#aeb6c2;font-weight:500;line-height:1.5}
+/* streak takeover page */
+.ks-tap{cursor:pointer;border-radius:12px;transition:background .12s}
+.ks-tap:hover{background:var(--bg)}
+.streak-bg{position:fixed;inset:0;z-index:350;background:linear-gradient(170deg,#ff9600,#ff6d00);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:26px;text-align:center}
+.streak-bg[hidden]{display:none}
+.streak-x{position:absolute;top:18px;left:18px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.streak-x svg{width:18px;height:18px}
+.streak-flame svg{width:110px;height:110px;stroke:#fff;stroke-width:1.6;fill:rgba(255,255,255,.22);filter:drop-shadow(0 8px 24px rgba(120,40,0,.35));animation:flamePulse 1.6s ease-in-out infinite}
+@keyframes flamePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.streak-n{font-size:84px;font-weight:800;color:#fff;line-height:1;letter-spacing:-2px;text-shadow:0 4px 0 rgba(140,50,0,.25)}
+.streak-lab{font-size:22px;font-weight:800;color:#fff;margin-top:2px}
+.streak-note{font-size:13px;color:rgba(255,255,255,.85);font-weight:600;margin:8px 0 20px}
+.streak-cal{background:#fff;border-radius:20px;padding:16px;width:100%;max-width:380px;box-shadow:0 18px 44px rgba(120,40,0,.28)}
+.streak-cal .sc-h{font-size:12px;font-weight:800;letter-spacing:.06em;color:#8a90a6;margin-bottom:10px;text-align:left}
+.streak-cal .sc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:7px}
+.streak-cal .sc-d{height:34px;border-radius:10px;background:#f2f3f7;color:#a6abbd;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.streak-cal .sc-d.on{background:#ffe3c2;color:#ff8000}
+.streak-cal .sc-d.on svg{width:16px;height:16px;stroke:#ff8000;fill:#ffb35c}
+.streak-cal .sc-d.today{outline:2.5px solid #ff8000;outline-offset:1px}
+/* mobile nav contrast: solid elevated surface + colored active tab */
+@media(max-width:960px){
+  nav.mobnav{background:var(--card);box-shadow:0 -8px 24px rgba(10,14,30,.10);border-top:1px solid var(--line)}
+  nav.mobnav button.on{color:var(--accent)}
+  nav.mobnav button.on svg{stroke:var(--accent)}
+}
+
 /* ---------- service-worker update banner ---------- */
 .sw-update{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:330;display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--card);border-radius:14px;padding:11px 12px 11px 16px;box-shadow:0 14px 34px rgba(10,14,30,.28);font-size:13.5px;font-weight:600;animation:swUpIn .35s cubic-bezier(.34,1.4,.64,1)}
 @keyframes swUpIn{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}

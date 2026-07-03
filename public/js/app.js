@@ -48,7 +48,8 @@ const I={
  bulb:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 21h4"/><path d="M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.2 1 2.5h6c0-1.3.3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>',
  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>',
  grid:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="5" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="19" cy="5" r="1.6"/><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/><circle cx="5" cy="19" r="1.6"/><circle cx="12" cy="19" r="1.6"/><circle cx="19" cy="19" r="1.6"/></svg>',
- lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>'
+ lock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg>',
+ turtle:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 14a5.5 5.5 0 0 1 11 0"/><path d="M4 14h16"/><circle cx="20" cy="12.6" r="1.7"/><path d="M8 14v2.3M15 14v2.3"/></svg>'
 };
 function ic(n,s){return I[n]||'';}
 $$('.ic[data-ic]').forEach(el=>el.innerHTML=I[el.dataset.ic]||'');
@@ -385,7 +386,7 @@ async function paintLeaderboard(){ const el=$('#lboard'); if(!el)return;
   try{ const k=weekKey(), me=Cloud.user.id;
     const {data}=await Cloud.sb.from('leaderboard').select('user_id,name,avatar,week_xp').eq('week',k).order('week_xp',{ascending:false}).limit(10);
     if(!data||!data.length){ el.innerHTML='<div class="lb-empty">Be the first this week! Earn XP to top the board. 加油</div>'; return; }
-    el.innerHTML=data.map((r,i)=>`<div class="lb-row${r.user_id===me?' me':''}">
+    el.innerHTML=data.map((r,i)=>`${i===3?'<div class="lb-zone">TOP 3 ↑</div>':''}<div class="lb-row${r.user_id===me?' me':''}">
       <span class="lb-rank r${i+1}">${i+1}</span>
       <span class="tb-av lb-av">${avHtml(r.name,r.avatar)}</span>
       <span class="lb-name">${esc(r.name||'Learner')}${r.user_id===me?' <small>(you)</small>':''}</span>
@@ -399,6 +400,9 @@ function isLessonUnlocked(l){ // Unlock by the lesson's OWN level, so it's corre
   if(i<=0)return true;
   return !!S.doneScen[ll[i-1].id]; }
 function lessonLocked(prevNum){ toast('Finish Lesson '+prevNum+' first to unlock this one.'); }
+// Each 5-lesson chapter group owns a color (Duolingo sections): indigo → teal → red.
+const CHAPTER_COLORS=['#4f46e5','#0d9488','#C8362E'];
+function chapterColor(l){ return CHAPTER_COLORS[Math.floor((((l.lesson||1)-1)%15)/5)]||CHAPTER_COLORS[0]; }
 function lessonCard(l){
   const done=S.doneScen[l.id];
   if(!isLessonUnlocked(l)){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===l.id); const prev=ll[i-1];
@@ -407,7 +411,7 @@ function lessonCard(l){
      +'<span class="tz han">'+esc(l.title.zh)+'</span><span class="te">'+esc(l.title.en)+'</span>'
      +'<span class="meta">Locked · finish Lesson '+(prev?prev.lesson:l.lesson-1)+'<span class="go">'+I.arrow+'</span></span></button>'; }
   return '<button class="scen" onclick="openScen(\''+l.id+'\')">'
-   +'<span style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span class="lesson-num">'+l.lesson+'</span><span class="tile" style="width:38px;height:38px;margin:0;font-size:19px">'+l.emoji+'</span></span>'
+   +'<span style="display:flex;align-items:center;gap:9px;margin-bottom:10px"><span class="lesson-num" style="background:'+chapterColor(l)+';color:#fff;border:0">'+l.lesson+'</span><span class="tile" style="width:38px;height:38px;margin:0;font-size:19px">'+l.emoji+'</span></span>'
    +'<span class="tz han">'+esc(l.title.zh)+'</span><span class="te">'+esc(l.title.en)+'</span>'
    +'<span class="meta">'+(l.groups&&l.groups.length>1?l.groups.length+' dialogues · ':'')+l.words.length+' words '+(done?'<span class="ok">· done ✓</span>':'')+'<span class="go">'+I.arrow+'</span></span></button>'; }
 function guestLock(){ openAuth(); }
@@ -434,10 +438,12 @@ function openScen(id){ const s=findUnit(id); if(!s)return;
   if(LESSONS.indexOf(s)>=0 && !isLessonUnlocked(s)){ const ll=levelLessons(); const i=ll.findIndex(x=>x.id===s.id); lessonLocked(ll[i-1]?ll[i-1].lesson:s.lesson-1); return; }
   const pt=(S.parts||{})[s.id]||{}; const isLes=LESSONS.indexOf(s)>=0; const nParts=partsDone(s.id);
   const lessonProg=isLes?`<div class="lesson-prog"><div class="lp-bar"><i style="width:${Math.round(nParts/3*100)}%"></i></div><span class="lp-tx">${nParts}/3 activities${S.doneScen[s.id]?' · complete ✓':''}</span></div>`:'';
+  const unitBanner=isLes?`<div class="unit-banner" style="background:${chapterColor(s)}"><span class="ub-k">LEVEL ${s.level} · LESSON ${s.lesson}</span><span class="ub-t">${esc(s.title.en)}</span></div>`:'';
   $('#modal').innerHTML=`<button class="mx" onclick="closeModal()">${I.x}</button>
+    ${unitBanner}
     <h3><span style="font-size:24px">${s.emoji}</span><span class="han">${esc(s.title.zh)}</span>
       <button class="spk-btn" id="titleSpk" onclick="speakTitle('${s.id}')">${I.spk}</button></h3>
-    <p class="sub">${s.lesson?('Level '+s.level+' · Lesson '+s.lesson+': '):''}${esc(s.title.py)} · ${esc(s.title.en)}</p>
+    <p class="sub">${esc(s.title.py)}${isLes?'':' · '+esc(s.title.en)}</p>
     ${lessonProg}
     <div id="mGroups"></div>
     <div class="modes">
@@ -460,6 +466,23 @@ function speakTitle(id){ const s=findUnit(id); if(!s)return; const b=$('#titleSp
   const hit=g0.lines.findIndex(d=>d.zh.replace(/[！？。，]/g,'')===s.title.zh.replace(/[！？。，]/g,''));
   if(hit>=0&&Player.play(g0.pre+'_d'+hit))return; TTS.speak(s.title.zh); }
 
+/* ---------- streak takeover page (full-orange, Duolingo style) ---------- */
+function openStreak(){ let bg=$('#streakBg');
+  if(!bg){ bg=document.createElement('div'); bg.id='streakBg'; document.body.appendChild(bg); }
+  bg.hidden=false; const st=streak();
+  const days=[]; for(let i=27;i>=0;i--){ const d=new Date(Date.now()-i*864e5);
+    days.push({n:d.getDate(),on:dayOK(d.toISOString().slice(0,10)),today:i===0}); }
+  bg.className='streak-bg';
+  bg.innerHTML=`<button class="streak-x" onclick="closeStreak()">${I.x}</button>
+    <div class="streak-flame">${I.flame}</div>
+    <div class="streak-n">${st}</div>
+    <div class="streak-lab">day streak${st>0?'!':''}</div>
+    <div class="streak-note">${st>0?'One activity a day keeps it burning.':'Do one activity today to light the flame.'} · ${(S.freezes||0)} freeze${(S.freezes||0)===1?'':'s'} left</div>
+    <div class="streak-cal"><div class="sc-h">Last 4 weeks</div>
+      <div class="sc-grid">${days.map(d=>`<span class="sc-d ${d.on?'on':''} ${d.today?'today':''}">${d.on?I.flame:d.n}</span>`).join('')}</div></div>`;
+  Track.ev('streak_page'); }
+function closeStreak(){ const bg=$('#streakBg'); if(bg)bg.hidden=true; }
+
 /* ---------- celebration overlay (lesson complete, streak milestones) ---------- */
 function celebrate(o){ let bg=$('#celebrateBg');
   if(!bg){ bg=document.createElement('div'); bg.id='celebrateBg'; document.body.appendChild(bg); }
@@ -468,6 +491,7 @@ function celebrate(o){ let bg=$('#celebrateBg');
     ${window.Panda?`<div class="cel-panda">${Panda.svg('celebrate',108)}</div>`:(o.mark?`<div class="cel-mark han">${o.mark}</div>`:'')}
     <h2>${o.title||''}</h2>${o.sub?`<p class="cel-sub">${o.sub}</p>`:''}
     ${o.xp?`<div class="cel-xp" id="celXp">+0 XP</div>`:''}
+    ${o.pills&&o.pills.length?`<div class="cel-pills">${o.pills.map(p=>`<div class="cel-pill ${p.c||'y'}"><span>${esc(p.lab)}</span><b>${esc(String(p.val))}</b></div>`).join('')}</div>`:''}
     ${o.chips&&o.chips.length?`<div class="cel-chips">${o.chips.map(c=>`<span class="cel-chip han">${esc(c)}</span>`).join('')}</div>`:''}
     <div class="cel-btns">${(o.btns||[{t:'Continue',fn:''}]).map((b,i)=>`<button class="btn ${i===0?'black lg':'ghost'}" onclick="celebrateClose();${b.fn||''}">${b.t}</button>`).join('')}</div>
   </div>`;
@@ -481,7 +505,7 @@ function celebrateClose(){ const bg=$('#celebrateBg'); if(bg)bg.hidden=true; }
 function markPart(id,part){ S.parts=S.parts||{}; (S.parts[id]=S.parts[id]||{})[part]=true; save(); }
 function partsDone(id){ const p=(S.parts||{})[id]||{}; return ['study','listen','role'].filter(k=>p[k]).length; }
 // First-time completion of a LESSON (not a bonus scenario) → full-screen celebration.
-function finishUnit(s,type){ const isLesson=LESSONS.indexOf(s)>=0; const first=!S.doneScen[s.id];
+function finishUnit(s,type,stats){ const isLesson=LESSONS.indexOf(s)>=0; const first=!S.doneScen[s.id];
   S.doneScen[s.id]=true; save();
   if(!(isLesson&&first)) return false;
   const ll=LESSONS.filter(x=>x.level===s.level).sort((a,b)=>a.lesson-b.lesson);
@@ -490,9 +514,16 @@ function finishUnit(s,type){ const isLesson=LESSONS.indexOf(s)>=0; const first=!
   if(nxt)btns.push({t:'Next lesson →',fn:`openScen('${nxt.id}')`}); else btns.push({t:'Continue',fn:''});
   if(Cloud.user)btns.push({t:'Talk about it with your tutor',fn:"go('aitalk')"});
   else btns.push({t:'Sign in to save your progress',fn:'openAuth()'});
-  setTimeout(()=>celebrate({mark:'太棒了',title:`Lesson ${s.lesson} complete!`,
-    sub:`${(s.words||[]).length} words studied${nxt?` · Lesson ${nxt.lesson} unlocked`:' · Level complete!'}`,
-    xp:XP_FOR[type]||15,btns}),420);
+  // Witty, specific praise (Duolingo-style) + colored stat pills.
+  const acc=stats&&stats.acc;
+  const witty= acc===100 ? 'Not a single mistake. Your 老师 would be proud.'
+    : acc!=null&&acc>=70 ? 'Strong work. Those words are sticking.'
+    : 'Every lesson done is 100 more than not starting. 加油!';
+  const pills=[{c:'y',lab:'TOTAL XP',val:'+'+(XP_FOR[type]||15)},{c:'b',lab:'WORDS',val:(s.words||[]).length}];
+  if(acc!=null)pills.splice(1,0,{c:'g',lab:acc===100?'PERFECT':'ACCURACY',val:acc+'%'});
+  setTimeout(()=>celebrate({mark:acc===100?'满分':'太棒了',title:`Lesson ${s.lesson} complete!`,
+    sub:`${witty}${nxt?` Lesson ${nxt.lesson} unlocked.`:' Level complete!'}`,
+    xp:0,pills,btns}),420);
   Track.ev('lesson_complete',{id:s.id,lesson:s.lesson,level:s.level});
   return true; }
 
@@ -516,30 +547,61 @@ function ldRound(){ const {s,grp,i}=LD; if(i>=grp.lines.length)return ldDone();
   const chips=shuffle([...inWords.map(w=>({...w,ok:true})),...distract.map(w=>({...w,ok:false}))]);
   $('#ldRoot').innerHTML=`<div class="center" style="padding:14px 0 4px">
       <button class="orb" id="ldPlay">${I.play}</button>
-      <div class="speed"><button class="btn ghost sm" data-r="0.7">Slow</button><button class="btn ghost sm" data-r="1">Normal</button></div>
+      <div class="speed"><button class="spd-btn" data-r="1" title="Normal speed">${I.spk}</button><button class="spd-btn" data-r="0.65" title="Slow (turtle) speed">${I.turtle}</button></div>
       <div class="note">Tap the words you hear. ${inWords.length} correct</div></div>
     <div class="chips">${chips.map((c,ci)=>`<button class="chip" data-i="${ci}">${esc(c.zh)}</button>`).join('')}</div>
-    <div class="fb" id="ldFb"></div>
-    <div class="task-cta"><button class="btn black lg" id="ldCheck">Check</button></div>`;
+    <div class="center"><button class="drill-skip" id="ldSkip">Can't listen now</button></div>
+    <div class="drill-footer" id="ldFooter"><button class="btn black lg" id="ldCheck" disabled>Check</button></div>`;
   const key=`${grp.pre}_d${i}`,btn=$('#ldPlay');
   const doPlay=()=>{ if(!Player.play(key,btn)) TTS.speak(line.zh); };
   btn.onclick=doPlay; setTimeout(doPlay,300);
-  $$('#ldRoot .speed button').forEach(b=>b.onclick=()=>{Player.rate=+b.dataset.r;doPlay();});
-  $$('#ldRoot .chip').forEach(ch=>ch.onclick=()=>ch.classList.toggle('sel'));
+  $$('#ldRoot .speed .spd-btn').forEach(b=>b.onclick=()=>{Player.rate=+b.dataset.r;doPlay();});
+  // Stateful Check: asleep (grey) until at least one word is picked.
+  $$('#ldRoot .chip').forEach(ch=>ch.onclick=()=>{ ch.classList.toggle('sel');
+    const any=$$('#ldRoot .chip.sel').length>0; const ck=$('#ldCheck'); if(ck){ck.disabled=!any;ck.classList.toggle('ready',any);} });
+  $('#ldSkip').onclick=()=>{ LD.i++; ldRound(); };
   $('#ldCheck').onclick=()=>{
     let right=0,wrong=0;
     $$('#ldRoot .chip').forEach((ch,ci)=>{const c=chips[ci],sel=ch.classList.contains('sel');
       if(c.ok&&sel){ch.classList.add('ok');right++;} else if(!c.ok&&sel){ch.classList.add('no');wrong++;}
       else if(c.ok&&!sel)ch.classList.add('miss'); ch.disabled=true;});
     const perfect=right===inWords.length&&wrong===0; if(perfect)LD.score++;
-    if(perfect){SFX.good();}else{SFX.bad();const fb=$('#ldFb');fb.classList.add('shake');setTimeout(()=>fb.classList.remove('shake'),350);}
+    if(perfect)SFX.good(); else SFX.bad();
     inWords.forEach(w=>srsTouch(w.zh,perfect));
-    $('#ldFb').className='fb '+(perfect?'ok':'no');
-    $('#ldFb').innerHTML=perfect?'Perfect! 很好!':`Answer: <span class="han">${esc(line.zh)}</span> · ${esc(line.en)}`;
-    $('#ldCheck').textContent=(LD.i<grp.lines.length-1)?'Next →':'Finish';
-    $('#ldCheck').onclick=()=>{LD.i++;ldRound();}; };
+    const sk=$('#ldSkip'); if(sk)sk.style.display='none';
+    drillFooter($('#ldFooter'), perfect, line, (LD.i<grp.lines.length-1)?'Continue':'Finish', ()=>{LD.i++;ldRound();});
+  };
 }
-function ldDone(){ setProg(1); SFX.complete(); bumpActivity('listen'); markPart(LD.s.id,'listen'); finishUnit(LD.s,'listen');
+/* Duolingo-style flooded feedback footer: green celebrates, red TEACHES
+   (correct answer + meaning + optional AI "explain my mistake"). */
+function drillFooter(foot, ok, line, nextLabel, onNext){ if(!foot)return;
+  foot.className='drill-footer '+(ok?'ok':'no');
+  foot.innerHTML= ok
+    ? `<div class="df-head">${I.check}<span>很好! Nicely done!</span></div>
+       <button class="btn lg df-next ok" id="dfNext">${nextLabel}</button>`
+    : `<div class="df-head">${I.x}<span>Incorrect</span></div>
+       <div class="df-ans"><b>Correct answer:</b> <span class="han" onclick="TTS.speak('${esc(line.zh)}')">${esc(line.zh)}</span></div>
+       ${line.en?`<div class="df-mean"><b>Meaning:</b> ${esc(line.en)}</div>`:''}
+       ${Cloud.user?`<button class="df-explain" id="dfExplain">Explain my mistake</button>`:''}
+       <div class="df-exp" id="dfExp" hidden></div>
+       <button class="btn lg df-next no" id="dfNext">${nextLabel}</button>`;
+  $('#dfNext').onclick=onNext;
+  const ex=$('#dfExplain'); if(ex)ex.onclick=()=>explainMistake(line);
+  foot.scrollIntoView({block:'end',behavior:'smooth'}); }
+async function explainMistake(line){ const btn=$('#dfExplain'), out=$('#dfExp'); if(!btn||!out)return;
+  btn.disabled=true; btn.textContent='Thinking…';
+  try{
+    const r=await fetch('/api/chat',{method:'POST',headers:await aiHeaders(),body:JSON.stringify({
+      system:'You are a friendly Mandarin tutor. In 2-3 short English sentences, explain this HSK sentence to a beginner: what each key word means and how the structure works. Be warm, no markdown.',
+      maxTokens:300,
+      contents:[{role:'user',parts:[{text:`Sentence: ${line.zh}${line.en?(' ('+line.en+')'):''}. The learner just got a listening exercise on it wrong.`}]}]})});
+    const j=r.ok?await r.json():null; const t=(j&&j.text||'').trim();
+    out.hidden=false; out.textContent=t||'Could not fetch an explanation right now.';
+    btn.style.display='none';
+  }catch(e){ out.hidden=false; out.textContent='Could not fetch an explanation right now.'; btn.disabled=false; btn.textContent='Explain my mistake'; }
+  Track.ev('explain_mistake'); }
+function ldDone(){ setProg(1); SFX.complete(); bumpActivity('listen'); markPart(LD.s.id,'listen');
+  finishUnit(LD.s,'listen',{acc:Math.round(LD.score/Math.max(1,LD.total)*100)});
   $('#ldRoot').innerHTML=`<div class="center" style="padding:40px 0">
     <div class="donut" style="width:90px;height:90px"><svg width="90" height="90"><circle cx="45" cy="45" r="37" fill="none" stroke="var(--line)" stroke-width="8"/><circle cx="45" cy="45" r="37" fill="none" stroke="var(--ok)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${232*LD.score/LD.total} 232" transform="rotate(-90 45 45)"/></svg><div class="tx" style="font-size:17px">${LD.score}/${LD.total}</div></div>
     <h2 class="s" style="margin:6px 0 0">Listening complete</h2>
@@ -1599,6 +1661,10 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
         :'(Begin the lesson) Greet me warmly in simple Mandarin and ask one short opening question about the topic.';
       try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:greet}]}], turnComplete:true}); }catch(e){}
       this._setBadge('live'); this.listening=false; this._color('idle'); $('#atStatus').textContent='';
+      // Scene-setting card (Duolingo Video Call style) — shown until the tutor's first line arrives.
+      if(this.talkMode==='mission'&&this.lessonId){ const l=LESSONS.find(x=>x.id===this.lessonId);
+        if(l)$('#atAi').innerHTML=`<span class="scene-card"><b>Lesson ${l.lesson} · ${esc(l.title.en)}</b><span>小李 will drill you on this lesson's words. Say 你好 to begin!</span></span>`; }
+      else if(this.cultureCtx){ $('#atAi').innerHTML=`<span class="scene-card"><b>文化 Culture chat</b><span>Talk about it in simple Chinese. Say 你好 to begin!</span></span>`; }
       Track.ev('ai_tutor_start',{topic:this.topic,level:this.level,ptt:this.ptt});
       this._startUsageTimer();
     }catch(e){ if(e&&e.quota){ this._teardownAudio(); this._quotaReached(); return; } this._liveFail(e); }
@@ -2068,12 +2134,14 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
     if(q.type==='listen') setTimeout(()=>this.sayLoud(q.zh),500); },
   render(){ const c=$('#onboardCard'); if(!c)return; const st=this.step;
     if(st===0){ c.innerHTML=`<div class="ob-skip"><button onclick="Onboard.close(false)">Skip</button></div>
-      <div class="ob-mark han">加油</div><h2>Welcome to JiaYou! 欢迎</h2>
-      <p class="ob-sub">Learn Mandarin Chinese (HSK 1–2) with guided lessons, a live AI tutor, and real culture.</p>
-      <p class="ob-sub"><b>How much Chinese do you know?</b></p>
+      <div class="ob-panda">${window.Panda?Panda.svg('wave',86):'<div class="ob-mark han">加油</div>'}
+        <div class="ob-bubble">Hi! I'm <b>团团 Tuántuan</b>. Welcome to JiaYou! 欢迎!</div></div>
+      <p class="ob-sub" style="margin-top:14px"><b>How much Chinese do you know?</b></p>
       <div class="ob-choices">
-        <button class="btn black lg" onclick="Onboard.path='new';Onboard.go(1)">I'm brand new to Chinese</button>
-        <button class="btn ghost lg" onclick="Onboard.path='test';Onboard.pickQs();Onboard.go(3)">I know some — test me!</button>
+        <button class="ob-card" onclick="Onboard.path='new';Onboard.go(1)"><span class="ob-card-pill">RECOMMENDED</span>
+          <b>I'm brand new to Chinese</b><span>Start with sounds, tones and your first words</span></button>
+        <button class="ob-card" onclick="Onboard.path='test';Onboard.pickQs();Onboard.go(3)">
+          <b>I know some, test me!</b><span>A 2-minute placement quiz finds your level</span></button>
       </div>`; }
     else if(st===1){ c.innerHTML=`<div class="ob-skip"><button onclick="Onboard.go(2)">Skip →</button></div>
       <h2>The 4 tones of Mandarin</h2>

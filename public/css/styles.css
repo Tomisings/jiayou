@@ -1099,16 +1099,18 @@ nav.mobnav{display:none}
 .p-wave .p-earL,.p-idle .p-earL,.p-happy .p-earL,.p-sleepy .p-earL{animation:pEar 3.4s ease-in-out infinite}
 .p-wave .p-earR,.p-idle .p-earR,.p-happy .p-earR,.p-sleepy .p-earR{animation:pEar 3.4s .18s ease-in-out infinite}
 @keyframes pEar{0%,84%,100%{transform:rotate(0)}88%{transform:rotate(-8deg)}93%{transform:rotate(5deg)}}
-/* THE wave — big friendly swing from the shoulder */
-.p-armW{transform-box:fill-box;transform-origin:18% 92%;animation:pWaveArm 1.15s ease-in-out infinite}
-@keyframes pWaveArm{0%,100%{transform:rotate(-14deg)}50%{transform:rotate(30deg)}}
+/* THE wave — the arm is a connected limb swinging from its shoulder (146,122 in the 200 viewBox) */
+.p-armW{transform-box:view-box;transform-origin:73% 61%;animation:pWaveArm 1.15s ease-in-out infinite}
+@keyframes pWaveArm{0%,100%{transform:rotate(-12deg)}50%{transform:rotate(22deg)}}
 .p-celebrate{animation:pParty .7s cubic-bezier(.34,1.56,.64,1) infinite alternate}
 @keyframes pParty{from{transform:translateY(0) scale(1)}to{transform:translateY(-6px) scale(1.04)}}
-/* celebrate arms pump alternately */
-.p-armL{transform-box:fill-box;transform-origin:80% 90%;animation:pPumpL .7s ease-in-out infinite alternate}
-.p-armR{transform-box:fill-box;transform-origin:20% 90%;animation:pPumpR .7s ease-in-out infinite alternate}
-@keyframes pPumpL{from{transform:rotate(0)}to{transform:rotate(-14deg)}}
-@keyframes pPumpR{from{transform:rotate(0)}to{transform:rotate(14deg)}}
+/* celebrate arms pump alternately from their shoulders */
+.p-armL{transform-box:view-box;transform-origin:28% 60%;animation:pPumpL .7s ease-in-out infinite alternate}
+.p-armR{transform-box:view-box;transform-origin:72% 60%;animation:pPumpR .7s ease-in-out infinite alternate}
+@keyframes pPumpL{from{transform:rotate(4deg)}to{transform:rotate(-12deg)}}
+@keyframes pPumpR{from{transform:rotate(-4deg)}to{transform:rotate(12deg)}}
+/* the bush stays planted while the panda bobs behind it */
+.p-bush{animation:none}
 .p-conf circle{animation:pConf 1.3s linear infinite}
 .p-conf circle:nth-child(2){animation-delay:.25s}.p-conf circle:nth-child(3){animation-delay:.55s}
 .p-conf circle:nth-child(4){animation-delay:.8s}.p-conf circle:nth-child(5){animation-delay:1.05s}

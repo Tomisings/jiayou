@@ -310,7 +310,7 @@ function paintStartHome(){ const el=$('#dashStart'); if(!el)return;
       : {t:'Continue: Lesson '+(nx?nx.lesson:1),s:nx?nx.title.en:'',fn:nx?`openScen('${nx.id}')`:"go('lessons')",ic:I.book};
   const steps=[
     ['Learn how Chinese sounds', l0?!l0.nextUnit():false, l0nx?`L0.start('${l0nx.id}')`:"go('lessons')"],
-    ['Finish Lesson 1 — greetings', !!firstDone, l1?`openScen('${l1.id}')`:"go('lessons')"],
+    ['Finish Lesson 1: greetings', !!firstDone, l1?`openScen('${l1.id}')`:"go('lessons')"],
     ['Say 你好 to your AI tutor', didActivity('aitutor'), "go('aitalk')"],
     ['Review your first 10 words', wordsPracticed()>=10, "startReview('rec')"],
     ['Write your first character', didActivity('write'), "go('write')"]];
@@ -335,7 +335,7 @@ function paintHome(){
   // 团团 the panda delivers the greeting (sleepy if today's practice is still waiting).
   const pg=$('#pandaGreet');
   if(pg&&window.Panda){ pg.hidden=false; $('#greetSub').style.display='none';
-    pg.innerHTML=Panda.svg((st>0&&!activeToday)?'sleepy':'idle',72)+`<div class="pg-bubble">${greetHtml}</div>`; }
+    pg.innerHTML=Panda.svg((st>0&&!activeToday)?'sleepy':'wave',76)+`<div class="pg-bubble">${greetHtml}</div>`; }
   else $('#greetSub').textContent=st>0?`Day ${st} — keep it alive!`:greetHtml.replace(/<[^>]+>/g,'');
   // Beginner mode: one card + checklist instead of the full dashboard.
   const beg=isBeginner();

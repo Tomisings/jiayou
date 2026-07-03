@@ -389,6 +389,34 @@
 <script defer src="js/hanzi-parts.js"></script>
 <script defer src="js/panda.js"></script>
 <script defer src="js/app.js"></script>
-<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){});});}</script>
+<script>
+// Detect a new deployed version and offer a gentle refresh — NEVER auto-reload,
+// so we don't cut off someone mid AI-tutor conversation or mid stroke-writing.
+if('serviceWorker' in navigator){
+  window.addEventListener('load',function(){
+    navigator.serviceWorker.register('/sw.js').then(function(reg){
+      function offerUpdate(){
+        if(document.getElementById('swUpdateBanner'))return;
+        var b=document.createElement('div'); b.id='swUpdateBanner'; b.className='sw-update';
+        b.innerHTML='<span>A new version of JiaYou is ready.</span><button id="swUpdateBtn">Refresh</button>';
+        document.body.appendChild(b);
+        document.getElementById('swUpdateBtn').onclick=function(){
+          // If the AI tutor is mid-conversation, warn instead of silently cutting them off.
+          if(window.AITalk && AITalk.mode==='live' && !confirm('You are in a live conversation with your AI tutor. Refresh anyway?'))return;
+          if(reg.waiting)reg.waiting.postMessage('skipWaiting');
+          location.reload();
+        };
+      }
+      if(reg.waiting) offerUpdate();
+      reg.addEventListener('updatefound',function(){
+        var nw=reg.installing; if(!nw)return;
+        nw.addEventListener('statechange',function(){
+          if(nw.state==='installed' && navigator.serviceWorker.controller) offerUpdate();
+        });
+      });
+    }).catch(function(){});
+  });
+}
+</script>
 </body>
 </html>

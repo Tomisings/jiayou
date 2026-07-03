@@ -12,6 +12,12 @@ const nextConfig = {
         source: '/:dir(audio|img)/:file*',
         headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
       },
+      { // the app shell (HTML/JS/CSS/manifest/SW) must always revalidate — without this,
+        // browsers can cache a deploy for hours/days and users silently stay on old code.
+        source: '/((?!api/).*\\.(?:html|js|css|webmanifest)$)',
+        headers: [{ key: 'Cache-Control', value: 'no-cache, must-revalidate' }],
+      },
+      { source: '/', headers: [{ key: 'Cache-Control', value: 'no-cache, must-revalidate' }] },
       { // sensible security headers for the whole site
         source: '/(.*)',
         headers: [

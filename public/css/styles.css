@@ -1148,3 +1148,9 @@ nav.mobnav{display:none}
 .pg-flame{display:inline-flex;vertical-align:-2px}
 .pg-flame svg{width:14px;height:14px;stroke:#e8703a}
 .tile-lock svg{width:18px;height:18px;color:var(--mut)}
+
+/* ---------- service-worker update banner ---------- */
+.sw-update{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:330;display:flex;align-items:center;gap:12px;background:var(--ink);color:var(--card);border-radius:14px;padding:11px 12px 11px 16px;box-shadow:0 14px 34px rgba(10,14,30,.28);font-size:13.5px;font-weight:600;animation:swUpIn .35s cubic-bezier(.34,1.4,.64,1)}
+@keyframes swUpIn{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+.sw-update button{background:rgba(255,255,255,.16);color:var(--card);border:0;border-radius:9px;padding:7px 13px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+@media(min-width:961px){.sw-update{bottom:24px}}

@@ -35,16 +35,15 @@ window.Panda={
     const cheeks=(op)=>`<circle cx="59" cy="106" r="8" fill="#f9b8bd" opacity="${op}"/><circle cx="141" cy="106" r="8" fill="#f9b8bd" opacity="${op}"/>`;
     const scarf=`<path d="M52 142 q48 20 96 0 l-3 11 q-45 17 -90 0 z" fill="#c02c38"/>`;
     const head=(eyes,mouth,cheekOp)=>`<g class="p-head">${earL}${earR}${face}${patches}${eyes}${nose}${mouth}${cheeks(cheekOp)}</g>`;
-    /* The grass bush he pops out of — spiky blade tufts + layered greens, like the Telegram rabbit */
+    /* Real grass: three layered mounds whose top edges are irregular pointed blades
+       (dark back layer tallest, light front layer shortest) + a few tall accent blades. */
     const bush=`<g class="p-bush">
-      <path d="M22 168 q3 -22 11 -8 q3 -18 11 -5 q5 -14 11 -1 q6 -11 11 1 l2 16 -46 4z" fill="#4e9a31"/>
-      <path d="M128 166 q4 -20 12 -7 q4 -16 11 -3 q5 -12 10 -1 q5 -9 9 2 l2 14 -44 3z" fill="#4e9a31"/>
-      <path d="M78 172 q3 -15 9 -4 q4 -12 10 -2 q5 -9 9 1 l1 10 -29 2z" fill="#57a338"/>
-      <ellipse cx="56" cy="178" rx="52" ry="23" fill="#6dbb45"/>
-      <ellipse cx="144" cy="178" rx="52" ry="23" fill="#7ec850"/>
-      <ellipse cx="100" cy="187" rx="74" ry="20" fill="#8fd45e"/>
-      <path d="M40 163 q1 -10 5 -3z M160 161 q2 -9 5 -2z" fill="#4e9a31"/></g>`;
-    const pawOnBush=`<ellipse cx="55" cy="153" rx="12" ry="8.5" fill="${ink}"/>`;
+      <path d="M34 170 q-3 -27 5 -36 q-1 21 3 33z" fill="#3f8c28"/>
+      <path d="M167 169 q4 -25 -3 -35 q2 20 -3 32z" fill="#3f8c28"/>
+      <path d="M18 198 L18 180 Q22 152 28 174 Q32 150 38 170 Q43 154 48 172 Q54 144 61 170 Q66 152 72 172 Q78 148 85 171 Q90 154 96 172 Q102 146 109 171 Q114 152 120 172 Q126 148 133 171 Q138 154 144 172 Q150 144 157 170 Q162 152 168 172 Q173 150 178 174 Q180 162 182 180 L182 198 z" fill="#4e9a31"/>
+      <path d="M24 198 L24 184 Q28 162 34 180 Q39 160 45 179 Q50 164 56 180 Q62 156 69 179 Q74 162 80 180 Q86 158 93 179 Q98 164 104 180 Q110 156 117 179 Q122 162 128 180 Q134 158 141 179 Q146 164 152 180 Q158 158 165 179 Q170 164 176 182 L176 198 z" fill="#6dbb45"/>
+      <path d="M32 198 L32 188 Q37 174 42 186 Q47 172 53 186 Q59 176 64 187 Q70 170 77 186 Q82 174 88 187 Q94 172 101 186 Q106 176 112 187 Q118 170 125 186 Q130 174 136 187 Q142 172 149 186 Q154 178 160 188 L160 198 z" fill="#8fd45e"/></g>`;
+    const pawOnBush=`<ellipse cx="56" cy="164" rx="12" ry="8.5" fill="${ink}"/>`;
     /* A REAL arm: one thick rounded limb from the body edge up to the paw */
     const waveArm=`<g class="p-armW"><path d="M146 122 Q172 108 176 78" stroke="${ink}" stroke-width="15" stroke-linecap="round" fill="none"/>
       <circle cx="176" cy="73" r="11" fill="${ink}"/><circle cx="176" cy="73" r="4.6" fill="${inner}"/></g>`;

@@ -149,13 +149,33 @@ function playLine(pre,i,zh){ if(!Player.play(pre+'_d'+i)) TTS.speak(zh); }
 
 /* ---------- speech recognition ---------- */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-function listenOnce(onText,onEnd,onInterim){ if(!SR){toast('Voice needs Chrome. Just type your reply instead');onEnd&&onEnd();return null;}
-  const r=new SR(); r.lang='zh-CN'; r.interimResults=true; r.maxAlternatives=1; r.continuous=false; let finalT='';
-  r.onresult=e=>{ let interim=''; for(let i=e.resultIndex;i<e.results.length;i++){ const res=e.results[i]; if(res.isFinal)finalT+=res[0].transcript; else interim+=res[0].transcript; }
-    if(onInterim)onInterim((finalT+interim).trim()); };
-  r.onerror=ev=>{ const er=ev&&ev.error; toast(er==='not-allowed'?'Allow microphone access to talk':er==='no-speech'?'Didn\'t hear anything. Try again or type':'Mic unavailable. Type your reply instead'); };
-  r.onend=()=>{ const t=finalT.trim(); if(t)onText(t); onEnd&&onEnd(); };
-  try{ r.start(); }catch(e){ onEnd&&onEnd(); }
+// continuous=true + manual silence/hard timeouts (not continuous=false) because on many phones
+// recognition would stop before the mic finished warming up, eating short 2-char words like 你好
+// entirely and leaving users with nothing captured. A silent one-time retry covers that same
+// cold-mic case when literally no speech was detected at all.
+function listenOnce(onText,onEnd,onInterim,_retry){
+  if(!SR){toast('Voice needs Chrome. Just type your reply instead');onEnd&&onEnd();return null;}
+  if(listenOnce._active){ try{listenOnce._active.abort();}catch(e){} listenOnce._active=null; }
+  const r=new SR(); r.lang='zh-CN'; r.interimResults=true; r.maxAlternatives=1; r.continuous=true;
+  let finalT='', lastInterim='', done=false, heardSpeech=false, silenceStop=null;
+  listenOnce._active=r;
+  const finish=()=>{ if(done)return; done=true; clearTimeout(silenceStop); clearTimeout(hardStop);
+    if(listenOnce._active===r)listenOnce._active=null;
+    const t=(finalT||lastInterim||'').trim();
+    if(!t && !heardSpeech && !_retry){ listenOnce(onText,onEnd,onInterim,true); return; }
+    if(t)onText(t); onEnd&&onEnd(); };
+  r.onresult=e=>{ heardSpeech=true; clearTimeout(silenceStop); silenceStop=setTimeout(()=>{ try{r.stop();}catch(e){} },1600);
+    let interim=''; for(let i=e.resultIndex;i<e.results.length;i++){ const res=e.results[i]; if(res.isFinal)finalT+=res[0].transcript; else interim+=res[0].transcript; }
+    lastInterim=(finalT+interim).trim();
+    if(onInterim)onInterim(lastInterim); };
+  r.onspeechstart=()=>{ heardSpeech=true; };
+  r.onerror=ev=>{ const er=ev&&ev.error;
+    if(er==='not-allowed')toast('Allow microphone access to talk');
+    else if(er!=='no-speech'&&er!=='aborted')toast('Mic unavailable. Type your reply instead'); };
+  r.onend=()=>finish();
+  try{ r.start(); }catch(e){ done=true; onEnd&&onEnd(); return null; }
+  silenceStop=setTimeout(()=>{ try{r.stop();}catch(e){} },5000);
+  const hardStop=setTimeout(()=>{ try{r.stop();}catch(e){} setTimeout(()=>{ if(!done)finish(); },600); },9000);
   return r; }
 
 /* ---------- progress ---------- */
@@ -363,34 +383,37 @@ function paintHome(){
   // plan
   const t=(S.activity[todayKey()]||{t:{}}).t||{};
   const nxt=nextLesson();
-  const items=[['listen','Listening drill','Lesson '+(nxt?nxt.lesson:1)+': tap the words you hear','ear',0],
-               ['roleplay','Roleplay','Lesson '+(nxt?nxt.lesson:1)+': speak or type your side','mic',1],
-               ['review','Word review','10 quick flashcards','cards',2]];
+  const items=[['listen','Listening drill','Lesson '+(nxt?nxt.lesson:1)+': tap the words you hear','ear',0,'#2aa5f0'],
+               ['roleplay','Roleplay','Lesson '+(nxt?nxt.lesson:1)+': speak or type your side','mic',1,'#c02c38'],
+               ['review','Word review','10 quick flashcards','cards',2,'#4f46e5']];
   const qd=QUESTS.filter(q=>t[q]).length;
   $('#todayPlan').innerHTML=`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
       <span style="font-size:13.5px;color:var(--mut);font-weight:600">Daily quests</span>
-      <span style="font-size:12px;font-weight:700;color:${qd>=3?'var(--ok)':'var(--mut)'}">${qd>=3?'+30 XP earned':qd+'/3 · +30 XP bonus'}</span></div>`+
-    items.map(([k,b,s,icn],idx)=>`<div class="row"><span class="pic">${I[icn]}</span><span class="pt"><b>${b}</b><span>${s}</span></span>
+      <span class="quest-badge ${qd>=3?'done':''}">${qd>=3?'+30 XP earned':qd+'/3 · +30 XP bonus'}</span></div>`+
+    items.map(([k,b,s,icn,idx,col])=>`<div class="row"><span class="pic" style="background:color-mix(in srgb,${col} 13%,var(--card));border-color:color-mix(in srgb,${col} 30%,transparent)"><span style="color:${col}">${I[icn]}</span></span><span class="pt"><b>${b}</b><span>${s}</span></span>
       ${t[k]?`<span class="done">${I.check} done</span>`:`<button class="btn ghost sm" onclick="PLAN[${idx}]()">Start</button>`}</div>`).join('');
-  // lessons strip (selected level)
+  // lessons rail (selected level) — horizontal swipe carousel
   const ll=levelLessons(); const nx=nextLesson();
-  const strip=[nx,...ll.filter(l=>l!==nx)].slice(0,4);
+  const strip=[nx,...ll.filter(l=>l!==nx)].slice(0,6);
   $('#dashLessons').innerHTML=strip.map(lessonCard).join('');
-  // scenarios strip
-  $('#dashScen').innerHTML=SCEN.slice(0,4).map(scCard).join('');
+  // scenarios rail
+  $('#dashScen').innerHTML=SCEN.slice(0,6).map(scCard).join('');
   paintTopNote();
 }
 async function paintLeaderboard(){ const el=$('#lboard'); if(!el)return;
-  if(!Cloud.sb||!Cloud.user){ el.innerHTML='<div class="lb-empty">Sign in to join the weekly leaderboard and compete with classmates.</div>'; return; }
+  if(!Cloud.sb||!Cloud.user){ el.innerHTML='<div class="lb-empty">Sign in to join the leaderboard and compete with classmates.</div>'; return; }
   if(!el.innerHTML)el.innerHTML='<div class="lb-empty">Loading…</div>';
-  try{ const k=weekKey(), me=Cloud.user.id;
-    const {data}=await Cloud.sb.from('leaderboard').select('user_id,name,avatar,week_xp').eq('week',k).order('week_xp',{ascending:false}).limit(10);
-    if(!data||!data.length){ el.innerHTML='<div class="lb-empty">Be the first this week! Earn XP to top the board. 加油</div>'; return; }
-    el.innerHTML=data.map((r,i)=>`${i===3?'<div class="lb-zone">TOP 3 ↑</div>':''}<div class="lb-row${r.user_id===me?' me':''}">
+  // ALL-TIME board (ranked by total XP). Persistent so nobody loses their standing
+  // on a new week — your name and total keep showing, which keeps motivation up.
+  try{ const me=Cloud.user.id, k=weekKey();
+    const {data}=await Cloud.sb.from('leaderboard').select('user_id,name,avatar,xp,week,week_xp').order('xp',{ascending:false}).limit(12);
+    if(!data||!data.length){ el.innerHTML='<div class="lb-empty">Be the first! Earn XP to top the board. 加油</div>'; return; }
+    el.innerHTML=data.map((r,i)=>{ const wk=(r.week===k)?(r.week_xp||0):0;
+      return `${i===3?'<div class="lb-zone">TOP 3 ↑</div>':''}<div class="lb-row${r.user_id===me?' me':''}">
       <span class="lb-rank r${i+1}">${i+1}</span>
       <span class="tb-av lb-av">${avHtml(r.name,r.avatar)}</span>
-      <span class="lb-name">${esc(r.name||'Learner')}${r.user_id===me?' <small>(you)</small>':''}</span>
-      <span class="lb-xp">${r.week_xp} XP</span></div>`).join('');
+      <span class="lb-name">${esc(r.name||'Learner')}${r.user_id===me?' <small>(you)</small>':''}${wk>0?`<small class="lb-wk">+${wk} this week</small>`:''}</span>
+      <span class="lb-xp">${r.xp||0} XP</span></div>`; }).join('');
   }catch(e){ el.innerHTML='<div class="lb-empty">Leaderboard unavailable right now.</div>'; } }
 function isLessonUnlocked(l){ // Unlock by the lesson's OWN level, so it's correct regardless
   // of which level is currently selected (e.g. the AI Tutor's level toggle).
@@ -445,12 +468,15 @@ function openScen(id){ const s=findUnit(id); if(!s)return;
       <button class="spk-btn" id="titleSpk" onclick="speakTitle('${s.id}')">${I.spk}</button></h3>
     <p class="sub">${esc(s.title.py)}${isLes?'':' · '+esc(s.title.en)}</p>
     ${lessonProg}
+    ${isLes?`<div class="modal-note">Practice dialogues built around this chapter's words — listen, speak and drill them here.</div>`:''}
     <div id="mGroups"></div>
     <div class="modes">
       <button class="mode ${pt.study?'part-done':''}" onclick="startStudy('${s.id}',MG)">${I.doc}Dialogue${pt.study?' ✓':''}</button>
       <button class="mode ${pt.listen?'part-done':''}" onclick="startListen('${s.id}',MG)">${I.ear}Listening${pt.listen?' ✓':''}</button>
       <button class="mode ${pt.role?'part-done':''}" onclick="startRole('${s.id}',MG)">${I.mic}Roleplay${pt.role?' ✓':''}</button>
     </div>
+    <div class="wl-head"><span>${isLes?"This lesson's words":'Words'} · ${s.words.length}</span>
+      <button class="btn black sm" onclick="practiceLessonWords('${s.id}')">${I.cards} Practice these words</button></div>
     <div class="wl">${s.words.map((w,i)=>`<div class="wl-i" onclick="sayWord('${esc(w.zh)}','${s.id}_w${i}')">
       <span class="z han">${esc(w.zh)}</span><span class="p">${esc(w.py)}</span><span class="e">${esc(w.en)}</span><span class="spk">${I.spk}</span></div>`).join('')}</div>
     ${(s.gp&&s.gp.length)?`<div class="h-row" style="margin:18px 0 8px"><h2 style="font-size:15px;margin:0">Grammar points</h2><span class="pill gold">语言点</span></div>
@@ -896,9 +922,12 @@ function WORDLEVEL(){ return curLevel()===1?ALLWORDS.filter(w=>(w.lv||w.h)===1):
 // Words the learner has actually MET: from completed lessons + the current (next) one.
 // New review/practice words draw from here, so a Lesson-2 learner never gets Lesson-15 vocab.
 function unlockedWords(){ const seen=new Set(), out=[]; const nx=nextLesson();
-  for(const l of LESSONS){ if(l.level>curLevel())continue;
-    if(!(S.doneScen[l.id] || (nx&&l.id===nx.id))) continue;
-    for(const w of (l.words||[])){ if(!w.zh||seen.has(w.zh))continue; seen.add(w.zh);
+  // Eligible = completed + current lesson. Order CURRENT lesson first, then most-recent
+  // backwards, so "first unseen" (used for new review words) = the lesson you're on now.
+  const eligible=LESSONS.filter(l=>l.level<=curLevel() && (S.doneScen[l.id] || (nx&&l.id===nx.id)));
+  eligible.sort((a,b)=>(b.level-a.level)||(b.lesson-a.lesson));
+  if(nx){ const i=eligible.findIndex(l=>l.id===nx.id); if(i>0){ eligible.splice(i,1); eligible.unshift(nx); } }
+  for(const l of eligible){ for(const w of (l.words||[])){ if(!w.zh||seen.has(w.zh))continue; seen.add(w.zh);
       const h=ALLWORDS.find(x=>x.w===w.zh);
       out.push(h||{w:w.zh,p:w.py||'',m:w.en||'',lv:l.level}); } }
   return out; }
@@ -942,6 +971,13 @@ function fixDone(){ SFX.complete(); bumpActivity('review'); FIX=null; const root
     <button class="btn black" onclick="paintReviewHome()">Done</button></div>`; }
 // Weak words = due, with the lowest SRS box (most-failed) first.
 function weakFirst(words){ return words.slice().sort((a,b)=>((S.srs[a]||{box:0}).box)-((S.srs[b]||{box:0}).box)); }
+// Drill exactly THIS lesson's words (the classmate wanted to practise each chapter's new words).
+function practiceLessonWords(id){ const s=findUnit(id); if(!s)return; closeModal();
+  const q=(s.words||[]).map(w=>w.zh).filter(Boolean);
+  if(!q.length){ toast('No words in this lesson yet'); return; }
+  go('practice'); practiceTab('review');
+  RV={q:shuffle(q).slice(0,Math.min(12,q.length)),i:0,good:0,mode:'rec'}; rvRound();
+  Track.ev('practice_lesson_words',{id}); }
 function startReview(mode){ go('practice'); practiceTab('review');
   const due=weakFirst(dueWords()); let q=due.slice(0,10);
   if(q.length<10)q=q.concat(unlockedWords().filter(w=>!S.srs[w.w]).slice(0,10-q.length).map(w=>w.w));
@@ -1535,6 +1571,7 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
       } else {                                                // ---- end my turn -> AI replies right away ----
         try{ this.session.sendRealtimeInput({activityEnd:{}}); }catch(_){}
         this._talking=false; mic.classList.remove('hold'); this.listening=false;
+        this._awaitingReply=true; this._lastActivity=Date.now();  // watchdog: expect a reply now
         $('#atStatus').textContent='';                        // Live API replies immediately — no "thinking" step
       }
     };
@@ -1667,8 +1704,37 @@ const AITalk={ topic:'free', level:2, englishHelp:true, ptt:false, _talking:fals
       else if(this.cultureCtx){ $('#atAi').innerHTML=`<span class="scene-card"><b>文化 Culture chat</b><span>Talk about it in simple Chinese. Say 你好 to begin!</span></span>`; }
       Track.ev('ai_tutor_start',{topic:this.topic,level:this.level,ptt:this.ptt});
       this._startUsageTimer();
+      this._awaitingReply=true; this._recovering=false; this._reconnects=0; this._startWatchdog();
     }catch(e){ if(e&&e.quota){ this._teardownAudio(); this._quotaReached(); return; } this._liveFail(e); }
   },
+  /* ---- stall watchdog: the Live socket can go silent WITHOUT firing onclose/onerror
+     (model hangs, network stalls). If we're waiting for the tutor and nothing has
+     arrived for a while, auto-recover instead of leaving both sides frozen. ---- */
+  _startWatchdog(){ clearInterval(this._wd); this._lastActivity=Date.now();
+    this._wd=setInterval(()=>{
+      if(this.ended||this.mode!=='live'){ clearInterval(this._wd); return; }
+      if(this._recovering||this._reconnecting)return;
+      const idle=Date.now()-(this._lastActivity||Date.now());
+      if(this._awaitingReply && idle>14000) this._recoverStall();
+    },3000); },
+  _recoverStall(){ if(this.ended||this._recovering)return; this._recovering=true;
+    Track.ev('tutor_stall'); try{this._stopPlayback();}catch(e){}
+    this._talking=false; const mic=$('#atMic'); if(mic)mic.classList.remove('hold');
+    $('#atStatus').textContent='Reconnecting…'; this.speaking=false; this._color('thinking');
+    // A resumption handle lets us restore context silently; otherwise show a tap-to-retry.
+    if(this._resumeHandle){
+      this._reconnect().then(()=>{ this._recovering=false; this._awaitingReply=false; this._lastActivity=Date.now();
+        this.listening=true; this._color('listening'); $('#atStatus').textContent='Back! Tap the mic to keep talking.'; })
+        .catch(()=>{ this._recovering=false; this._showReconnect(); });
+    } else this._showReconnect(); },
+  _showReconnect(){ this._recovering=false; this._color('idle'); $('#atStatus').textContent='';
+    const el=$('#atAi'); if(el)el.innerHTML=`<span class="scene-card"><b>Connection hiccup</b><span>The tutor went quiet. Tap to reconnect and keep going — your progress is safe.</span></span>
+      <button class="btn black lg" style="margin-top:14px" onclick="AITalk.retryLive()">Reconnect</button>`; },
+  retryLive(){ this._recovering=false; this._reconnects=0;
+    if(this._resumeHandle){ $('#atStatus').textContent='Reconnecting…';
+      this._reconnect().then(()=>{ this._awaitingReply=false; this._lastActivity=Date.now(); this.listening=true; this._color('listening'); $('#atStatus').textContent='Tap the mic to keep talking.'; })
+        .catch(()=>this.start()); }
+    else this.start(); },
   /* ---- daily free-time quota (admins unlimited) ----
      Counts CONVERSATION time only: seconds while the user's mic is open (_talking)
      or the tutor is speaking. Thinking/idle time is free. Server clamps each report. */
@@ -1753,6 +1819,8 @@ HOW TO RUN IT:
     catch(e){ this._reconnecting=false; this._liveFail('reconnect failed'); }
   },
   _onLive(m){ if(this.ended)return; const sc=m.serverContent;
+    this._lastActivity=Date.now();                       // watchdog: the socket is alive
+    if(this._recovering){ this._recovering=false; $('#atStatus').textContent=''; }
     // Save the latest resumption handle; reconnect proactively before a forced GoAway.
     if(m.sessionResumptionUpdate){ const u=m.sessionResumptionUpdate; if(u.resumable&&u.newHandle) this._resumeHandle=u.newHandle; }
     if(m.goAway&&!this._reconnecting&&this._resumeHandle) this._reconnect();
@@ -1762,7 +1830,7 @@ HOW TO RUN IT:
     }
     let audio=m.data;
     if(!audio&&sc&&sc.modelTurn&&sc.modelTurn.parts){ for(const p of sc.modelTurn.parts){ if(p.inlineData&&p.inlineData.data){ audio=p.inlineData.data; break; } } }
-    if(audio){ if(!this.speaking){ this.speaking=true; this.listening=false; this._color('speaking'); } this._enqueue(audio); }
+    if(audio){ this._awaitingReply=false; if(!this.speaking){ this.speaking=true; this.listening=false; this._color('speaking'); } this._enqueue(audio); }
     // Honour a barge-in only when it's real: in push-to-talk that means the user is
     // actually holding the mic. Otherwise it's the model hearing itself — ignore it so
     // it doesn't cut its own sentence (text shows but audio stops).
@@ -1838,7 +1906,8 @@ HOW TO RUN IT:
       for(let j=a;j<b;j++){ sum+=input[j]; c++; } let s=c?sum/c:(input[a]||0); s=Math.max(-1,Math.min(1,s)); o[i]=s<0?s*32768:s*32767; } return o; },
   _i16ToB64(i16){ const b=new Uint8Array(i16.buffer,i16.byteOffset,i16.byteLength); let s=''; const C=0x8000; for(let i=0;i<b.length;i+=C)s+=String.fromCharCode.apply(null,b.subarray(i,i+C)); return btoa(s); },
   _b64ToI16(b64){ const bin=atob(b64),n=bin.length,by=new Uint8Array(n); for(let i=0;i<n;i++)by[i]=bin.charCodeAt(i); return new Int16Array(by.buffer,0,n>>1); },
-  _teardownAudio(){ try{ this._sp&&(this._sp.onaudioprocess=null,this._sp.disconnect()); }catch(e){}
+  _teardownAudio(){ clearInterval(this._wd);
+    try{ this._sp&&(this._sp.onaudioprocess=null,this._sp.disconnect()); }catch(e){}
     try{ this._stopPlayback(); }catch(e){} try{ this._actx&&this._actx.close(); }catch(e){}
     try{ this.stream&&this.stream.getTracks().forEach(t=>t.stop()); }catch(e){}
     this._sp=null; this._actx=null; this.stream=null;
@@ -1984,7 +2053,7 @@ Only include REAL mistakes in corrections (max 4); if they spoke well, return an
     $('#atUser').hidden=false; $('#atUser').textContent=zh; (this._log||(this._log=[])).push({r:'u',t:zh});
     if(this.mode==='live'&&this.session){ try{ this._stopPlayback(); }catch(_){} this.speaking=false;
       try{ this.session.sendClientContent({turns:[{role:'user',parts:[{text:zh}]}],turnComplete:true}); }catch(_){}
-      this._color('listening'); }
+      this._awaitingReply=true; this._lastActivity=Date.now(); this._color('listening'); }
     else { this.userTurn(zh); }
     Track.ev('suggestion_used'); },
   // ---- on-device history + rolling memory ----
@@ -2057,12 +2126,11 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
   close(done){ const bg=$('#onboardBg'); if(bg)bg.hidden=true;
     if(done && !S.onboarded){ S.onboarded=true; S.xp=(S.xp||0)+25; save(); toast('+25 XP · Welcome to JiaYou!'); checkBadges(); Track.ev('onboard_done',{path:this.path,score:this.score}); }
     try{ paintHome(); paintProfile(); paintLessons(); }catch(e){} },
-  sayLoud(z){ if(this._speaking)return; this._speaking=true;
-    try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(z); u.lang='zh-CN'; u.rate=0.72; u.volume=1.0;
-      if(TTS._best)u.voice=TTS._best;
-      u.onend=()=>{this._speaking=false;}; u.onerror=()=>{this._speaking=false;};
-      speechSynthesis.speak(u); setTimeout(()=>{this._speaking=false;},3000);
-    }catch(e){ this._speaking=false; } },
+  // Delegate to the shared TTS.speak() instead of reimplementing speech here: it already defers
+  // speak() a beat past cancel() (Chrome silently drops speak() fired in the same tick as cancel()),
+  // resumes a stuck/paused queue, and has a 350ms watchdog that retries once if nothing actually
+  // started. Onboarding's own hand-rolled version had none of that, which is why audio kept failing.
+  sayLoud(z){ TTS.speak(z,0.72); },
   shuffle(arr){ const a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; },
   pickQs(){ this.qs=this.shuffle(this.POOL).slice(0,10); },
   go(s){ this.step=s; this.render(); },
@@ -2104,7 +2172,7 @@ const Onboard={ step:0, qi:0, score:0, path:'', qs:null, _speaking:false,
         ?(pass?'You scored <b>'+this.score+'/'+total+'</b> — you already know HSK 1! All HSK 1 lessons are open, and HSK 2 Lesson 1 is unlocked.'
               :'You scored <b>'+this.score+'/'+total+'</b> — no worries! Level 1 will teach you everything step by step.')
         :'You just learned the tones and survival phrases — great start! Level 1 lessons are ready for you.'}</p>
-      <div class="ob-result-badge">${(window.BADGE_SVG&&window.BADGE_SVG[pass?'bdg-trophy':'bdg-sprout'])||''}</div>
+      <div class="ob-result-badge ${pass?'ob-badge-gold':'ob-badge-green'}"><span>${pass?'🏆':'🌱'}</span></div>
       ${(!isTest&&window.L0&&L0.nextUnit())
         ?`<button class="btn black lg" onclick="Onboard.close(true);L0.start('${L0.nextUnit().id}')">Start: Pinyin &amp; Tones (3 min) →</button>
           <button class="btn ghost" onclick="Onboard.close(true);go('lessons')">Browse lessons instead</button>`

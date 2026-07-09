@@ -1227,6 +1227,24 @@ nav.mobnav{display:none}
 /* leaderboard: top-3 medals + zone divider */
 .lb-rank.r1{background:#f0c33c;color:#7a5b06}.lb-rank.r2{background:#c9d2e0;color:#4a5468}.lb-rank.r3{background:#e2a06b;color:#6e3f14}
 .lb-zone{text-align:center;font-size:10.5px;font-weight:800;letter-spacing:.12em;color:var(--ok);border-bottom:1.5px dashed color-mix(in srgb,var(--ok) 45%,transparent);padding:7px 0 5px;margin-bottom:5px}
+/* weekly-league additions */
+.lb-xp{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}
+.lb-xp small{font-size:9.5px;color:var(--mut);font-weight:600;letter-spacing:.02em}
+.lb-gap{text-align:center;color:var(--mut);letter-spacing:4px;font-size:15px;line-height:1;padding:4px 0}
+.lb-more{width:100%;margin-top:10px;padding:11px;border:0;background:var(--bg);border-radius:12px;font-weight:700;font-size:13px;color:var(--ink);cursor:pointer}
+.lb-more:active{opacity:.65}
+.lb-modal .lb-modal-sub{font-size:12.5px;color:var(--mut);margin:0 0 14px}
+.lb-modal-list{display:flex;flex-direction:column}
+/* AI-tutor coach nudge card (dark, matches the hero cards) */
+.lb-coach{display:flex;gap:12px;align-items:center;background:var(--hero,#171a23);color:#fff;border-radius:18px;padding:14px 16px;margin-bottom:12px;box-shadow:0 8px 22px rgba(10,14,30,.16)}
+.lb-coach-av{flex:0 0 auto;width:44px;height:44px;background:rgba(255,255,255,.08);border-radius:50%;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:24px}
+.lb-coach-av svg{width:100%;height:100%}
+.lb-coach-body{flex:1;min-width:0}
+.lb-coach-who{font-size:10.5px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.5)}
+.lb-coach-msg{margin:3px 0 10px;font-size:13px;line-height:1.5;color:#fff}
+.lb-coach-msg b{color:#ffd86b}
+.lb-coach .btn.black{background:#fff;color:var(--hero,#171a23);font-weight:800;border:0}
+.lb-coach .btn.black:active{opacity:.85}
 /* lesson word-practice header + expectation note */
 .wl-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:16px 0 8px;flex-wrap:wrap}
 .wl-head>span{font-size:13px;font-weight:700;color:var(--mut)}

@@ -400,21 +400,67 @@ function paintHome(){
   $('#dashScen').innerHTML=SCEN.slice(0,6).map(scCard).join('');
   paintTopNote();
 }
-async function paintLeaderboard(){ const el=$('#lboard'); if(!el)return;
-  if(!Cloud.sb||!Cloud.user){ el.innerHTML='<div class="lb-empty">Sign in to join the leaderboard and compete with classmates.</div>'; return; }
+// WEEKLY LEAGUE: everyone is ranked by XP earned THIS week (resets Monday), so #1 is
+// always reachable and the coach nudge can point at a rival you can actually catch.
+// Names never fully disappear — a 0-XP-this-week user still shows (sunk to the bottom),
+// preserving the "don't make people feel they lost their spot" requirement.
+let LB={rows:[],me:''};
+function lbRank(data,k){ return (data||[]).map(r=>({...r,wk:(r.week===k?(r.week_xp||0):0)}))
+  .sort((a,b)=>(b.wk-a.wk)||((b.xp||0)-(a.xp||0))); }
+function lbRowHtml(r,i,me){ const rank=i+1;
+  return `<div class="lb-row${r.user_id===me?' me':''}">
+    <span class="lb-rank r${rank}">${rank}</span>
+    <span class="tb-av lb-av">${avHtml(r.name,r.avatar)}</span>
+    <span class="lb-name">${esc(r.name||'Learner')}${r.user_id===me?' <small>(you)</small>':''}</span>
+    <span class="lb-xp">${r.wk} XP<small>this week</small></span></div>`; }
+async function paintLeaderboard(){ const el=$('#lboard'); if(!el)return; const coach=$('#lbCoach');
+  if(!Cloud.sb||!Cloud.user){ el.innerHTML='<div class="lb-empty">Sign in to join the weekly league and compete with classmates.</div>'; if(coach)coach.innerHTML=''; return; }
   if(!el.innerHTML)el.innerHTML='<div class="lb-empty">Loading…</div>';
-  // ALL-TIME board (ranked by total XP). Persistent so nobody loses their standing
-  // on a new week — your name and total keep showing, which keeps motivation up.
   try{ const me=Cloud.user.id, k=weekKey();
-    const {data}=await Cloud.sb.from('leaderboard').select('user_id,name,avatar,xp,week,week_xp').order('xp',{ascending:false}).limit(12);
-    if(!data||!data.length){ el.innerHTML='<div class="lb-empty">Be the first! Earn XP to top the board. 加油</div>'; return; }
-    el.innerHTML=data.map((r,i)=>{ const wk=(r.week===k)?(r.week_xp||0):0;
-      return `${i===3?'<div class="lb-zone">TOP 3 ↑</div>':''}<div class="lb-row${r.user_id===me?' me':''}">
-      <span class="lb-rank r${i+1}">${i+1}</span>
-      <span class="tb-av lb-av">${avHtml(r.name,r.avatar)}</span>
-      <span class="lb-name">${esc(r.name||'Learner')}${r.user_id===me?' <small>(you)</small>':''}${wk>0?`<small class="lb-wk">+${wk} this week</small>`:''}</span>
-      <span class="lb-xp">${r.xp||0} XP</span></div>`; }).join('');
-  }catch(e){ el.innerHTML='<div class="lb-empty">Leaderboard unavailable right now.</div>'; } }
+    const {data}=await Cloud.sb.from('leaderboard').select('user_id,name,avatar,xp,week,week_xp').limit(100);
+    const rows=lbRank(data,k); LB={rows,me};
+    if(!rows.length){ el.innerHTML='<div class="lb-empty">Be the first! Earn XP this week to top the league. 加油</div>'; if(coach)coach.innerHTML=''; return; }
+    const myIdx=rows.findIndex(r=>r.user_id===me);
+    let html=`<div class="lb-zone">TOP OF THE WEEK ↑</div>`+rows.slice(0,5).map((r,i)=>lbRowHtml(r,i,me)).join('');
+    if(myIdx>=5) html+=`<div class="lb-gap">···</div>`+lbRowHtml(rows[myIdx],myIdx,me);   // pin your row when you're below the fold
+    if(rows.length>5) html+=`<button class="lb-more" onclick="openLeagueModal()">Show all ${rows.length} learners ↓</button>`;
+    el.innerHTML=html;
+    if(coach)coach.innerHTML=leagueCoachHtml(rows,myIdx);
+  }catch(e){ el.innerHTML='<div class="lb-empty">League unavailable right now.</div>'; } }
+function openLeagueModal(){ const me=LB.me, rows=LB.rows;
+  const card=document.createElement('div'); card.className='auth-bg'; card.id='leagueBg';
+  card.innerHTML=`<div class="auth-card lb-modal" style="max-width:460px;max-height:84vh;overflow-y:auto">
+    <button class="auth-x" onclick="this.closest('.auth-bg').remove()"><span class="ic" data-ic="x"></span></button>
+    <h2 class="auth-h" style="margin-bottom:4px">Weekly league</h2>
+    <p class="lb-modal-sub">Resets Monday · ranked by XP earned this week</p>
+    <div class="lb-modal-list">${rows.map((r,i)=>lbRowHtml(r,i,me)).join('')}</div></div>`;
+  card.onclick=e=>{ if(e.target===card)card.remove(); };
+  document.body.appendChild(card); card.querySelector('[data-ic]').innerHTML=I.x;
+  const meRow=card.querySelector('.lb-row.me'); if(meRow)setTimeout(()=>meRow.scrollIntoView({block:'center'}),120);
+  Track.ev('league_more'); }
+// Pick the highest-value quick action the user hasn't done today, so the coach nudge
+// always sends them somewhere that earns real XP right now.
+function leagueCTA(){ const t=(S.activity[todayKey()]||{t:{}}).t||{};
+  if(!t.roleplay) return {what:'roleplay',xp:XP_FOR.roleplay||20,label:'Do a roleplay →',fn:"go('lessons')"};
+  if(!t.review)   return {what:'word review',xp:XP_FOR.review||8,label:'Review words →',fn:"go('practice');practiceTab('review')"};
+  if(!t.listen)   return {what:'listening drill',xp:XP_FOR.listen||10,label:'Practice listening →',fn:"go('lessons')"};
+  return {what:'lesson',xp:XP_FOR.lesson||15,label:'Continue learning →',fn:"go('lessons')"}; }
+// The coach nudge, voiced as the AI tutor 小李 — points at the person one rank above you
+// (always catchable in a weekly league) and prompts a concrete, sized next action.
+function leagueCoachHtml(rows,myIdx){ if(myIdx<0)return '';
+  const me=rows[myIdx], myWk=me.wk, rank=myIdx+1, sug=leagueCTA();
+  const av=window.Panda?Panda.svg('happy',44):'🐼';
+  let msg;
+  if(myWk===0){ msg=`You haven't earned any XP this week yet — you'll slip down the league. A quick ${sug.what} (+${sug.xp} XP) puts you back on the board. 加油!`; }
+  else if(rank===1){ const c=rows[1]; const lead=c?myWk-c.wk:myWk;
+    msg=c?`You're <b>#1</b> this week 👑 — but <b>${esc(c.name||'someone')}</b> is only <b>${lead} XP</b> behind. Keep practising to defend your crown!`
+         :`You're <b>#1</b> this week 👑 Keep it up!`; }
+  else { const up=rows[myIdx-1]; const gap=Math.max(1,up.wk-myWk);
+    msg=`You're <b>#${rank}</b> this week. <b>${esc(up.name||'The learner above you')}</b> is just <b>${gap} XP</b> ahead — one ${sug.what} (+${sug.xp} XP) and you pass them!`; }
+  return `<div class="lb-coach"><div class="lb-coach-av">${av}</div>
+    <div class="lb-coach-body"><span class="lb-coach-who">小李 · your tutor</span>
+    <p class="lb-coach-msg">${msg}</p>
+    <button class="btn black sm" onclick="Track.ev('league_cta');${sug.fn}">${sug.label}</button></div></div>`; }
 function isLessonUnlocked(l){ // Unlock by the lesson's OWN level, so it's correct regardless
   // of which level is currently selected (e.g. the AI Tutor's level toggle).
   const ll=LESSONS.filter(x=>x.level===l.level).sort((a,b)=>a.lesson-b.lesson);
